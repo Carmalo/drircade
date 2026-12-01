@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>drircade</title>
+<meta name="theme-color" content="#140E28">
+<meta name="description" content="20 squishy, clicky, poppy little games in one arcade.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕹️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#140E28;--panel:#1F1640;--line:#33276A;--ink:#F4EEFF;--muted:#A99CD6;--pink:#FF6FA3;--yellow:#FFD34D}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Fredoka,system-ui,sans-serif;
+  background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.05) 1.5px,transparent 0);background-size:26px 26px}
+body.in-game{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:3px;border-radius:8px}
+[hidden]{display:none!important}
+
+/* ---------- hub ---------- */
+#hub{max-width:1100px;margin:0 auto;padding:18px 18px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.logo{font-size:clamp(40px,8vw,72px);font-weight:700;line-height:.9;margin:26px 0 6px;letter-spacing:-.02em;color:var(--yellow);text-shadow:0 5px 0 #B5542E}
+.logo span{color:var(--pink);text-shadow:0 5px 0 #A93A6A}
+.lede{color:var(--muted);margin:10px 0 26px;font-size:clamp(15px,2.2vw,19px);max-width:40ch}
+.ibtn{width:44px;height:44px;border-radius:14px;border:0;background:var(--panel);box-shadow:0 4px 0 #0D0820;font-size:19px;display:inline-grid;place-items:center;flex:none}
+.ibtn:active{transform:translateY(3px);box-shadow:0 1px 0 #0D0820}
+#settings{display:none;background:var(--panel);border-radius:18px;padding:16px;margin:14px 0 0;gap:14px;align-items:center;flex-wrap:wrap}
+#settings.on{display:flex}
+#settings label{color:var(--muted)}
+.pill{border:2px solid var(--line);background:transparent;border-radius:12px;padding:8px 14px;font-weight:600}
+input[type=range]{accent-color:var(--pink);width:160px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.card{position:relative;display:flex;flex-direction:column;text-decoration:none;border-radius:22px;padding:14px 14px 12px;min-height:168px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--c) 92%,#fff) 0%,var(--c) 55%,color-mix(in srgb,var(--c) 70%,#000) 100%);
+  box-shadow:0 6px 0 color-mix(in srgb,var(--c) 55%,#000),inset 0 2px 0 rgba(255,255,255,.35);color:#1A1030;
+  transition:transform .18s cubic-bezier(.3,1.6,.5,1);animation:in .5s cubic-bezier(.3,1.5,.5,1) both;animation-delay:var(--d)}
+@keyframes in{from{transform:translateY(16px) scale(.92);opacity:0}}
+.card:hover{transform:translateY(-4px) rotate(-1.2deg) scale(1.02)}
+.card:active{transform:translateY(4px);box-shadow:0 2px 0 color-mix(in srgb,var(--c) 55%,#000)}
+.card .art{font-size:58px;line-height:1;flex:1;display:grid;place-items:center;filter:drop-shadow(0 5px 0 rgba(0,0,0,.18));transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
+.card:hover .art{transform:scale(1.15) rotate(6deg)}
+.card .meta b{display:block;font-size:18px;line-height:1.1}
+.card .meta small{display:block;font-size:13px;opacity:.75;line-height:1.2;margin-top:2px}
+.card .best{position:absolute;top:10px;right:10px;background:rgba(26,16,48,.82);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px}
+.foot{color:var(--muted);font-size:13px;text-align:center;margin-top:34px}
+
+/* ---------- play ---------- */
+#play{position:fixed;inset:0;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+#gname{font-weight:700;font-size:clamp(16px,2.6vw,21px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.sc{display:flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
+#score{font-weight:700;font-size:clamp(18px,3vw,24px);min-width:40px;text-align:right}
+#bestv{color:var(--muted);font-size:14px;white-space:nowrap}
+#info{color:var(--muted);font-size:14px;padding:0 14px;min-height:0;text-align:center}
+#info:empty{display:none}
+#stage{flex:1;min-height:0;display:grid;place-items:center;padding:6px 10px calc(10px + env(safe-area-inset-bottom));position:relative}
+.gcv{display:block;border-radius:18px;box-shadow:0 0 0 3px var(--line),0 24px 50px -20px #000;touch-action:none}
+#howbox{position:fixed;left:50%;top:76px;transform:translate(-50%,-10px);background:var(--yellow);color:#3B2400;font-weight:600;padding:10px 16px;border-radius:14px;
+  max-width:min(520px,90vw);text-align:center;z-index:5;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+#howbox.on{opacity:1;transform:translate(-50%,0)}
+#over{position:fixed;inset:0;background:rgba(20,14,40,.8);backdrop-filter:blur(4px);display:none;place-items:center;z-index:10;padding:20px}
+#over.on{display:grid}
+.overcard{background:var(--panel);border-radius:26px;padding:26px 28px;text-align:center;min-width:min(340px,90vw);box-shadow:0 8px 0 #0D0820;animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+#overTitle{margin:0;color:var(--yellow);font-size:30px}
+#over.best #overTitle{color:var(--pink)}
+#overScore{font-size:64px;font-weight:700;line-height:1.1;margin:8px 0 0}
+#overBest{color:var(--muted);margin:0 0 6px}
+#overMsg{color:var(--ink);margin:0 0 16px;min-height:0}
+.big{font-size:20px;font-weight:700;border:0;border-radius:16px;padding:13px 30px;background:var(--pink);color:#fff;box-shadow:0 6px 0 #B23A6A;width:100%}
+.big:active{transform:translateY(5px);box-shadow:0 1px 0 #B23A6A}
+.overcard .pill{margin-top:12px;width:100%}
+/* shared in-game DOM controls */
+.gbtns{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 14px;pointer-events:none}
+.gbtns button{pointer-events:auto;width:70px;height:70px;border-radius:22px;border:0;background:rgba(44,33,82,.85);font-size:28px;box-shadow:0 5px 0 #0D0820;touch-action:none}
+.gbtns button.down{transform:translateY(4px);box-shadow:0 1px 0 #0D0820}
+@media (pointer:fine){.gbtns.touch-only{display:none}}
+@media (max-width:560px){.bar .ibtn[data-ui=sound],#bestv{display:none}.bar{gap:6px}.bar .ibtn{width:40px;height:40px}}
+@media (max-width:560px){.tb .lbl{display:none}}
+#rotate{display:none;position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--yellow);color:#3B2400;font-weight:600;font-size:14px;padding:8px 14px;border-radius:999px;z-index:6;white-space:nowrap;pointer-events:none}
+@media (pointer:coarse) and (orientation:portrait){body.wide-game #rotate{display:block}}
+@media (prefers-reduced-motion:reduce){.card,.overcard{animation:none}.card:hover{transform:none}}
+</style>
+</head>
+<body>
+<main id="hub">
+  <div class="top">
+    <span></span>
+    <div style="display:flex;gap:8px"><button class="ibtn" data-ui="sound" aria-label="Mute">🔊</button><button class="ibtn" data-ui="settings" aria-label="Settings">⚙️</button></div>
+  </div>
+  <div id="settings">
+    <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05">
+    <button class="pill" id="shakeBtn" data-ui="shake">Screen shake: on</button>
+  </div>
+  <h1 class="logo">dri<span>rcade</span></h1>
+  <p class="lede"><span id="count">20</span> little games that pop, click and squish. Your best scores save on this device.</p>
+  <div id="grid"></div>
+  <p class="foot">Sound on for the full experience 🔊</p>
+</main>
+
+<section id="play" hidden>
+  <div class="bar">
+    <button class="ibtn" data-ui="back" aria-label="Back to all games">←</button>
+    <span id="gname"></span>
+    <span class="sc"><span id="bestv"></span><span id="score">0</span></span>
+    <button class="ibtn" data-ui="how" aria-label="How to play">?</button>
+    <button class="ibtn" data-ui="sound" aria-label="Mute">🔊</button>
+    <button class="ibtn" data-ui="restart" aria-label="Restart">↻</button>
+  </div>
+  <div id="info"></div>
+  <div id="stage"></div>
+  <div id="rotate">📱↻ Turn your phone sideways for a bigger view</div>
+  <div id="howbox" role="status"><span id="how"></span></div>
+  <div id="over" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+    <div class="overcard">
+      <h2 id="overTitle">Nice one</h2>
+      <p id="overScore">0</p>
+      <p id="overBest"></p>
+      <p id="overMsg"></p>
+      <button class="big" id="again" data-ui="again">Play again</button>
+      <button class="pill" data-ui="back">All games</button>
+    </div>
+  </div>
+</section>
+<script>
+/*CORE*/
+/*GAMES*/
+/*APP*/
+</script>
+</body>
+</html>
