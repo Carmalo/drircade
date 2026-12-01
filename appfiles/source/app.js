@@ -9,10 +9,10 @@
   function renderHub() {
     $('#grid').innerHTML = DC.games.map((g, i) => {
       const b = DC.best(g.id);
-      return `<a class="card" href="#/play/${g.id}" style="--c:${g.color};--d:${i * 25}ms" data-id="${g.id}">
+      return `<a class="card" href="${g.href||'#/play/'+g.id}" style="--c:${g.color};--d:${i * 25}ms" data-id="${g.id}">
         <span class="art" aria-hidden="true">${g.emoji}</span>
         <span class="meta"><b>${g.name}</b><small>${g.tag}</small></span>
-        <span class="best">${g.toy ? 'Toy' : b == null ? 'New' : '★ ' + fmt(b, g.unit)}</span>
+        <span class="best">${g.href ? (g.badge||'Open') : g.toy ? 'Toy' : b == null ? 'New' : '★ ' + fmt(b, g.unit)}</span>
       </a>`;
     }).join('');
     $('#count').textContent = DC.games.length;
@@ -53,6 +53,7 @@
   function route() {
     const m = location.hash.match(/^#\/play\/([\w-]+)/);
     const g = m && DC.games.find(x => x.id === m[1]);
+    if (g && g.href) { location.replace(g.href); return; }
     if (g) { hub.hidden = true; play.hidden = false; document.body.classList.add('in-game'); start(g); }
     else {
       if (current) { current.stop(); current = null; }
