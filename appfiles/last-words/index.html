@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Last Words</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+IDEA: one road per day, the same for everyone. Flip gravity to survive. When you die, a tombstone with your
+last words is carved into the road for every other player, right where you fell.
+COLOUR and TYPE: night-ink ground, moon cream, mint blobs, grave-red danger. Rubik 900 + Space Mono.
+*/
+:root{color-scheme:dark;--bg:#120e1c;--ink:#f3ecdf;--dim:#9a90a8;--mint:#6ff2c1;--red:#ff5a5f;--cream:#ffe8b8;--glass:rgba(22,17,34,.82)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 "Space Mono",ui-monospace,monospace;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+#hud{position:fixed;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:5;text-shadow:0 2px 8px #000}
+#dist{font:900 clamp(34px,6vw,52px)/1 Rubik,sans-serif;letter-spacing:-.02em}
+#dist small{font:500 16px Rubik;color:var(--dim);margin-left:4px}
+.hstat{font-size:13px;color:var(--dim);text-align:right;line-height:1.6}
+.hstat b{color:var(--ink);font-weight:700}
+#back{position:fixed;bottom:12px;left:14px;z-index:21;color:var(--dim);font-size:13px;text-decoration:none;background:rgba(0,0,0,.4);padding:8px 12px;border-radius:10px}
+.scr{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:18px;background:radial-gradient(ellipse at 50% 35%,rgba(18,14,28,.35),rgba(10,8,16,.88) 75%);overflow:auto}
+.panel{width:min(440px,100%);background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:22px 20px 18px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+h1{font:900 clamp(48px,13vw,76px)/.88 Rubik,sans-serif;margin:0;letter-spacing:-.03em}
+h1 span{color:var(--mint)}
+h2{font:900 clamp(34px,9vw,46px)/1 Rubik,sans-serif;margin:0;letter-spacing:-.02em}
+.sub{color:var(--dim);margin:10px 0 16px;font-size:14px}
+.road{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);border-top:1px solid rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.08);padding:8px 0;margin-bottom:14px}
+.road b{color:var(--cream)}
+.btn{display:block;width:100%;min-height:52px;margin:8px 0 0;border:0;border-radius:14px;background:var(--mint);color:#0c2a20;font:800 19px Rubik,sans-serif;letter-spacing:.01em;box-shadow:0 6px 0 #2fae80;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #2fae80}
+.btn.ghost{background:rgba(255,255,255,.07);color:var(--ink);box-shadow:none;font-weight:500;font-size:16px;min-height:46px}
+.btn.red{background:var(--red);color:#2a0709;box-shadow:0 6px 0 #b8343a}
+.btn.red:active{box-shadow:0 2px 0 #b8343a}
+.lb{list-style:none;margin:0;padding:0;font-size:14px}
+.lb li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(255,255,255,.06);align-items:baseline}
+.lb li i{font-style:normal;color:var(--dim)}
+.lb li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb li span em{font-style:normal;color:var(--dim);font-size:12px;margin-left:6px}
+.lb li b{color:var(--cream)}
+.lb li.me span{color:var(--mint)}
+.lbh{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 6px;font:800 15px Rubik;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+.lbh small{font:400 12px "Space Mono";text-transform:none;letter-spacing:0}
+.how{font-size:13px;color:var(--dim);margin:12px 0 0;padding:0;list-style:none}
+.how li{padding:2px 0}.how b{color:var(--ink);font-weight:700}
+label{display:block;font-size:12px;color:var(--dim);margin:12px 0 4px;text-transform:uppercase;letter-spacing:.08em}
+input[type=text]{width:100%;min-height:48px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:0 14px;font-size:16px}
+.big{font:900 clamp(56px,16vw,88px)/1 Rubik;color:var(--cream);letter-spacing:-.03em;margin:4px 0}
+.big small{font-size:.35em;color:var(--dim)}
+.rank{color:var(--dim);font-size:14px}
+.rank b{color:var(--mint)}
+.err{color:var(--red);font-size:13px;min-height:1.4em;margin-top:6px}
+.row{display:flex;gap:8px}.row .btn{flex:1}
+#net{position:fixed;bottom:12px;right:14px;z-index:21;font-size:12px;color:var(--dim);background:rgba(0,0,0,.4);padding:6px 10px;border-radius:10px;pointer-events:none}
+#net i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--dim);margin-right:6px;vertical-align:1px}
+#net.on i{background:var(--mint);box-shadow:0 0 8px var(--mint)}
+#net.off i{background:var(--red)}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:6;pointer-events:none;font:800 20px Rubik;text-shadow:0 2px 12px #000;opacity:0;transition:opacity .4s;text-align:center;white-space:nowrap}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" hidden>
+  <div id="dist">0<small>m</small></div>
+  <div class="hstat">today's #1 <b id="hTop">–</b><br>your best <b id="hBest">–</b><br>graves passed <b id="hPassed">0</b></div>
+</div>
+<div id="toast"></div>
+
+<section class="scr" id="menu">
+  <div class="panel">
+    <h1>LAST<br><span>WORDS</span></h1>
+    <p class="sub">One road a day, the same for everyone. Every death on it gets a tombstone with the player's last words, right where they fell.</p>
+    <div class="road"><span>road <b id="mDay">–</b></span><span><b id="mDeaths">–</b> dead today</span></div>
+    <button class="btn" id="playBtn">Run</button>
+    <ul class="how">
+      <li><b>Tap / Space</b> flip gravity (only when you're touching the floor or ceiling)</li>
+      <li>Dodge spikes, walls and saws. It speeds up.</li>
+      <li>New road every day at 00:00 UTC.</li>
+    </ul>
+    <div class="lbh">Today's furthest <small id="mUpd"></small></div>
+    <ol class="lb" id="mLb"><li><i></i><span>loading the graveyard…</span><b></b></li></ol>
+  </div>
+</section>
+
+<section class="scr" id="dead" hidden>
+  <div class="panel">
+    <h2>you died.</h2>
+    <div class="big" id="dDist">0<small>m</small></div>
+    <div class="rank" id="dRank"></div>
+    <form id="carve" autocomplete="off">
+      <label for="dWords">Last words (everyone will see them)</label>
+      <input type="text" id="dWords" maxlength="40" placeholder="tell my mom i flipped">
+      <label for="dName">Name on the stone</label>
+      <input type="text" id="dName" maxlength="14" placeholder="anon">
+      <div class="err" id="dErr"></div>
+      <div class="row">
+        <button class="btn red" type="submit" id="carveBtn">Carve it</button>
+        <button class="btn ghost" type="button" id="skipBtn">Skip</button>
+      </div>
+    </form>
+    <div id="after" hidden>
+      <button class="btn" id="againBtn">Run again</button>
+      <button class="btn ghost" id="menuBtn">Leaderboard</button>
+    </div>
+  </div>
+</section>
+
+<a id="back" href="../">← drircade</a>
+<div id="net"><i></i><span>connecting</span></div>
+
+<script>
+(() => {
+'use strict';
+/* ---------- online graveyard (Supabase REST) ---------- */
+const SB = 'https://nuddbldodhammkjwtsyo.supabase.co/rest/v1/lw_deaths';
+const KEY = 'sb_publishable_MZ-br375lNHLO0xjQw1hfg_omU0CZG_';
+const H = { apikey: KEY, 'Content-Type': 'application/json' };
+const DAY = new Date().toISOString().slice(0, 10);
+const BAD = /(n[i1]gg|f[a@]gg|retard|nazi|hitler|kys|kill yourself|cabr[a@]o|caralh|fod[a-z]*-?se|puta|merda|filh[o0] d[a@] p|https?:\/\/|www\.)/i;
+
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('lw_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('lw_' + k, JSON.stringify(v)); } catch {} }
+};
+let myHue = store.get('hue', null);
+if (myHue == null) { myHue = Math.floor(Math.random() * 360); store.set('hue', myHue); }
+
+let graves = [];          // {dist,name,words,hue}
+let groups = [];          // clustered graves for drawing
+let top = [];             // dedup leaderboard
+let deathsToday = null;
+let online = null;
+
+function setNet(ok, txt) {
+  online = ok;
+  $('#net').className = ok ? 'on' : 'off';
+  $('#net span').textContent = txt || (ok ? 'graveyard online' : 'offline · runs not saved');
+}
+async function loadGraves() {
+  try {
+    const [a, b] = await Promise.all([
+      fetch(`${SB}?select=dist,name,words,hue&day=eq.${DAY}&order=created_at.desc&limit=1500`, { headers: { ...H, Prefer: 'count=exact' } }),
+      fetch(`${SB}?select=dist,name,words&day=eq.${DAY}&order=dist.desc&limit=150`, { headers: H })
+    ]);
+    if (!a.ok || !b.ok) throw 0;
+    graves = await a.json();
+    const cr = a.headers.get('content-range');
+    deathsToday = cr && cr.includes('/') ? +cr.split('/')[1] : graves.length;
+    const seen = new Set(); top = [];
+    for (const r of await b.json()) { const k = r.name.toLowerCase(); if (seen.has(k)) continue; seen.add(k); top.push(r); if (top.length >= 10) break; }
+    buildGroups(); setNet(true); renderMenu();
+  } catch { setNet(false); renderMenu(); }
+}
+async function postDeath(dist, name, words) {
+  const r = await fetch(SB, { method: 'POST', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ dist, name, words, hue: myHue }) });
+  if (!r.ok) throw new Error(r.status);
+}
+function buildGroups() {
+  const m = new Map();
+  for (const g of graves) {
+    const k = Math.round(g.dist / 3);
+    if (!m.has(k)) m.set(k, { x: 0, n: 0, list: [] });
+    const o = m.get(k); o.x += g.dist; o.n++; o.list.push(g);
+  }
+  groups = [...m.values()].map(o => {
+    const withWords = o.list.filter(g => g.words);
+    const pick = withWords.length ? withWords[Math.floor(Math.random() * withWords.length)] : o.list[0];
+    return { x: (o.x / o.n) * M, n: o.n, g: pick, passed: false };
+  }).sort((a, b) => a.x - b.x);
+}
+
+/* ---------- menu ---------- */
+function renderMenu() {
+  $('#mDay').textContent = DAY;
+  $('#mDeaths').textContent = deathsToday == null ? '–' : deathsToday.toLocaleString();
+  $('#mUpd').textContent = online === false ? 'offline' : '';
+  const me = (store.get('name', '') || '').toLowerCase();
+  const lb = $('#mLb'); lb.textContent = '';
+  if (!top.length) {
+    const li = document.createElement('li');
+    li.innerHTML = '<i></i><span></span><b></b>';
+    li.children[1].textContent = online === false ? 'could not reach the graveyard' : 'nobody has died yet today. be first.';
+    lb.appendChild(li);
+  }
+  top.forEach((r, i) => {
+    const li = document.createElement('li');
+    if (r.name.toLowerCase() === me) li.className = 'me';
+    const a = document.createElement('i'); a.textContent = i + 1;
+    const s = document.createElement('span'); s.textContent = r.name;
+    if (r.words) { const e = document.createElement('em'); e.textContent = '“' + r.words + '”'; s.appendChild(e); }
+    const b = document.createElement('b'); b.textContent = r.dist + 'm';
+    li.append(a, s, b); lb.appendChild(li);
+  });
+  $('#hTop').textContent = top[0] ? top[0].dist + 'm' : '–';
+  const best = store.get('best_' + DAY, 0);
+  $('#hBest').textContent = best ? best + 'm' : '–';
+}
+
+/* ---------- audio ---------- */
+let AC = null;
+const ac = () => { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch {} if (AC && AC.state === 'suspended') AC.resume(); return AC; };
+function tone(f0, f1, dur, type = 'sine', vol = .18, delay = 0) {
+  const c = ac(); if (!c) return;
+  const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .02);
+}
+function noise(dur, vol = .3, freq = 900) {
+  const c = ac(); if (!c) return;
+  const b = c.createBuffer(1, c.sampleRate * dur, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
+  s.buffer = b; s.connect(f).connect(g).connect(c.destination); s.start();
+}
+const sfx = {
+  flip() { tone(520, 980, .09, 'triangle', .14); },
+  land() { tone(180, 90, .08, 'sine', .2); noise(.05, .08, 600); },
+  splat() { noise(.35, .5, 1400); tone(240, 40, .4, 'sawtooth', .12); tone(90, 30, .5, 'sine', .3); },
+  grave() { tone(1320, 1320, .25, 'sine', .05); tone(1980, 1980, .3, 'sine', .03, .05); },
+  milestone() { [660, 880, 1100].forEach((f, i) => tone(f, f, .12, 'triangle', .09, i * .07)); },
+  carve() { [300, 260, 220].forEach((f, i) => { noise(.06, .25, 2400); tone(f, f * .7, .08, 'square', .05, i * .09); }); }
+};
+
+/* ---------- world ---------- */
+const M = 40;                     // px per metre
+const WH = 400, TOP = 40, BOT = 360, R = 15;
+const GRAV = 2700;
+const speedAt = x => 270 + Math.min(320, x * 0.0065);
+
+function seedFrom(s) { let h = 1779033703 ^ s.length; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } return h >>> 0; }
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+let obs = [], genX = 0, rng;
+function resetWorld() { rng = mulberry(seedFrom('lastwords-' + DAY)); obs = []; genX = 1100; }
+function gen(upTo) {
+  while (genX < upTo) {
+    const d = Math.min(1, genX / 45000), v = speedAt(genX), r = rng();
+    const transit = Math.sqrt(2 * (BOT - TOP - 2 * R) / GRAV) * v;   // px travelled while flipping
+    let gap = (560 - 250 * d) + rng() * 180;
+    const side = rng() < .5 ? 0 : 1; // 0 floor, 1 ceiling
+    if (r < .34) {
+      const w = 40 + Math.floor(rng() * (3 + d * 3)) * 20;
+      obs.push({ t: 'spk', x: genX, w, side });
+      gap += w;
+    } else if (r < .55) {
+      const h = 100 + rng() * (60 + d * 40);
+      obs.push({ t: 'wall', x: genX, w: 34, h, side });
+    } else if (r < .74 && genX > 3000) {
+      const w = 40 + Math.floor(rng() * 3) * 20, off = transit + 90 + rng() * 70;
+      obs.push({ t: 'spk', x: genX, w, side });
+      obs.push({ t: 'spk', x: genX + off, w, side: 1 - side });
+      gap += off + w;
+    } else if (genX > 2000) {
+      const y = 140 + rng() * 120, amp = d > .15 ? 40 + rng() * 60 * d : 0;
+      obs.push({ t: 'saw', x: genX, y, r: 21, amp, ph: rng() * 6.28, spd: .004 + rng() * .004 });
+    } else {
+      obs.push({ t: 'spk', x: genX, w: 40, side });
+    }
+    genX += gap;
+  }
+}
+const sawY = (o, camX) => o.y + o.amp * Math.sin(camX * o.spd + o.ph);
+
+/* ---------- game state ---------- */
+const cv = $('#c'), ctx = cv.getContext('2d');
+let W = 0, Hh = 0, DPR = 1, S = 1, VW = 0;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; Hh = innerHeight;
+  cv.width = W * DPR; cv.height = Hh * DPR;
+  S = Math.min(Hh / WH, W / 420) * .98;
+  VW = W / S;
+}
+addEventListener('resize', resize); resize();
+
+let state = 'menu';
+const P = { x: 0, y: BOT - R, vy: 0, g: 1, grounded: true, sq: 0, coyote: 0, buf: 0, rot: 0 };
+let camX = 0, t0 = 0, passed = 0, lastMile = 0, shake = 0, slow = 1, deathAt = 0, parts = [], stars = [];
+for (let i = 0; i < 70; i++) stars.push({ x: Math.random(), y: Math.random() * .8, s: Math.random() * 1.6 + .3, p: Math.random() * 6 });
+
+function startRun() {
+  ac(); resetWorld();
+  P.x = 0; P.y = BOT - R; P.vy = 0; P.g = 1; P.grounded = true; P.sq = 0; P.buf = 0; P.coyote = 0;
+  camX = 0; passed = 0; lastMile = 0; parts = []; slow = 1; shake = 0; update.beat = false;
+  groups.forEach(g => g.passed = false);
+  state = 'run';
+  $('#menu').hidden = true; $('#dead').hidden = true; $('#hud').hidden = false; $('#back').hidden = true;
+  $('#hPassed').textContent = 0;
+}
+function flipInput() {
+  if (state !== 'run') return;
+  P.buf = .13;
+}
+function die() {
+  state = 'dying'; deathAt = performance.now(); shake = 18; slow = .25;
+  sfx.splat();
+  if (navigator.vibrate) try { navigator.vibrate(60); } catch {}
+  const col = `hsl(${myHue} 85% 65%)`;
+  for (let i = 0; i < 46; i++) {
+    const a = Math.random() * 6.28, s = 150 + Math.random() * 520;
+    parts.push({ x: P.x, y: P.y, vx: Math.cos(a) * s - 120, vy: Math.sin(a) * s, r: 2 + Math.random() * 6, l: 1.6 + Math.random(), c: col, stick: false });
+  }
+  const dist = Math.floor(P.x / M);
+  const bk = 'best_' + DAY, prev = store.get(bk, 0);
+  if (dist > prev) store.set(bk, dist);
+  setTimeout(() => showDead(dist, prev), 900);
+}
+let lastDist = 0;
+function showDead(dist, prev) {
+  state = 'dead'; lastDist = dist;
+  $('#hud').hidden = true; $('#back').hidden = false;
+  $('#dDist').innerHTML = ''; $('#dDist').append(String(dist)); const sm = document.createElement('small'); sm.textContent = 'm'; $('#dDist').appendChild(sm);
+  const better = top.filter(r => r.dist > dist).length;
+  let txt = online === false ? 'offline — this one won\'t be carved' : (better < 10 ? `that's <b>#${better + 1}</b> today` : `${better} people got further today`);
+  if (dist > prev && prev) txt += ` · new personal best (was ${prev}m)`;
+  $('#dRank').innerHTML = txt;
+  $('#dWords').value = ''; $('#dName').value = store.get('name', ''); $('#dErr').textContent = '';
+  $('#carve').hidden = online === false; $('#after').hidden = online !== false;
+  $('#carveBtn').disabled = false;
+  $('#dead').hidden = false;
+  setTimeout(() => (online === false ? $('#againBtn') : $('#dWords')).focus(), 60);
+}
+async function carve(words) {
+  const name = ($('#dName').value.trim() || 'anon').slice(0, 14);
+  words = words.trim().slice(0, 40);
+  if (BAD.test(name) || BAD.test(words)) { $('#dErr').textContent = 'keep it clean, the graveyard is public'; return; }
+  store.set('name', name);
+  $('#carveBtn').disabled = true; $('#dErr').textContent = '';
+  try {
+    await postDeath(lastDist, name, words);
+    sfx.carve();
+    graves.unshift({ dist: lastDist, name, words, hue: myHue }); deathsToday = (deathsToday || 0) + 1;
+    if (!top.some(r => r.name.toLowerCase() === name.toLowerCase() && r.dist >= lastDist)) {
+      top = top.filter(r => r.name.toLowerCase() !== name.toLowerCase());
+      top.push({ dist: lastDist, name, words }); top.sort((a, b) => b.dist - a.dist); top = top.slice(0, 10);
+    }
+    buildGroups(); renderMenu();
+    $('#carve').hidden = true; $('#after').hidden = false; $('#againBtn').focus();
+  } catch {
+    $('#carveBtn').disabled = false;
+    $('#dErr').textContent = 'the stone cracked (network). try again or skip.';
+  }
+}
+$('#carve').addEventListener('submit', e => { e.preventDefault(); carve($('#dWords').value); });
+$('#skipBtn').addEventListener('click', () => carve(''));
+$('#againBtn').addEventListener('click', startRun);
+$('#playBtn').addEventListener('click', startRun);
+$('#menuBtn').addEventListener('click', () => { state = 'menu'; obs = []; P.g = 1; P.y = BOT - R; $('#dead').hidden = true; $('#menu').hidden = false; renderMenu(); loadGraves(); });
+
+cv.addEventListener('pointerdown', e => { e.preventDefault(); flipInput(); });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+    e.preventDefault();
+    if (state === 'run') flipInput();
+    else if (state === 'menu') startRun();
+    else if (state === 'dead' && !$('#after').hidden) startRun();
+  }
+});
+
+let toastT = 0;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, 1300); }
+
+/* ---------- update ---------- */
+function update(dt) {
+  if (state === 'run') {
+    const v = speedAt(P.x);
+    P.x += v * dt;
+    gen(P.x + VW + 400);
+    P.buf = Math.max(0, P.buf - dt); P.coyote = Math.max(0, P.coyote - dt);
+    if (P.buf > 0 && (P.grounded || P.coyote > 0)) {
+      P.g = -P.g; P.grounded = false; P.coyote = 0; P.buf = 0; P.vy = P.g * 120; sfx.flip(); P.sq = -.35;
+    }
+    P.vy += GRAV * P.g * dt; P.y += P.vy * dt;
+    const wasG = P.grounded;
+    P.grounded = false;
+    if (P.y > BOT - R) { P.y = BOT - R; if (P.g > 0) { if (!wasG) { sfx.land(); P.sq = .45; } P.grounded = true; P.coyote = .08; } P.vy = 0; }
+    if (P.y < TOP + R) { P.y = TOP + R; if (P.g < 0) { if (!wasG) { sfx.land(); P.sq = .45; } P.grounded = true; P.coyote = .08; } P.vy = 0; }
+    P.rot += v * dt / R * P.g * .5;
+    // collisions
+    for (const o of obs) {
+      if (o.x > P.x + 60) break;
+      if (o.t === 'spk') {
+        if (P.x + R - 5 > o.x && P.x - R + 5 < o.x + o.w) {
+          if (o.side === 0 && P.y + R > BOT - 22) return die();
+          if (o.side === 1 && P.y - R < TOP + 22) return die();
+        }
+      } else if (o.t === 'wall') {
+        const y0 = o.side === 0 ? BOT - o.h : TOP, y1 = o.side === 0 ? BOT : TOP + o.h;
+        const cx = Math.max(o.x, Math.min(P.x, o.x + o.w)), cy = Math.max(y0, Math.min(P.y, y1));
+        if ((P.x - cx) ** 2 + (P.y - cy) ** 2 < (R - 2) ** 2) return die();
+      } else if (o.t === 'saw') {
+        const sy = sawY(o, P.x);
+        if ((P.x - o.x) ** 2 + (P.y - sy) ** 2 < (R + o.r - 6) ** 2) return die();
+      }
+    }
+    while (obs.length && obs[0].x + 300 < camX - 200) obs.shift();
+    // graves passed
+    for (const g of groups) {
+      if (g.x > P.x) break;
+      if (!g.passed) { g.passed = true; passed += g.n; $('#hPassed').textContent = passed; sfx.grave(); }
+    }
+    const m = Math.floor(P.x / M);
+    $('#dist').firstChild.nodeValue = m;
+    if (m >= lastMile + 100) { lastMile = m - m % 100; sfx.milestone(); toast(lastMile + 'm'); }
+    if (top[0] && m === top[0].dist + 1 && !update.beat) { update.beat = true; toast('you passed today\'s #1'); sfx.milestone(); }
+  }
+  camX = P.x - VW * .28;
+  P.sq *= Math.pow(.0005, dt);
+  shake *= Math.pow(.001, dt);
+  for (const p of parts) {
+    if (p.stick) continue;
+    p.vy += 1400 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.l -= dt * .2;
+    if (p.y > BOT - p.r * .4) { p.y = BOT - p.r * .4; p.stick = true; }
+    if (p.y < TOP + p.r * .4) { p.y = TOP + p.r * .4; p.stick = true; }
+  }
+}
+
+/* ---------- draw ---------- */
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function draw(now) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // sky
+  const sky = ctx.createLinearGradient(0, 0, 0, Hh);
+  sky.addColorStop(0, '#1b1430'); sky.addColorStop(1, '#0d0a16');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, Hh);
+  for (const s of stars) {
+    ctx.globalAlpha = .35 + .35 * Math.sin(now / 900 + s.p);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(((s.x * W - camX * .05) % W + W) % W, s.y * Hh, s.s, s.s);
+  }
+  ctx.globalAlpha = 1;
+  // moon
+  const mx = W * .78, my = Hh * .2, mr = Math.min(W, Hh) * .07;
+  ctx.fillStyle = 'rgba(255,232,184,.08)'; ctx.beginPath(); ctx.arc(mx, my, mr * 2.2, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffe8b8'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1b1430'; ctx.beginPath(); ctx.arc(mx + mr * .45, my - mr * .2, mr * .9, 0, 7); ctx.fill();
+
+  const sx = (Math.random() - .5) * shake, sy = (Math.random() - .5) * shake;
+  const oy = (Hh - WH * S) / 2;
+  ctx.setTransform(DPR * S, 0, 0, DPR * S, sx * DPR, (oy + sy) * DPR);
+  // far hills (parallax)
+  for (const [k, col, h] of [[.2, '#1a1428', 70], [.45, '#16112a', 40]]) {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, BOT);
+    for (let x = 0; x <= VW + 20; x += 20) { const wx = x + camX * k; ctx.lineTo(x, BOT - h - Math.sin(wx * .006) * h * .5 - Math.sin(wx * .017) * h * .25); }
+    ctx.lineTo(VW + 20, BOT); ctx.fill();
+  }
+  ctx.translate(-camX, 0);
+  // corridor floor/ceiling
+  ctx.fillStyle = '#231b36'; ctx.fillRect(camX - 10, BOT, VW + 20, WH);
+  ctx.fillRect(camX - 10, -WH, VW + 20, WH + TOP);
+  ctx.fillStyle = '#3a2d57';
+  ctx.fillRect(camX - 10, BOT, VW + 20, 4); ctx.fillRect(camX - 10, TOP - 4, VW + 20, 4);
+  ctx.fillStyle = 'rgba(255,255,255,.04)';
+  for (let x = Math.floor(camX / 60) * 60; x < camX + VW + 60; x += 60) { ctx.fillRect(x, BOT + 14, 30, 4); ctx.fillRect(x + 30, TOP - 18, 30, 4); }
+  // metre markers
+  ctx.font = '700 11px "Space Mono",monospace'; ctx.textAlign = 'center';
+  for (let m = Math.ceil(camX / M / 50) * 50; m * M < camX + VW; m += 50) {
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(m * M - 1, BOT + 4, 2, 10);
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillText(m + 'm', m * M, BOT + 30);
+  }
+  // personal best line
+  const best = store.get('best_' + DAY, 0);
+  if (best) { const bx = best * M; if (bx > camX && bx < camX + VW) { ctx.fillStyle = 'rgba(111,242,193,.18)'; ctx.fillRect(bx - 1, TOP, 2, BOT - TOP); ctx.fillStyle = '#6ff2c1'; ctx.fillText('your best', bx, TOP + 14); } }
+  if (top[0]) { const bx = (top[0].dist + .5) * M; if (bx > camX && bx < camX + VW) { ctx.fillStyle = 'rgba(255,232,184,.18)'; ctx.fillRect(bx - 1, TOP, 2, BOT - TOP); ctx.fillStyle = '#ffe8b8'; ctx.fillText('#1 ' + top[0].name, bx, TOP + 28); } }
+
+  // graves
+  let bubbles = 0;
+  for (const g of groups) {
+    if (g.x < camX - 80) continue; if (g.x > camX + VW + 80) break;
+    const heat = Math.min(1, g.n / 8);
+    if (g.n > 1) { const rg = ctx.createRadialGradient(g.x, BOT, 0, g.x, BOT, 40 + heat * 50); rg.addColorStop(0, `rgba(255,90,95,${.15 + heat * .3})`); rg.addColorStop(1, 'rgba(255,90,95,0)'); ctx.fillStyle = rg; ctx.fillRect(g.x - 100, BOT - 100, 200, 100); }
+    const hue = g.g.hue ?? 200;
+    ctx.save(); ctx.translate(g.x, BOT); ctx.rotate(Math.sin(g.x) * .08);
+    ctx.fillStyle = '#4a4160'; roundRect(-9, -24, 18, 24, [9, 9, 2, 2]); ctx.fill();
+    ctx.fillStyle = '#5d5378'; roundRect(-9, -24, 14, 24, [9, 9, 2, 2]); ctx.fill();
+    ctx.fillStyle = `hsl(${hue} 80% 65%)`; ctx.fillRect(-4, -15, 8, 2); ctx.fillRect(-1, -19, 2, 9);
+    ctx.restore();
+    if (g.n > 1) { ctx.fillStyle = '#ff5a5f'; ctx.font = '800 11px Rubik,sans-serif'; ctx.fillText('×' + g.n, g.x, BOT - 30); }
+    // ghost + bubble when on screen near the runner
+    const near = g.x > camX + 40 && g.x < camX + VW - 40;
+    if (near && g.g.words && bubbles < 5) {
+      bubbles++;
+      const bob = Math.sin(now / 500 + g.x) * 4, by = 120 + ((g.x / 37 | 0) % 4) * 42 + bob;
+      ctx.globalAlpha = .82;
+      ctx.fillStyle = `hsl(${hue} 70% 80%)`;
+      ctx.beginPath(); ctx.arc(g.x, by + 34, 8, Math.PI, 0); ctx.lineTo(g.x + 8, by + 46); ctx.lineTo(g.x + 4, by + 42); ctx.lineTo(g.x, by + 46); ctx.lineTo(g.x - 4, by + 42); ctx.lineTo(g.x - 8, by + 46); ctx.fill();
+      ctx.fillStyle = '#120e1c'; ctx.fillRect(g.x - 4, by + 31, 2, 3); ctx.fillRect(g.x + 2, by + 31, 2, 3);
+      ctx.font = '400 12px "Space Mono",monospace';
+      const txt = '“' + g.g.words + '”', nm = '— ' + g.g.name;
+      const tw = Math.max(ctx.measureText(txt).width, ctx.measureText(nm).width) + 18;
+      ctx.fillStyle = 'rgba(18,14,28,.88)'; roundRect(g.x - tw / 2, by - 14, tw, 36, 8); ctx.fill();
+      ctx.strokeStyle = `hsla(${hue} 70% 70% / .5)`; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#f3ecdf'; ctx.fillText(txt, g.x, by + 1);
+      ctx.fillStyle = '#9a90a8'; ctx.font = '400 10px "Space Mono",monospace'; ctx.fillText(nm, g.x, by + 15);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // obstacles
+  for (const o of obs) {
+    if (o.x > camX + VW + 50) break; if (o.x + 200 < camX) continue;
+    if (o.t === 'spk') {
+      ctx.fillStyle = '#ff5a5f';
+      const n = Math.round(o.w / 20);
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = o.x + i * 20;
+        if (o.side === 0) { ctx.moveTo(x, BOT); ctx.lineTo(x + 10, BOT - 26); ctx.lineTo(x + 20, BOT); }
+        else { ctx.moveTo(x, TOP); ctx.lineTo(x + 10, TOP + 26); ctx.lineTo(x + 20, TOP); }
+      }
+      ctx.fill();
+      ctx.fillStyle = '#ffb1b3'; ctx.beginPath();
+      for (let i = 0; i < n; i++) { const x = o.x + i * 20; if (o.side === 0) { ctx.moveTo(x + 10, BOT - 26); ctx.lineTo(x + 13, BOT - 12); ctx.lineTo(x + 10, BOT - 14); } else { ctx.moveTo(x + 10, TOP + 26); ctx.lineTo(x + 13, TOP + 12); ctx.lineTo(x + 10, TOP + 14); } }
+      ctx.fill();
+    } else if (o.t === 'wall') {
+      const y0 = o.side === 0 ? BOT - o.h : TOP;
+      ctx.fillStyle = '#3b2f58'; roundRect(o.x, y0, o.w, o.h, 6); ctx.fill();
+      ctx.fillStyle = '#4d3f72'; roundRect(o.x, y0, o.w * .45, o.h, 6); ctx.fill();
+      ctx.fillStyle = '#ff5a5f';
+      const ey = o.side === 0 ? y0 : y0 + o.h - 6; ctx.fillRect(o.x, ey, o.w, 6);
+    } else if (o.t === 'saw') {
+      const y = sawY(o, P.x);
+      if (o.amp) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(o.x, o.y - o.amp); ctx.lineTo(o.x, o.y + o.amp); ctx.stroke(); }
+      ctx.save(); ctx.translate(o.x, y); ctx.rotate(now / 90);
+      ctx.fillStyle = '#ff5a5f'; ctx.beginPath();
+      for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, rr = i % 2 ? o.r * .72 : o.r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      ctx.fill(); ctx.fillStyle = '#231b36'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // particles
+  for (const p of parts) { ctx.fillStyle = p.c; ctx.beginPath(); if (p.stick) ctx.ellipse(p.x, p.y, p.r * 1.4, p.r * .5, 0, 0, 7); else ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
+
+  // player blob
+  if (state === 'run' || state === 'menu') {
+    const px = state === 'menu' ? camX + VW * .28 : P.x;
+    const py = state === 'menu' ? BOT - R : P.y;
+    const sq = state === 'menu' ? Math.sin(now / 300) * .12 : P.sq;
+    ctx.save(); ctx.translate(px, py);
+    const stretch = state === 'run' && !P.grounded ? Math.min(.3, Math.abs(P.vy) / 3000) : 0;
+    const sxv = 1 + sq * .5 - stretch * .5, syv = 1 - sq * .5 + stretch;
+    const surfaceY = P.g > 0 || state === 'menu' ? R : -R;
+    ctx.translate(0, surfaceY); ctx.scale(sxv, syv); ctx.translate(0, -surfaceY);
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, surfaceY, R, 3, 0, 0, 7); ctx.fill();
+    const grd = ctx.createRadialGradient(-5, -6, 2, 0, 0, R);
+    grd.addColorStop(0, `hsl(${myHue} 90% 80%)`); grd.addColorStop(1, `hsl(${myHue} 75% 58%)`);
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
+    const ey = P.g > 0 || state === 'menu' ? -3 : 3;
+    ctx.fillStyle = '#120e1c';
+    ctx.beginPath(); ctx.ellipse(4, ey, 2.4, 3.4, 0, 0, 7); ctx.ellipse(10, ey, 2.4, 3.4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(4.5, ey - 2, 1.2, 1.2); ctx.fillRect(10.5, ey - 2, 1.2, 1.2);
+    ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(-6, -7, 4, 2.5, -.6, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+}
+
+/* ---------- loop ---------- */
+let last = performance.now(), attract = 0;
+function frame(now) {
+  let dt = Math.min(.033, (now - last) / 1000); last = now;
+  if (state === 'dying') slow = Math.min(1, slow + dt * .6);
+  if (state === 'menu') { attract += dt * 120; P.x = attract; }
+  update(dt * (state === 'dying' ? slow : 1));
+  draw(now);
+  requestAnimationFrame(frame);
+}
+resetWorld();
+renderMenu();
+loadGraves();
+setInterval(() => { if (state === 'menu') loadGraves(); }, 25000);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
