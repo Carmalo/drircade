@@ -6,17 +6,57 @@
 
   const fmt = (v, unit) => v == null ? '–' : (unit === 's' ? v.toFixed(2) + 's' : unit === '%' ? v.toFixed(1) + '%' : Math.round(v).toLocaleString());
 
-  function renderHub() {
-    $('#grid').innerHTML = DC.games.map((g, i) => {
-      const b = DC.best(g.id);
-      return `<a class="card" href="${g.href||'#/play/'+g.id}" style="--c:${g.color};--d:${i * 25}ms" data-id="${g.id}">
+  const CATS = [
+    { id: 'horror', name: 'Horror', icon: '🩸', blurb: 'Lights off, sound on.' },
+    { id: 'action', name: 'Action & Missions', icon: '🎯', blurb: 'Heists, platformers and open worlds.' },
+    { id: 'vr', name: 'VR', icon: '🥽', blurb: 'Best on Meta Quest, also playable on screen.' },
+    { id: 'puzzle', name: 'Brain & Sci-Fi', icon: '🧠', blurb: 'Time loops, gravity and big-brain stuff.' },
+    { id: 'arcade', name: 'Arcade', icon: '🕹️', blurb: 'Quick, poppy, one-more-go games.' },
+    { id: 'chill', name: 'Toys & Chill', icon: '🧸', blurb: 'No score, just squish.' },
+  ];
+  const CAT_OF = {
+    abattoir: 'horror', hush: 'horror',
+    'abattoir-vr': 'vr', 'pulse-blades': 'vr',
+    blobpop: 'action', 'palm-heat': 'action', dodge: 'action', float: 'action', 'last-words': 'action',
+    squish2048: 'puzzle', minepop: 'puzzle', memory: 'puzzle', colour: 'puzzle', circle: 'puzzle', popchain: 'puzzle', typepop: 'puzzle',
+    snake: 'arcade', brickpop: 'arcade', pong: 'arcade', blockdrop: 'arcade', reaction: 'arcade', slice: 'arcade', bubblewrap: 'arcade', jellystack: 'arcade',
+    sandbox: 'chill', fidget: 'chill', void: 'chill',
+  };
+  const catOf = g => g.cat || CAT_OF[g.id] || 'arcade';
+  let filter = DC.store.get('filter', 'all');
+  if (filter !== 'all' && filter !== 'new' && !CATS.some(c => c.id === filter)) filter = 'all';
+
+  const card = (g, i) => {
+    const b = DC.best(g.id);
+    return `<a class="card" href="${g.href||'#/play/'+g.id}" style="--c:${g.color};--d:${Math.min(i, 16) * 25}ms" data-id="${g.id}">
+        ${g.isNew ? '<span class="newtag">NEW</span>' : ''}
         <span class="art" aria-hidden="true">${g.emoji}</span>
         <span class="meta"><b>${g.name}</b><small>${g.tag}</small></span>
         <span class="best">${g.href ? (g.badge||'Open') : g.toy ? 'Toy' : b == null ? 'New' : '★ ' + fmt(b, g.unit)}</span>
       </a>`;
-    }).join('');
+  };
+  const section = (title, icon, blurb, list) => list.length ? `<section class="cat">
+      <div class="cathead"><h2><span aria-hidden="true">${icon}</span> ${title}</h2><span class="catn">${list.length}</span>${blurb ? `<p>${blurb}</p>` : ''}</div>
+      <div class="grid">${list.map(card).join('')}</div></section>` : '';
+
+  function renderHub() {
+    const fresh = DC.games.filter(g => g.isNew);
+    const chips = [{ id: 'all', name: 'All', n: DC.games.length }, ...(fresh.length ? [{ id: 'new', name: 'New', n: fresh.length }] : []),
+      ...CATS.map(c => ({ id: c.id, name: c.name, n: DC.games.filter(g => catOf(g) === c.id).length }))];
+    $('#chips').innerHTML = chips.map(c => `<button class="chip${c.id === filter ? ' on' : ''}" data-f="${c.id}" aria-pressed="${c.id === filter}">${c.name}<i>${c.n}</i></button>`).join('');
+    let html = '';
+    if (filter === 'all') {
+      html += section('New drops', '✨', 'Just added to the arcade.', fresh);
+      for (const c of CATS) html += section(c.name, c.icon, c.blurb, DC.games.filter(g => catOf(g) === c.id));
+    } else if (filter === 'new') html = section('New drops', '✨', 'Just added to the arcade.', fresh);
+    else { const c = CATS.find(x => x.id === filter); html = section(c.name, c.icon, c.blurb, DC.games.filter(g => catOf(g) === c.id)); }
+    $('#grid').innerHTML = html;
     $('#count').textContent = DC.games.length;
   }
+  $('#chips').addEventListener('click', e => {
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    DC.audio.get(); DC.sfx.click(1.1); filter = b.dataset.f; DC.store.set('filter', filter); renderHub();
+  });
 
   const ui = {
     score(n) { $('#score').textContent = typeof n === 'number' ? fmt(n, currentGame?.unit) : n; },

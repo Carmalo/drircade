@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>drircade</title>
 <meta name="theme-color" content="#140E28">
-<meta name="description" content="20 squishy, clicky, poppy little games in one arcade.">
+<meta name="description" content="An arcade of horror, missions, VR, brain-benders and squishy little games.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕹️</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -34,7 +34,19 @@ a{color:inherit}
 #settings label{color:var(--muted)}
 .pill{border:2px solid var(--line);background:transparent;border-radius:12px;padding:8px 14px;font-weight:600}
 input[type=range]{accent-color:var(--pink);width:160px}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+#chips{position:sticky;top:0;z-index:4;display:flex;gap:8px;overflow-x:auto;padding:12px 2px;margin:0 -2px 6px;background:linear-gradient(var(--bg) 75%,transparent);scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:2px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;font-weight:600;font-size:15px;display:inline-flex;gap:8px;align-items:center;transition:transform .15s,background .15s}
+.chip i{font-style:normal;font-size:12px;background:rgba(255,255,255,.1);border-radius:999px;padding:1px 7px;color:var(--muted)}
+.chip:hover{transform:translateY(-2px)}
+.chip.on{background:var(--yellow);border-color:var(--yellow);color:#2B1A00}.chip.on i{background:rgba(0,0,0,.12);color:#2B1A00}
+.cat{margin:22px 0 8px}
+.cathead{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin-bottom:12px}
+.cathead h2{margin:0;font-size:clamp(22px,3.4vw,28px)}
+.catn{font-weight:600;font-size:13px;color:var(--muted);background:var(--panel);border-radius:999px;padding:2px 9px}
+.cathead p{margin:0;color:var(--muted);flex-basis:100%;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.newtag{position:absolute;top:10px;left:10px;background:#1A1030;color:var(--yellow);font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 8px;border-radius:999px;z-index:1}
 .card{position:relative;display:flex;flex-direction:column;text-decoration:none;border-radius:22px;padding:14px 14px 12px;min-height:168px;
   background:linear-gradient(160deg,color-mix(in srgb,var(--c) 92%,#fff) 0%,var(--c) 55%,color-mix(in srgb,var(--c) 70%,#000) 100%);
   box-shadow:0 6px 0 color-mix(in srgb,var(--c) 55%,#000),inset 0 2px 0 rgba(255,255,255,.35);color:#1A1030;
@@ -98,7 +110,8 @@ input[type=range]{accent-color:var(--pink);width:160px}
     <button class="pill" id="shakeBtn" data-ui="shake">Screen shake: on</button>
   </div>
   <h1 class="logo">dri<span>rcade</span></h1>
-  <p class="lede"><span id="count">20</span> little games that pop, click and squish. Your best scores save on this device.</p>
+  <p class="lede"><span id="count">33</span> games: horror, missions, VR, brain-benders and squishy arcade stuff. Your best scores save on this device.</p>
+  <nav id="chips" aria-label="Game categories"></nav>
   <div id="grid"></div>
   <p class="foot">Sound on for the full experience 🔊</p>
 </main>
