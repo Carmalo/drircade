@@ -1,0 +1,1104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pulse Blades · drircade</title>
+<style>
+  :root { --red:#ff3348; --blue:#2f8cff; --ink:#e9edf5; --dim:#8b93a7; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html,body { margin:0; height:100%; background:#030407; color:var(--ink); font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow:hidden; }
+  canvas#c { display:block; width:100vw; height:100vh; }
+  #start { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(120% 90% at 50% 110%, rgba(255,51,72,.22), transparent 60%), radial-gradient(90% 70% at 50% -10%, rgba(47,140,255,.25), transparent 60%), rgba(3,4,7,.82); backdrop-filter: blur(6px); z-index:5; }
+  .card { width:min(560px, 92vw); padding:36px 34px 28px; border-radius:22px; background:rgba(12,14,22,.78); border:1px solid rgba(255,255,255,.08); box-shadow:0 30px 80px rgba(0,0,0,.55); }
+  h1 { margin:0 0 4px; font-size:44px; letter-spacing:.06em; font-weight:800; background:linear-gradient(90deg,var(--red),#fff 50%,var(--blue)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { color:var(--dim); margin:0 0 26px; font-size:15px; line-height:1.5; }
+  .btn { display:flex; align-items:center; justify-content:center; width:100%; padding:15px 18px; margin:10px 0; border-radius:14px; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.05); color:var(--ink); font:600 16px/1 inherit; font-family:inherit; cursor:pointer; transition:transform .12s, background .2s, border-color .2s; }
+  .btn:hover { transform:translateY(-1px); background:rgba(255,255,255,.09); border-color:rgba(255,255,255,.2); }
+  .btn.vr { background:linear-gradient(90deg, rgba(255,51,72,.9), rgba(47,140,255,.9)); border:none; font-size:18px; padding:18px; }
+  .btn[disabled] { opacity:.4; cursor:not-allowed; transform:none; }
+  .row { display:flex; gap:10px; } .row .btn { margin:0; }
+  .note { color:var(--dim); font-size:12.5px; line-height:1.55; margin-top:18px; }
+  .note b { color:#c9cfdc; font-weight:600; }
+  a.back { color:var(--dim); text-decoration:none; font-size:13px; }
+  a.back:hover { color:var(--ink); }
+  #uploads { color:#9fd2ff; font-size:13px; min-height:18px; margin-top:6px; }
+  #hud { position:fixed; left:14px; bottom:12px; z-index:4; display:none; gap:8px; }
+  #hud button { padding:9px 14px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:rgba(10,12,18,.7); color:var(--ink); font:600 13px inherit; font-family:inherit; cursor:pointer; }
+  #loading { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:6; background:#030407; color:var(--dim); font-size:14px; letter-spacing:.12em; }
+  body.ingame canvas#c { cursor:none; }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading">LOADING</div>
+<div id="start" hidden>
+  <div class="card">
+    <h1>PULSE BLADES</h1>
+    <p class="sub">Slice the beat. Red blade on the left, blue on the right, cut in the arrow's direction, dodge bombs and walls.</p>
+    <button class="btn vr" id="btnVR" disabled>Checking for VR…</button>
+    <button class="btn" id="btnDesk">Play on desktop (mouse saber)</button>
+    <div class="row">
+      <label class="btn" for="file" style="flex:1">Add your own MP3s</label>
+      <input type="file" id="file" accept="audio/*,.mp3,.ogg,.wav,.m4a" multiple hidden>
+    </div>
+    <div id="uploads"></div>
+    <p class="note"><b>Quest:</b> open this page in the Meta Quest Browser and press Enter VR. Use the trigger to pick in menus, A/X to pause.<br>
+    <b>Desktop:</b> your mouse is the saber, swipe through the cubes. One saber cuts both colours. Esc pauses.<br>
+    <b>Music:</b> 15 built-in tracks from FreePD (public domain), Komiku and Loyalty Freak Music (CC0). Your own songs get auto-mapped on the spot.</p>
+    <a class="back" href="../">← back to drircade</a>
+  </div>
+</div>
+<div id="hud"><button id="btnPause">Pause (Esc)</button><button id="btnVR2" hidden>Enter VR</button></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { DIRVEC, DIFFS, MAPPER_VERSION } from './mapper.js';
+
+/* ---------------------------------------------------------------- songs */
+const FREEPD = 'Public domain · FreePD.com', CC0 = 'CC0 · public domain';
+const SONGS = [
+  ['rush', 'Rush', 'FreePD', FREEPD],
+  ['high-technologic-beat-explosion', 'High Technologic Beat Explosion', 'Loyalty Freak Music', CC0],
+  ['hit-n-smash', 'Hit n Smash', 'FreePD', FREEPD],
+  ['dance-robot-activate', 'Dance Robot ACTIVATE', 'Loyalty Freak Music', CC0],
+  ['blippy-trance', 'Blippy Trance', 'FreePD', FREEPD],
+  ['uberpunch', 'Uberpunch', 'FreePD', FREEPD],
+  ['action-techno', 'Action Techno', 'Komiku', CC0],
+  ['last-energy-for-the-day', 'Last Energy For The Day', 'Loyalty Freak Music', CC0],
+  ['circuit', 'Circuit', 'FreePD', FREEPD],
+  ['shenzhen-nightlife', 'Shenzhen Nightlife', 'FreePD', FREEPD],
+  ['funky-energy-loop', 'Funky Energy Loop', 'FreePD', FREEPD],
+  ['energizing', 'Energizing', 'FreePD', FREEPD],
+  ['disco-challenge', 'Disco Challenge', 'Komiku', CC0],
+  ['action-fight', 'Action Fight', 'Komiku', CC0],
+  ['escaping-the-collapsing-universe', 'Escaping the Collapsing Universe', 'Komiku', CC0],
+].map(([id, title, artist, license]) => ({ id, title, artist, license, src: `music/${id}.mp3`, mapUrl: `maps/${id}.json` }));
+
+const DIFF_KEYS = Object.keys(DIFFS);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('pulseblades.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('pulseblades.' + k, JSON.stringify(v)); } catch {} },
+};
+const settings = Object.assign({ diff: 'normal', noFail: false, walls: true, song: 0 }, store.get('settings', {}));
+const best = store.get('best', {});
+
+/* ---------------------------------------------------------------- renderer */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.localClippingEnabled = true;
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.xr.setFoveation(0.5);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x030409);
+scene.fog = new THREE.FogExp2(0x05060c, 0.016);
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.03, 400);
+const DESK_CAM = new THREE.Vector3(0, 1.5, 0.75);
+camera.position.copy(DESK_CAM); camera.lookAt(0, 1.25, -4);
+scene.add(camera);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.42, 0.9);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+addEventListener('resize', () => {
+  if (renderer.xr.isPresenting) return;
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------------------------------------------------------------- helpers */
+const RED = new THREE.Color(0xff2a40), BLUE = new THREE.Color(0x2a86ff), VIOLET = new THREE.Color(0xb06bff);
+const hdr = (c, k) => c.clone().multiplyScalar(k);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+function makeCanvasTex(w, h, draw, opts = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = opts.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  if (opts.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...opts.repeat); }
+  t.anisotropy = 8; return t;
+}
+const glowTex = makeCanvasTex(128, 128, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+
+/* ---------------------------------------------------------------- environment map (for realistic reflections) */
+{
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x020306);
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const add = (color, k, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: hdr(new THREE.Color(color), k) })); m.position.set(x, y, z); m.scale.set(sx, sy, sz); envScene.add(m); };
+  add(0xff2a40, 2.2, -9, 4, -10, 0.4, 5, 30); add(0x2a86ff, 2.2, 9, 4, -10, 0.4, 5, 30);
+  add(0xffffff, 1.6, 0, 12, -6, 18, 0.4, 3); add(0x9aa6ff, 0.6, 0, 8, -30, 30, 10, 0.5);
+  add(0xff2a40, 1.5, -4, 0.1, 6, 3, 0.2, 0.3); add(0x2a86ff, 1.5, 4, 0.1, 6, 3, 0.2, 0.3);
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(envScene, 0.035).texture;
+  // neutral env for the floor: dim ceiling light + thin coloured strips near the ground (gives streaky reflections, not colour blocks)
+  const fl = new THREE.Scene(); fl.background = new THREE.Color(0x010103);
+  const add2 = (color, k, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: hdr(new THREE.Color(color), k) })); m.position.set(x, y, z); m.scale.set(sx, sy, sz); fl.add(m); };
+  add2(0xc8d0ff, 2.6, 0, 14, -10, 12, 0.3, 40); add2(0x8a5cff, 0.55, 0, 9, -60, 30, 10, 1); add2(0x5a6080, 0.5, 0, 20, 0, 60, 0.3, 60);
+  window.__floorEnv = pm.fromScene(fl, 0.02).texture;
+  pm.dispose();
+}
+
+/* ---------------------------------------------------------------- arena */
+const arena = new THREE.Group(); scene.add(arena);
+const floorMap = makeCanvasTex(1024, 1024, (g, w, h) => {
+  g.fillStyle = '#0b0d13'; g.fillRect(0, 0, w, h);
+  const img = g.getImageData(0, 0, w, h); const d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 7; d[i] += n; d[i + 1] += n; d[i + 2] += n * 1.2; }
+  g.putImageData(img, 0, 0);
+  for (let i = 0; i <= 8; i++) { g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(i * 128 - 2, 0, 4, h); g.fillRect(0, i * 128 - 2, w, 4); g.fillStyle = 'rgba(120,140,190,.07)'; g.fillRect(i * 128 + 2, 0, 1, h); g.fillRect(0, i * 128 + 2, w, 1); }
+}, { repeat: [10, 75] });
+const floorRough = makeCanvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = 'rgb(70,70,70)'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2500; i++) { const v = 50 + Math.random() * 60 | 0; g.fillStyle = `rgba(${v},${v},${v},.35)`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 30, 1); }
+  for (let i = 0; i <= 4; i++) { g.fillStyle = 'rgb(200,200,200)'; g.fillRect(i * 128 - 2, 0, 4, h); g.fillRect(0, i * 128 - 2, w, 4); }
+}, { repeat: [20, 150], linear: true });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 300), new THREE.MeshStandardMaterial({ map: floorMap, roughnessMap: floorRough, color: 0x9aa0b4, metalness: 0.7, roughness: 0.32, envMap: window.__floorEnv, envMapIntensity: 1.25 }));
+floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -140); arena.add(floor);
+
+// player platform
+const platMat = new THREE.MeshStandardMaterial({ color: 0x15171f, metalness: 0.9, roughness: 0.32, envMapIntensity: 1.4 });
+const plat = new THREE.Mesh(new RoundedBoxGeometry(2.8, 0.08, 2.0, 3, 0.03), platMat); plat.position.set(0, 0.0, 0.1); arena.add(plat);
+const stripGeo = new THREE.BoxGeometry(1, 1, 1);
+const neon = [];
+function neonBar(color, k, x, y, z, sx, sy, sz, parent = arena) {
+  const m = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color: hdr(color, k), fog: true }));
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.userData.base = color.clone(); m.userData.k = k; parent.add(m); neon.push(m); return m;
+}
+neonBar(RED, 3, -1.42, 0.045, 0.1, 0.02, 0.012, 2.0); neonBar(BLUE, 3, 1.42, 0.045, 0.1, 0.02, 0.012, 2.0);
+neonBar(new THREE.Color(0xffffff), 1.8, 0, 0.045, -0.92, 2.8, 0.012, 0.02);
+// runway rails
+const railL = neonBar(RED, 1.1, -3.2, 0.02, -120, 0.05, 0.03, 240), railR = neonBar(BLUE, 1.1, 3.2, 0.02, -120, 0.05, 0.03, 240);
+const laneL = neonBar(RED, 0.5, -1.35, 0.006, -120, 0.015, 0.006, 240), laneR = neonBar(BLUE, 0.5, 1.35, 0.006, -120, 0.015, 0.006, 240);
+
+// rings / gates
+const rings = [];
+{
+  const metal = new THREE.MeshStandardMaterial({ color: 0x1a1d26, metalness: 0.95, roughness: 0.35, envMapIntensity: 1.2 });
+  const parts = [], glowParts = [];
+  const W = 16, H = 10, T = 0.45;
+  const bar = (x, y, sx, sy, arr, d = 0.6) => { const g = new THREE.BoxGeometry(sx, sy, d); g.translate(x, y, 0); arr.push(g); };
+  bar(0, H, W + T, T, parts); bar(-W / 2, H / 2, T, H, parts); bar(W / 2, H / 2, T, H, parts);
+  bar(0, H - T / 2 - 0.05, W - T, 0.06, glowParts, 0.08); bar(-W / 2 + T / 2 + 0.05, H / 2, 0.06, H - T, glowParts, 0.08); bar(W / 2 - T / 2 - 0.05, H / 2, 0.06, H - T, glowParts, 0.08);
+  const frameGeo = mergeGeometries(parts), glowGeo = mergeGeometries(glowParts);
+  for (let i = 0; i < 16; i++) {
+    const g = new THREE.Group(); g.position.set(0, 0, -16 - i * 11);
+    const f = new THREE.Mesh(frameGeo, metal); g.add(f);
+    const gm = new THREE.MeshBasicMaterial({ color: hdr(i % 2 ? BLUE : RED, 1.5) });
+    const gl = new THREE.Mesh(glowGeo, gm); gl.position.z = 0.31; g.add(gl);
+    g.userData = { gm, base: (i % 2 ? BLUE : RED).clone(), flash: 0, spin: 0 };
+    arena.add(g); rings.push(g);
+  }
+}
+// lasers
+const lasers = [];
+{
+  const geo = new THREE.CylinderGeometry(0.035, 0.035, 120, 6, 1, true); geo.translate(0, 60, 0);
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 ? 1 : -1, col = side < 0 ? RED : BLUE;
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: hdr(col, 2.5), transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    m.position.set(side * (9 + (i >> 1) * 3.5), 0, -70 - (i >> 1) * 14);
+    m.userData = { side, phase: Math.random() * 6.28, speed: 0.3 + Math.random() * 0.5, col };
+    arena.add(m); lasers.push(m);
+  }
+}
+// distant glow
+{
+  const tex = makeCanvasTex(512, 256, (g, w, h) => {
+    const gr = g.createRadialGradient(w / 2, h * 0.95, 0, w / 2, h * 0.95, w * 0.55);
+    gr.addColorStop(0, 'rgba(255,90,140,.65)'); gr.addColorStop(0.35, 'rgba(120,70,255,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(320, 160), new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  m.position.set(0, 40, -230); arena.add(m); arena.userData.glow = m;
+}
+// dust
+const dust = (() => {
+  const N = 700, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 26; pos[i * 3 + 1] = Math.random() * 12; pos[i * 3 + 2] = -Math.random() * 110 + 6; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.05, map: glowTex, color: 0x9fb2ff, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
+  arena.add(p); return p;
+})();
+
+/* ---------------------------------------------------------------- notes */
+const CUBE = 0.45, HALF = CUBE / 2;
+const cubeGeo = new RoundedBoxGeometry(CUBE, CUBE, CUBE, 4, 0.055);
+const noteMats = [RED, BLUE].map(c => new THREE.MeshPhysicalMaterial({ color: c.clone().multiplyScalar(0.62), emissive: c.clone(), emissiveIntensity: 0.06, metalness: 0.2, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.35 }));
+const arrowShape = new THREE.Shape(); arrowShape.moveTo(-0.15, 0.04); arrowShape.lineTo(0.15, 0.04); arrowShape.lineTo(0, -0.085); arrowShape.closePath();
+const arrowGeo = new THREE.ShapeGeometry(arrowShape); arrowGeo.translate(0, -0.02, HALF + 0.002);
+const dotGeo = new THREE.CircleGeometry(0.068, 28); dotGeo.translate(0, 0, HALF + 0.002);
+const arrowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 1.45, 1.5) });
+const rimGeo = new THREE.PlaneGeometry(CUBE * 1.55, CUBE * 1.55);
+const rimMats = [RED, BLUE].map(c => new THREE.MeshBasicMaterial({ map: glowTex, color: hdr(c, 0.5), transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
+const bombGeo = (() => {
+  const parts = [new THREE.IcosahedronGeometry(0.17, 2)];
+  const dirs = new THREE.IcosahedronGeometry(1, 0).attributes.position; const seen = new Set();
+  for (let i = 0; i < dirs.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(dirs, i).normalize(); const key = v.toArray().map(n => n.toFixed(2)).join();
+    if (seen.has(key)) continue; seen.add(key);
+    const c = new THREE.ConeGeometry(0.035, 0.12, 6); c.translate(0, 0.2, 0);
+    c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v)); parts.push(c);
+  }
+  return mergeGeometries(parts.map(p => p.toNonIndexed()));
+})();
+const bombMat = new THREE.MeshPhysicalMaterial({ color: 0x14151a, metalness: 0.85, roughness: 0.28, clearcoat: 0.6, envMapIntensity: 1.5 });
+const bombCoreMat = new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(1.4, 0.15, 0.1), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+
+function makeNoteObj(n) {
+  const g = new THREE.Group();
+  if (n.type === 2) {
+    g.add(new THREE.Mesh(bombGeo, bombMat));
+    const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(1.2, 0.12, 0.08), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+    core.scale.setScalar(0.5); g.add(core);
+  } else {
+    const rim = new THREE.Mesh(rimGeo, rimMats[n.type]); rim.position.z = -HALF - 0.01; g.add(rim);
+    const cube = new THREE.Mesh(cubeGeo, noteMats[n.type]); g.add(cube);
+    g.add(new THREE.Mesh(n.dir === 8 ? dotGeo : arrowGeo, arrowMat));
+  }
+  return g;
+}
+
+/* walls */
+const wallMat = new THREE.MeshPhysicalMaterial({ color: 0xff2030, emissive: 0xff1020, emissiveIntensity: 0.35, transparent: true, opacity: 0.28, roughness: 0.15, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.5 });
+const wallEdgeMat = new THREE.LineBasicMaterial({ color: new THREE.Color(3, 0.35, 0.4) });
+
+/* ---------------------------------------------------------------- sabers */
+function makeSaber(color, desk = false) {
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0xb9bec9, metalness: 1, roughness: 0.22, envMapIntensity: 1.6 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x15161b, metalness: 0.4, roughness: 0.6 });
+  const cyl = (r1, r2, len, z, mat, seg = 24) => { const geo = new THREE.CylinderGeometry(r1, r2, len, seg); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, mat); m.position.z = z; g.add(m); return m; };
+  cyl(0.021, 0.021, 0.26, -0.01, metal);
+  for (let i = 0; i < 6; i++) cyl(0.0235, 0.0235, 0.018, 0.07 - i * 0.03, dark);
+  cyl(0.026, 0.022, 0.03, -0.155, metal); cyl(0.024, 0.026, 0.03, 0.135, metal);
+  const ring = cyl(0.0245, 0.0245, 0.008, -0.13, new THREE.MeshBasicMaterial({ color: hdr(color, 3) }));
+  const BL = 1.0, z0 = -0.17;
+  const core = cyl(0.0085, 0.0085, BL, z0 - BL / 2, new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).lerp(color, 0.25).multiplyScalar(desk ? 1.6 : 3.2) }), 12);
+  const glowM = new THREE.MeshBasicMaterial({ color: hdr(color, desk ? 1.0 : 1.6), transparent: true, opacity: desk ? 0.4 : 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  const glow = cyl(0.02, 0.02, BL, z0 - BL / 2, glowM, 16);
+  const haloM = new THREE.MeshBasicMaterial({ color: hdr(color, 0.9), transparent: true, opacity: desk ? 0.08 : 0.16, blending: THREE.AdditiveBlending, depthWrite: false });
+  const halo = cyl(0.045, 0.045, BL + 0.02, z0 - BL / 2, haloM, 16);
+  const light = new THREE.PointLight(color, desk ? 0.35 : 1.4, desk ? 2 : 3.5, 2); light.position.z = z0 - 0.45; g.add(light);
+  const blade = [core, glow, halo];
+  // trail
+  const TN = 14;
+  const tpos = new Float32Array(TN * 2 * 3), talpha = new Float32Array(TN * 2), idx = [];
+  for (let i = 0; i < TN - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  for (let i = 0; i < TN; i++) { talpha[i * 2] = 0; talpha[i * 2 + 1] = 0; }
+  const tg = new THREE.BufferGeometry(); tg.setIndex(idx);
+  tg.setAttribute('position', new THREE.BufferAttribute(tpos, 3)); tg.setAttribute('a', new THREE.BufferAttribute(talpha, 1));
+  const tm = new THREE.ShaderMaterial({
+    uniforms: { col: { value: hdr(color, 1.6) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: 'attribute float a; varying float va; void main(){ va=a; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+    fragmentShader: 'uniform vec3 col; varying float va; void main(){ float k=clamp(va,0.,1.); gl_FragColor=vec4(col*k, k*0.6); }',
+  });
+  const trail = new THREE.Mesh(tg, tm); trail.frustumCulled = false; scene.add(trail);
+  const hist = [];
+  const s = {
+    group: g, color, blade, light, trail, hist, TN, z0, BL, ring,
+    b: new THREE.Vector3(), t: new THREE.Vector3(), pb: new THREE.Vector3(), pt: new THREE.Vector3(),
+    vel: new THREE.Vector3(), sv: new THREE.Vector3(), speed: 0, active: true, hand: -1, controller: null, ready: false,
+  };
+  return s;
+}
+const sabers = [makeSaber(RED), makeSaber(BLUE)];
+sabers[0].hand = 0; sabers[1].hand = 1;
+const deskSaber = makeSaber(VIOLET, true); deskSaber.hand = -1; scene.add(deskSaber.group);
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
+
+function updateSaberKinematics(s, dt) {
+  s.group.updateMatrixWorld(true);
+  s.pb.copy(s.b); s.pt.copy(s.t);
+  s.b.set(0, 0, s.z0).applyMatrix4(s.group.matrixWorld);
+  s.t.set(0, 0, s.z0 - s.BL).applyMatrix4(s.group.matrixWorld);
+  if (!s.ready) { s.pb.copy(s.b); s.pt.copy(s.t); s.ready = true; }
+  if (dt > 0) {
+    s.vel.subVectors(s.t, s.pt).divideScalar(dt);
+    s.sv.lerp(s.vel, clamp(dt / 0.05, 0, 1));
+    s.speed = s.vel.length();
+  }
+  // trail history
+  const now = performance.now(); s.hist.unshift([s.b.clone(), s.t.clone(), now]); while (s.hist.length > 1 && (s.hist.length > s.TN || now - s.hist[s.hist.length - 1][2] > 110)) s.hist.pop();
+  const pos = s.trail.geometry.attributes.position, a = s.trail.geometry.attributes.a;
+  const fast = clamp((s.sv.length() - 0.6) / 3, 0, 1);
+  for (let i = 0; i < s.TN; i++) {
+    const h = s.hist[Math.min(i, s.hist.length - 1)];
+    const bb = _v.copy(h[0]).lerp(h[1], 0.18);
+    pos.setXYZ(i * 2, bb.x, bb.y, bb.z); pos.setXYZ(i * 2 + 1, h[1].x, h[1].y, h[1].z);
+    const k = (1 - i / (s.TN - 1)); a.setX(i * 2, 0); a.setX(i * 2 + 1, k * k * fast);
+  }
+  pos.needsUpdate = true; a.needsUpdate = true;
+  s.trail.visible = s.group.visible;
+}
+
+/* ---------------------------------------------------------------- XR controllers */
+const pointers = [];
+for (let i = 0; i < 2; i++) {
+  const grip = renderer.xr.getControllerGrip(i); scene.add(grip);
+  const ctrl = renderer.xr.getController(i); scene.add(ctrl);
+  const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+  const laser = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
+  laser.scale.z = 4; ctrl.add(laser);
+  const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, depthTest: false })); dot.scale.setScalar(0.05); dot.visible = false; scene.add(dot);
+  const p = { ctrl, grip, laser, dot, hand: -1, source: null, hover: null, btnPrev: false };
+  ctrl.addEventListener('connected', e => {
+    p.source = e.data; p.hand = e.data.handedness === 'left' ? 0 : 1;
+    const s = sabers[p.hand]; s.controller = grip; grip.add(s.group); s.ready = false;
+    laser.material.color.copy(p.hand === 0 ? RED : BLUE).lerp(new THREE.Color(1, 1, 1), 0.5);
+  });
+  ctrl.addEventListener('disconnected', () => { p.source = null; });
+  ctrl.addEventListener('selectstart', () => { if (state !== 'playing') clickPanel(p.hover); });
+  pointers.push(p);
+}
+
+/* ---------------------------------------------------------------- audio */
+let actx = null, master, sfxGain, musicGain, analyser, freq, noiseBuf;
+function initAudio() {
+  if (actx) { if (actx.state === 'suspended' && state !== 'paused') actx.resume(); return; }
+  actx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  master = actx.createGain(); master.gain.value = 0.9; master.connect(actx.destination);
+  musicGain = actx.createGain(); analyser = actx.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.6;
+  musicGain.connect(analyser); analyser.connect(master);
+  sfxGain = actx.createGain(); sfxGain.gain.value = 0.55; sfxGain.connect(master);
+  freq = new Uint8Array(analyser.frequencyBinCount);
+  noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+function sfx(kind, pan = 0) {
+  if (!actx) return;
+  const t = actx.currentTime, out = actx.createStereoPanner ? actx.createStereoPanner() : actx.createGain();
+  if (out.pan) out.pan.value = clamp(pan, -1, 1); out.connect(sfxGain);
+  const noise = (dur, f0, f1, q, vol, type = 'bandpass') => {
+    const s = actx.createBufferSource(); s.buffer = noiseBuf;
+    const f = actx.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = actx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.02);
+  };
+  const tone = (dur, f0, f1, vol, type = 'sine') => {
+    const o = actx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = actx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  };
+  if (kind === 'cut') { noise(0.09, 5200, 1400, 1.2, 0.9); tone(0.05, 2400, 1500, 0.12, 'triangle'); noise(0.03, 9000, 7000, 0.7, 0.4, 'highpass'); }
+  else if (kind === 'bad') { noise(0.12, 900, 300, 1.5, 0.8); tone(0.12, 220, 110, 0.25, 'square'); }
+  else if (kind === 'bomb') { noise(0.45, 700, 60, 0.8, 1.2, 'lowpass'); tone(0.35, 90, 35, 0.6); }
+  else if (kind === 'click') { tone(0.04, 1800, 1200, 0.15, 'triangle'); }
+  else if (kind === 'hover') { tone(0.025, 2600, 2400, 0.05, 'sine'); }
+  else if (kind === 'fail') { tone(0.9, 300, 60, 0.35, 'sawtooth'); noise(0.8, 400, 80, 0.7, 0.5, 'lowpass'); }
+  else if (kind === 'clear') { [523, 659, 784, 1046].forEach((f, i) => { const o = actx.createOscillator(); o.frequency.value = f; const g = actx.createGain(); g.gain.setValueAtTime(0, t + i * 0.08); g.gain.linearRampToValueAtTime(0.12, t + i * 0.08 + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.08 + 0.6); o.connect(g); g.connect(out); o.start(t + i * 0.08); o.stop(t + i * 0.08 + 0.7); }); }
+}
+function haptic(hand, strength, ms) {
+  for (const p of pointers) {
+    if (p.hand !== hand || !p.source || !p.source.gamepad) continue;
+    const h = p.source.gamepad.hapticActuators && p.source.gamepad.hapticActuators[0];
+    try { if (h && h.pulse) h.pulse(strength, ms); else if (p.source.gamepad.vibrationActuator) p.source.gamepad.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength }); } catch {}
+  }
+}
+
+/* ---------------------------------------------------------------- song loading + mapping */
+const worker = new Worker('./mapper-worker.js', { type: 'module' });
+const pending = new Map(); let jobId = 0;
+worker.onmessage = e => { const p = pending.get(e.data.id); if (p) { pending.delete(e.data.id); e.data.ok ? p.res(e.data) : p.rej(new Error(e.data.error)); } };
+function mapInWorker(buffer, seed) {
+  const L = buffer.length, mono = new Float32Array(L), chs = buffer.numberOfChannels;
+  for (let c = 0; c < chs; c++) { const d = buffer.getChannelData(c); for (let i = 0; i < L; i++) mono[i] += d[i] / chs; }
+  const id = ++jobId;
+  return new Promise((res, rej) => { pending.set(id, { res, rej }); worker.postMessage({ id, data: mono, sampleRate: buffer.sampleRate, seed }, [mono.buffer]); });
+}
+const loadedOrder = [];
+async function loadSong(song) {
+  if (song.buffer && song.data) return song;
+  if (song.loading) return song.loading;
+  song.loading = (async () => {
+    initAudio();
+    const ab = song.file ? await song.file.arrayBuffer() : await (await fetch(song.src)).arrayBuffer();
+    song.buffer = await actx.decodeAudioData(ab);
+    if (song.mapUrl) {
+      const j = await (await fetch(song.mapUrl)).json();
+      song.data = { tempo: j.tempo, maps: {} };
+      for (const d of DIFF_KEYS) { const m = j.maps[d]; song.data.maps[d] = { ...m, notes: m.notes.map(([t, type, col, row, dir]) => ({ t, type, col, row, dir })), walls: m.walls.map(([t, dur, col]) => ({ t, dur, col })) }; }
+    } else {
+      song.mapping = true; drawMenu();
+      song.data = await mapInWorker(song.buffer, song.id);
+      song.mapping = false;
+    }
+    song.duration = song.buffer.duration;
+    loadedOrder.push(song);
+    while (loadedOrder.length > 3) { const old = loadedOrder.shift(); if (old !== song && old !== currentSong) { old.buffer = null; old.data = null; } }
+    return song;
+  })();
+  try { return await song.loading; } finally { song.loading = null; }
+}
+
+/* ---------------------------------------------------------------- canvas UI panels */
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+const FONT = 'Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+class Panel {
+  constructor(w, h, pw, ph) {
+    this.c = document.createElement('canvas'); this.c.width = pw; this.c.height = ph; this.g = this.c.getContext('2d');
+    this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 8;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, toneMapped: false, fog: false, depthWrite: false }));
+    this.mesh.renderOrder = 10; this.buttons = []; this.hover = null; this.pw = pw; this.ph = ph;
+  }
+  btn(id, x, y, w, h) { this.buttons.push({ id, x, y, w, h }); return this.hover === id; }
+  begin() { this.buttons = []; this.g.clearRect(0, 0, this.pw, this.ph); return this.g; }
+  end() { this.tex.needsUpdate = true; }
+  at(uv) { const x = uv.x * this.pw, y = (1 - uv.y) * this.ph; return this.buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)?.id ?? null; }
+}
+function card(g, w, h) {
+  rr(g, 4, 4, w - 8, h - 8, 34); g.fillStyle = 'rgba(9,11,18,0.9)'; g.fill();
+  const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,51,72,.85)'); gr.addColorStop(0.5, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(47,140,255,.85)');
+  g.lineWidth = 3; g.strokeStyle = gr; g.stroke();
+}
+function button(P, id, x, y, w, h, label, opts = {}) {
+  const g = P.g, hov = P.btn(id, x, y, w, h);
+  rr(g, x, y, w, h, opts.r ?? 16);
+  if (opts.primary) { const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, '#ff3348'); gr.addColorStop(1, '#2f8cff'); g.fillStyle = gr; g.globalAlpha = hov ? 1 : 0.88; g.fill(); g.globalAlpha = 1; }
+  else { g.fillStyle = opts.on ? 'rgba(255,255,255,.16)' : hov ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.045)'; g.fill(); g.lineWidth = 2; g.strokeStyle = opts.on ? (opts.accent || 'rgba(255,255,255,.7)') : hov ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.1)'; g.stroke(); }
+  g.fillStyle = opts.disabled ? 'rgba(255,255,255,.3)' : '#fff'; g.font = `${opts.weight || 700} ${opts.size || 28}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(label, x + w / 2, y + h / 2 + 1);
+}
+
+const UI_LAYER = 5;
+const menu = new Panel(2.6, 1.95, 1280, 960); menu.mesh.position.set(0, 1.45, -2.3); scene.add(menu.mesh);
+const hudL = new Panel(0.9, 0.5, 512, 284), hudR = new Panel(0.9, 0.5, 512, 284);
+hudL.mesh.position.set(-1.45, 0.62, -2.0); hudL.mesh.rotation.set(-0.25, 0.45, 0);
+hudR.mesh.position.set(1.45, 0.62, -2.0); hudR.mesh.rotation.set(-0.25, -0.45, 0);
+scene.add(hudL.mesh, hudR.mesh);
+[menu, hudL, hudR].forEach(p => p.mesh.layers.set(UI_LAYER));
+
+let page = 0, screen = 'menu', statusText = '';
+const PER_PAGE = 8;
+function rankFor(acc) { return acc >= 0.9 ? 'SS' : acc >= 0.8 ? 'S' : acc >= 0.65 ? 'A' : acc >= 0.5 ? 'B' : acc >= 0.35 ? 'C' : acc >= 0.2 ? 'D' : 'E'; }
+const rankCol = r => ({ SS: '#ffe08a', S: '#ffd15c', A: '#7dffb0', B: '#7cc4ff', C: '#c8a3ff', D: '#ff9b7a', E: '#ff6b6b' }[r] || '#fff');
+const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function drawMenu() {
+  const P = menu, g = P.begin(), W = P.pw, H = P.ph;
+  card(g, W, H);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  if (screen === 'menu' || screen === 'loading') {
+    g.font = `800 54px ${FONT}`; const gr = g.createLinearGradient(50, 0, 520, 0); gr.addColorStop(0, '#ff5266'); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(1, '#4da0ff');
+    g.fillStyle = gr; g.fillText('PULSE BLADES', 50, 95);
+    g.font = `500 22px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText('drircade', 50, 128);
+    // song list
+    const list = SONGS, pages = Math.max(1, Math.ceil(list.length / PER_PAGE)); page = clamp(page, 0, pages - 1);
+    const x0 = 40, y0 = 160, rw = 760, rh = 80;
+    for (let i = 0; i < PER_PAGE; i++) {
+      const idx = page * PER_PAGE + i, s = list[idx]; if (!s) break;
+      const y = y0 + i * (rh + 8), sel = idx === settings.song, hov = P.btn('song:' + idx, x0, y, rw, rh);
+      rr(g, x0, y, rw, rh, 16);
+      if (sel) { const sg = g.createLinearGradient(x0, 0, x0 + rw, 0); sg.addColorStop(0, 'rgba(255,51,72,.35)'); sg.addColorStop(1, 'rgba(47,140,255,.35)'); g.fillStyle = sg; }
+      else g.fillStyle = hov ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.03)';
+      g.fill();
+      g.fillStyle = '#fff'; g.font = `700 29px ${FONT}`; g.textAlign = 'left';
+      let title = s.title; while (g.measureText(title).width > 520 && title.length > 4) title = title.slice(0, -2); if (title !== s.title) title += '…';
+      g.fillText(title, x0 + 24, y + 36);
+      g.font = `500 20px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.5)';
+      g.fillText(s.artist + (s.mapping ? '  ·  mapping…' : s.loading ? '  ·  loading…' : ''), x0 + 24, y + 64);
+      const b = best[s.id + '|' + settings.diff];
+      g.textAlign = 'right';
+      if (b) { g.font = `800 34px ${FONT}`; g.fillStyle = rankCol(b.rank); g.fillText(b.rank, x0 + rw - 24, y + 42); g.font = `500 18px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText(b.score.toLocaleString(), x0 + rw - 24, y + 66); }
+      else if (s.duration) { g.font = `500 20px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.4)'; g.fillText(fmtTime(s.duration), x0 + rw - 24, y + 48); }
+      g.textAlign = 'left';
+    }
+    const py = y0 + PER_PAGE * (rh + 8) + 6;
+    button(P, 'prev', x0, py, 120, 58, '‹', { size: 40 });
+    button(P, 'next', x0 + rw - 120, py, 120, 58, '›', { size: 40 });
+    g.textAlign = 'center'; g.font = `600 22px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText(`page ${page + 1} / ${pages}`, x0 + rw / 2, py + 37);
+    // right column
+    const cx = 830, cw = 410;
+    g.textAlign = 'left'; g.font = `700 20px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText('DIFFICULTY', cx, 186);
+    DIFF_KEYS.forEach((d, i) => button(P, 'diff:' + d, cx + (i % 2) * (cw / 2 + 5), 204 + Math.floor(i / 2) * 76, cw / 2 - 5, 64, DIFFS[d].label, { on: settings.diff === d, size: 26 }));
+    g.textAlign = 'left'; g.font = `700 20px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText('OPTIONS', cx, 392);
+    button(P, 'nofail', cx, 410, cw, 60, `No Fail: ${settings.noFail ? 'ON' : 'OFF'}`, { on: settings.noFail, size: 24 });
+    button(P, 'walls', cx, 480, cw, 60, `Walls (VR): ${settings.walls ? 'ON' : 'OFF'}`, { on: settings.walls, size: 24 });
+    const s = SONGS[settings.song];
+    g.textAlign = 'left'; g.font = `700 20px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText('SELECTED', cx, 590);
+    g.font = `700 27px ${FONT}`; g.fillStyle = '#fff'; let t = s.title; while (g.measureText(t).width > cw && t.length > 4) t = t.slice(0, -2); g.fillText(t === s.title ? t : t + '…', cx, 626);
+    g.font = `500 19px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.45)';
+    const tempo = s.data?.tempo?.bpm ? `${Math.round(s.data.tempo.bpm)} BPM` : '';
+    const nc = s.data?.maps?.[settings.diff]?.noteCount; g.fillText([tempo, nc ? nc + ' notes' : '', s.license].filter(Boolean).join('  ·  '), cx, 656);
+    button(P, 'play', cx, 690, cw, 104, screen === 'loading' ? (statusText || 'Loading…') : 'PLAY', { primary: true, size: 40, weight: 800, r: 22 });
+    button(P, 'credits', cx, 812, cw / 2 - 5, 56, 'Credits', { size: 22 });
+    button(P, 'exit', cx + cw / 2 + 5, 812, cw / 2 - 5, 56, renderer.xr.isPresenting ? 'Exit VR' : 'Help', { size: 22 });
+  } else if (screen === 'pause') {
+    g.textAlign = 'center'; g.font = `800 80px ${FONT}`; g.fillStyle = '#fff'; g.fillText('PAUSED', W / 2, 240);
+    g.font = `500 28px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText(currentSong ? currentSong.title : '', W / 2, 296);
+    button(P, 'resume', W / 2 - 260, 380, 520, 100, 'Resume', { primary: true, size: 38, weight: 800 });
+    button(P, 'restart', W / 2 - 260, 500, 520, 86, 'Restart', { size: 32 });
+    button(P, 'tomenu', W / 2 - 260, 606, 520, 86, 'Song list', { size: 32 });
+  } else if (screen === 'results' || screen === 'failed') {
+    const r = lastResult; g.textAlign = 'center';
+    if (screen === 'failed') { g.font = `800 92px ${FONT}`; g.fillStyle = '#ff5266'; g.fillText('FAILED', W / 2, 190); }
+    else { g.font = `800 150px ${FONT}`; g.fillStyle = rankCol(r.rank); g.shadowColor = rankCol(r.rank); g.shadowBlur = 40; g.fillText(r.rank, W / 2, 220); g.shadowBlur = 0; }
+    g.font = `600 30px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.6)'; g.fillText(`${r.title}  ·  ${DIFFS[r.diff].label}`, W / 2, 290);
+    g.font = `800 76px ${FONT}`; g.fillStyle = '#fff'; g.fillText(r.score.toLocaleString(), W / 2, 390);
+    if (r.newBest) { g.font = `800 26px ${FONT}`; g.fillStyle = '#ffd15c'; g.fillText('NEW BEST', W / 2, 432); }
+    const stats = [['Accuracy', (r.acc * 100).toFixed(1) + '%'], ['Max combo', r.maxCombo], ['Hit', `${r.hits} / ${r.total}`], ['Misses', r.misses]];
+    stats.forEach(([k, v], i) => { const x = 190 + i * 300; g.font = `500 22px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText(k, x, 510); g.font = `800 42px ${FONT}`; g.fillStyle = '#fff'; g.fillText(String(v), x, 560); });
+    button(P, 'restart', W / 2 - 430, 660, 410, 96, 'Play again', { primary: true, size: 34, weight: 800 });
+    button(P, 'tomenu', W / 2 + 20, 660, 410, 96, 'Song list', { size: 32 });
+  } else if (screen === 'credits') {
+    g.textAlign = 'left'; g.font = `800 48px ${FONT}`; g.fillStyle = '#fff'; g.fillText('Music credits', 60, 100);
+    g.font = `500 21px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.55)';
+    g.fillText('Every built-in track is public domain / CC0: no copyright holder, free for any use.', 60, 142);
+    SONGS.filter(s => !s.file).forEach((s, i) => { const col = i % 2, row = i >> 1; const x = 60 + col * 600, y = 200 + row * 72;
+      g.font = `700 24px ${FONT}`; g.fillStyle = '#fff'; g.fillText(s.title, x, y); g.font = `500 18px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText(`${s.artist}  ·  ${s.license}`, x, y + 26); });
+    button(P, 'tomenu', W / 2 - 200, 820, 400, 80, 'Back', { size: 30 });
+  } else if (screen === 'help') {
+    g.textAlign = 'left'; g.font = `800 48px ${FONT}`; g.fillStyle = '#fff'; g.fillText('How to play', 60, 100);
+    const lines = ['Cut each cube in the direction its arrow points. Dots can be cut any way.', 'VR: left hand = red saber, right hand = blue saber. Colours must match.',
+      'Desktop: the mouse is a single saber that cuts both colours.', 'Faster, fuller swings score more. Up to 115 points per cube.',
+      'Keep the combo going to climb the multiplier: x2, x4, x8.', 'Never touch the dark spiked bombs. In VR, lean out of the red walls.',
+      'Pause: A or X on Quest, Esc on desktop.', 'Your own MP3s: add them on the start screen, they get auto-mapped.'];
+    g.font = `500 27px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.8)'; lines.forEach((l, i) => g.fillText(l, 60, 180 + i * 64));
+    button(P, 'tomenu', W / 2 - 200, 820, 400, 80, 'Back', { size: 30 });
+  }
+  P.end();
+}
+
+let hudDirty = true, hudTimer = 0;
+function drawHud() {
+  {
+    const P = hudL, g = P.begin(), W = P.pw, H = P.ph;
+    rr(g, 4, 4, W - 8, H - 8, 24); g.fillStyle = 'rgba(8,10,16,.55)'; g.fill();
+    const acc = G.maxSoFar ? G.score / G.maxSoFar : 1, rank = rankFor(acc);
+    g.textAlign = 'left'; g.font = `800 66px ${FONT}`; g.fillStyle = '#fff'; g.fillText(G.score.toLocaleString(), 28, 92);
+    g.font = `800 40px ${FONT}`; g.fillStyle = rankCol(rank); g.fillText(rank, 28, 158);
+    g.font = `600 30px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText((acc * 100).toFixed(1) + '%', 110, 156);
+    // energy
+    const ex = 28, ey = 200, ew = W - 56, eh = 30;
+    rr(g, ex, ey, ew, eh, 15); g.fillStyle = 'rgba(255,255,255,.1)'; g.fill();
+    if (G.energy > 0) { rr(g, ex, ey, Math.max(30, ew * G.energy), eh, 15); const eg = g.createLinearGradient(ex, 0, ex + ew, 0); eg.addColorStop(0, '#ff3348'); eg.addColorStop(0.5, '#ffffff'); eg.addColorStop(1, '#2f8cff'); g.fillStyle = eg; g.globalAlpha = G.energy < 0.25 ? 0.6 + 0.4 * Math.sin(performance.now() / 90) : 1; g.fill(); g.globalAlpha = 1; }
+    g.font = `600 18px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(settings.noFail ? 'ENERGY  ·  NO FAIL' : 'ENERGY', 28, 258);
+    P.end();
+  }
+  {
+    const P = hudR, g = P.begin(), W = P.pw, H = P.ph;
+    rr(g, 4, 4, W - 8, H - 8, 24); g.fillStyle = 'rgba(8,10,16,.55)'; g.fill();
+    const cx = 110, cy = 120, R = 70;
+    g.lineWidth = 12; g.strokeStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+    const need = G.mult * 2, frac = G.mult >= 8 ? 1 : G.multProg / need;
+    g.strokeStyle = G.mult >= 8 ? '#ffd15c' : '#fff'; g.beginPath(); g.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); g.stroke();
+    g.textAlign = 'center'; g.font = `800 56px ${FONT}`; g.fillStyle = '#fff'; g.fillText('x' + G.mult, cx, cy + 20);
+    g.textAlign = 'left'; g.font = `600 22px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText('COMBO', 222, 76);
+    g.font = `800 84px ${FONT}`; g.fillStyle = '#fff'; g.fillText(String(G.combo), 218, 158);
+    const t = clamp(G.songT / (currentSong?.duration || 1), 0, 1);
+    rr(g, 28, 222, W - 56, 12, 6); g.fillStyle = 'rgba(255,255,255,.1)'; g.fill();
+    rr(g, 28, 222, Math.max(12, (W - 56) * t), 12, 6); g.fillStyle = 'rgba(255,255,255,.75)'; g.fill();
+    g.font = `600 18px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(`${fmtTime(Math.max(0, G.songT))} / ${fmtTime(currentSong?.duration || 0)}`, 28, 262);
+    P.end();
+  }
+}
+
+/* ---------------------------------------------------------------- game state */
+let state = 'boot', currentSong = null, lastResult = null, srcNode = null, previewNode = null, previewGain = null;
+const G = { songT: -9, songStart: 0, score: 0, combo: 0, maxCombo: 0, mult: 1, multProg: 0, energy: 0.5, maxSoFar: 0, judged: 0, hits: 0, misses: 0, total: 0, idx: 0, wIdx: 0, map: null, baseY: 0.85, inWall: false };
+const active = [], activeWalls = [], halves = [], popups = [];
+const NOTE_X = 0.58, NOTE_Y = 0.55, HIT_Z = 0.95;
+
+function maxMultFor(i) { return i < 2 ? 1 : i < 6 ? 2 : i < 14 ? 4 : 8; }
+function setScreen(s) { screen = s; menu.mesh.visible = s !== 'none'; drawMenu(); }
+
+function stopPreview() { if (previewNode) { try { previewGain.gain.setTargetAtTime(0, actx.currentTime, 0.08); previewNode.stop(actx.currentTime + 0.4); } catch {} previewNode = null; } }
+function startPreview(song) {
+  if (!actx || !song.buffer || state === 'playing') return;
+  stopPreview();
+  previewGain = actx.createGain(); previewGain.gain.value = 0; previewGain.connect(musicGain);
+  const n = actx.createBufferSource(); n.buffer = song.buffer; n.loop = true; n.loopStart = song.buffer.duration * 0.35; n.loopEnd = Math.min(song.buffer.duration, n.loopStart + 18);
+  n.connect(previewGain); n.start(0, n.loopStart); previewGain.gain.setTargetAtTime(0.7, actx.currentTime, 0.4); previewNode = n;
+}
+async function selectSong(i) {
+  settings.song = i; store.set('settings', settings); drawMenu();
+  const s = SONGS[i];
+  try { await loadSong(s); if (SONGS[settings.song] === s && state === 'menu') { startPreview(s); drawMenu(); } } catch (e) { console.warn(e); s.error = true; drawMenu(); }
+}
+
+async function startGame() {
+  const song = SONGS[settings.song];
+  state = 'loading'; setScreen('loading'); statusText = song.mapUrl ? 'Loading…' : 'Mapping your song…'; drawMenu();
+  try { await loadSong(song); } catch (e) { console.error(e); statusText = 'Could not load song'; state = 'menu'; drawMenu(); return; }
+  stopPreview(); clearField();
+  currentSong = song;
+  const map = song.data.maps[settings.diff];
+  Object.assign(G, { score: 0, combo: 0, maxCombo: 0, mult: 1, multProg: 0, energy: 0.5, maxSoFar: 0, judged: 0, hits: 0, misses: 0, total: map.noteCount, idx: 0, wIdx: 0, map, inWall: false });
+  G.useWalls = renderer.xr.isPresenting && settings.walls;
+  if (renderer.xr.isPresenting) { const head = camera.position; G.baseY = clamp(head.y * 0.47, 0.55, 1.0); } else G.baseY = 0.88;
+  srcNode = actx.createBufferSource(); srcNode.buffer = song.buffer; srcNode.connect(musicGain);
+  G.songStart = actx.currentTime + 1.6; srcNode.start(G.songStart);
+  G.songT = -1.6;
+  srcNode.onended = () => {};
+  state = 'playing'; setScreen('none'); hudL.mesh.visible = hudR.mesh.visible = true; hudDirty = true;
+  document.body.classList.add('ingame');
+}
+function audioSongTime() { return actx.currentTime - G.songStart - (actx.outputLatency || actx.baseLatency || 0); }
+function clearField() {
+  for (const n of active) scene.remove(n.obj); active.length = 0;
+  for (const w of activeWalls) scene.remove(w.obj); activeWalls.length = 0;
+  for (const h of halves) disposeHalf(h); halves.length = 0;
+  for (const p of popups) scene.remove(p.s); popups.length = 0;
+}
+function stopSong() { if (srcNode) { try { srcNode.stop(); } catch {} srcNode.disconnect(); srcNode = null; } }
+function pauseGame() { if (state !== 'playing') return; state = 'paused'; actx.suspend(); setScreen('pause'); document.body.classList.remove('ingame'); }
+function resumeGame() { if (state !== 'paused') return; actx.resume().then(() => { G.songT = audioSongTime(); }); state = 'playing'; setScreen('none'); document.body.classList.add('ingame'); }
+function toMenu() {
+  if (actx && actx.state === 'suspended') actx.resume();
+  stopSong(); clearField(); state = 'menu'; hudL.mesh.visible = hudR.mesh.visible = false; setScreen('menu'); document.body.classList.remove('ingame');
+  const s = SONGS[settings.song]; if (s.buffer) startPreview(s);
+}
+function finish(failed) {
+  const acc = G.maxSoFar ? G.score / G.maxSoFar : 0, rank = failed ? 'E' : rankFor(acc);
+  const key = currentSong.id + '|' + settings.diff, prev = best[key];
+  const newBest = !failed && (!prev || G.score > prev.score);
+  if (newBest) { best[key] = { score: G.score, rank, acc }; store.set('best', best); }
+  lastResult = { title: currentSong.title, diff: settings.diff, score: G.score, acc, rank, maxCombo: G.maxCombo, hits: G.hits, total: G.total, misses: G.misses, newBest };
+  stopSong(); clearField(); hudL.mesh.visible = hudR.mesh.visible = false;
+  state = failed ? 'failed' : 'results'; setScreen(state); sfx(failed ? 'fail' : 'clear'); document.body.classList.remove('ingame');
+}
+
+function clickPanel(id) {
+  if (!id) return; sfx('click');
+  if (id.startsWith('song:')) return selectSong(+id.slice(5));
+  if (id.startsWith('diff:')) { settings.diff = id.slice(5); store.set('settings', settings); return drawMenu(); }
+  switch (id) {
+    case 'prev': page--; drawMenu(); break;
+    case 'next': page++; drawMenu(); break;
+    case 'nofail': settings.noFail = !settings.noFail; store.set('settings', settings); drawMenu(); break;
+    case 'walls': settings.walls = !settings.walls; store.set('settings', settings); drawMenu(); break;
+    case 'play': if (state === 'menu') startGame(); break;
+    case 'credits': setScreen('credits'); break;
+    case 'exit': if (renderer.xr.isPresenting) renderer.xr.getSession().end(); else setScreen('help'); break;
+    case 'resume': resumeGame(); break;
+    case 'restart': if (state === 'paused') { actx.resume(); } stopSong(); clearField(); state = 'menu'; startGame(); break;
+    case 'tomenu': toMenu(); break;
+  }
+}
+
+/* ---------------------------------------------------------------- spawning + updating notes */
+function notePos(n, out) { return out.set((n.col - 1.5) * NOTE_X, G.baseY + n.row * NOTE_Y, 0); }
+function spawn() {
+  const map = G.map;
+  while (G.idx < map.notes.length && map.notes[G.idx].t - G.songT <= map.react) {
+    const n = map.notes[G.idx++];
+    const obj = makeNoteObj(n); scene.add(obj);
+    const target = notePos(n, new THREE.Vector3());
+    const dv = DIRVEC[n.dir]; const ang = n.dir === 8 ? 0 : Math.atan2(dv[0], -dv[1]);
+    active.push({ ...n, obj, target, ang, spin: (Math.random() < 0.5 ? -1 : 1) * Math.PI * (0.5 + Math.random()), done: false, z: -99 });
+  }
+  if (G.useWalls) while (G.wIdx < map.walls.length && map.walls[G.wIdx].t - G.songT <= map.react) {
+    const w = map.walls[G.wIdx++]; const len = w.dur * map.njs;
+    const geo = new THREE.BoxGeometry(NOTE_X * 0.98, 2.6, len); geo.translate(0, 1.3, -len / 2);
+    const m = new THREE.Mesh(geo, wallMat); const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), wallEdgeMat); m.add(e);
+    m.position.x = (w.col - 1.5) * NOTE_X; scene.add(m);
+    activeWalls.push({ ...w, obj: m, len });
+  } else if (!G.useWalls) G.wIdx = map.walls.length;
+}
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+function updateNotes() {
+  const map = G.map;
+  for (let i = active.length - 1; i >= 0; i--) {
+    const n = active[i];
+    const dt = n.t - G.songT;
+    const z = -HIT_Z - dt * map.njs; n.z = z;
+    const j = clamp((map.react - dt) / (map.react * 0.32), 0, 1), e = easeOut(j);
+    n.obj.position.set(lerp(0, n.target.x, e), lerp(0.15, n.target.y, e), z);
+    n.obj.rotation.set(0, 0, n.ang + (1 - e) * n.spin);
+    n.obj.scale.setScalar(lerp(0.55, 1, e));
+    if (n.type === 2) n.obj.rotation.y = G.songT * 1.5;
+    if (z > 0.45 && !n.done) {
+      n.done = true;
+      if (n.type !== 2) { miss(n); }
+    }
+    if (state !== 'playing') return;
+    if (z > 2.5) { scene.remove(n.obj); active.splice(i, 1); }
+  }
+  for (let i = activeWalls.length - 1; i >= 0; i--) {
+    const w = activeWalls[i]; const z = -HIT_Z - (w.t - G.songT) * map.njs; w.obj.position.z = z;
+    if (z - w.len > 3) { scene.remove(w.obj); w.obj.geometry.dispose(); activeWalls.splice(i, 1); }
+  }
+}
+function addEnergy(d) { G.energy = clamp(G.energy + d, 0, 1); if (G.energy <= 0 && !settings.noFail && state === 'playing') finish(true); }
+function breakCombo() { G.combo = 0; G.mult = Math.max(1, G.mult / 2); G.multProg = 0; hudDirty = true; }
+function judgeSlot() { G.maxSoFar += 115 * maxMultFor(G.judged); G.judged++; }
+function miss(n) { judgeSlot(); G.misses++; breakCombo(); addEnergy(-0.1); popup('MISS', n.obj.position, '#ff6b6b'); }
+
+/* ---------------------------------------------------------------- cutting */
+const inv = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), VL = new THREE.Vector3(), BD = new THREE.Vector3(), NW = new THREE.Vector3();
+function testSaber(s, dt) {
+  const dz = G.map ? G.map.njs * dt : 0;
+  if (!s.group.visible) return;
+  for (const n of active) {
+    if (n.done || n.z < -2.6 - dz || n.z > 0.5 + dz) continue;
+    n.obj.updateMatrixWorld(); inv.copy(n.obj.matrixWorld).invert();
+    const h = n.type === 2 ? 0.2 : HALF + 0.05;
+    let hit = null;
+    outer: for (let k = 1; k <= 6; k++) {
+      const a = k / 6; A.lerpVectors(s.pb, s.b, a); B.lerpVectors(s.pt, s.t, a);
+      for (let q = 0; q <= 12; q++) {
+        P.lerpVectors(A, B, q / 12).applyMatrix4(inv); P.z += (1 - a) * dz / n.obj.scale.z;
+        if (Math.abs(P.x) < h && Math.abs(P.y) < h && Math.abs(P.z) < h + 0.12) { hit = P.clone(); break outer; }
+      }
+    }
+    if (hit) onHit(n, s, hit);
+  }
+}
+function onHit(n, s, hitLocal) {
+  n.done = true;
+  const world = n.obj.position.clone();
+  if (n.type === 2) {
+    scene.remove(n.obj); n.obj.visible = false;
+    breakCombo(); addEnergy(-0.15); G.misses += 0; sfx('bomb', world.x); haptic(s.hand, 1, 120);
+    burst(world, new THREE.Color(1.6, 0.35, 0.1), 40, 3.5); burst(world, new THREE.Color(0.25, 0.25, 0.3), 25, 2);
+    popup('BOMB', world, '#ff7a45'); return;
+  }
+  // direction in note-local space (arrow points -Y locally)
+  const v = s.sv.lengthSq() > s.vel.lengthSq() * 0.3 ? s.sv : s.vel;
+  VL.copy(v).transformDirection(inv); // normalized local direction
+  const speed = v.length();
+  const xy = Math.hypot(VL.x, VL.y);
+  const dirOK = n.dir === 8 ? speed > 0.5 : (speed > 0.6 && xy > 0.3 && (-VL.y / Math.max(1e-4, xy)) > 0.42);
+  const colorOK = s.hand === -1 || s.hand === n.type;
+  // cut plane (world)
+  BD.subVectors(s.t, s.b).normalize();
+  NW.crossVectors(BD, _w.copy(v).normalize()); if (NW.lengthSq() < 0.01) NW.set(1, 0, 0); NW.normalize();
+  spawnHalves(n, NW, world, v);
+  scene.remove(n.obj);
+  if (!(dirOK && colorOK)) {
+    judgeSlot(); G.misses++; breakCombo(); addEnergy(-0.1); sfx('bad', world.x); haptic(s.hand, 0.8, 70);
+    popup(colorOK ? 'WRONG WAY' : 'WRONG COLOR', world, '#ff9b7a'); burst(world, new THREE.Color(1, 1, 1), 10, 1.5); return;
+  }
+  const isVR = renderer.xr.isPresenting, ref = isVR ? 4.2 : 3.2;
+  const sp = speed * xy;
+  const pre = 70 * Math.pow(clamp(sp / ref, 0, 1), 0.6);
+  const post = 30 * Math.pow(clamp(sp / (ref * 0.85), 0, 1), 0.6);
+  const lx = VL.x / Math.max(1e-4, xy), ly = VL.y / Math.max(1e-4, xy);
+  const dist = Math.abs(hitLocal.x * ly - hitLocal.y * lx);
+  const accp = 15 * (1 - clamp(dist / 0.2, 0, 1));
+  const cs = Math.round(pre + post + accp);
+  judgeSlot(); G.hits++;
+  G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+  if (G.mult < 8) { G.multProg++; if (G.multProg >= G.mult * 2) { G.mult *= 2; G.multProg = 0; } }
+  G.score += cs * G.mult; addEnergy(0.012); hudDirty = true;
+  sfx('cut', world.x); haptic(s.hand, 0.55, 35);
+  const col = n.type === 0 ? RED : BLUE;
+  burst(world, hdr(col, 2.2), 28, 2.6); burst(world, new THREE.Color(2.5, 2.5, 2.5), 10, 3.2);
+  popup(String(cs), world, cs >= 110 ? '#ffffff' : cs >= 100 ? '#d9e8ff' : cs >= 80 ? '#a9c6ff' : '#8a8fa0');
+}
+
+/* halves */
+function spawnHalves(n, normalW, world, vel) {
+  for (const sign of [1, -1]) {
+    const g = n.obj.clone(); g.remove(g.children[0]); // drop glow rim
+    const plane = new THREE.Plane();
+    const nl = normalW.clone().multiplyScalar(sign).transformDirection(inv);
+    const local = new THREE.Plane().setFromNormalAndCoplanarPoint(nl, new THREE.Vector3());
+    const mats = [];
+    g.traverse(o => { if (o.isMesh) { const m = o.material.clone(); m.clippingPlanes = [plane]; m.side = THREE.DoubleSide; o.material = m; mats.push(m); } });
+    g.position.copy(world); g.quaternion.copy(n.obj.quaternion); g.scale.copy(n.obj.scale);
+    scene.add(g);
+    const pushDir = normalW.clone().multiplyScalar(sign);
+    halves.push({ g, plane, local, mats, life: 0,
+      v: pushDir.multiplyScalar(1.4).add(new THREE.Vector3(0, 0.6, G.map ? G.map.njs * 0.55 : 4)).addScaledVector(vel, 0.12),
+      w: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(9) });
+  }
+}
+function disposeHalf(h) { scene.remove(h.g); h.mats.forEach(m => m.dispose()); }
+function updateHalves(dt) {
+  for (let i = halves.length - 1; i >= 0; i--) {
+    const h = halves[i]; h.life += dt;
+    h.v.y -= 9.8 * dt; h.g.position.addScaledVector(h.v, dt);
+    h.g.rotation.x += h.w.x * dt; h.g.rotation.y += h.w.y * dt; h.g.rotation.z += h.w.z * dt;
+    if (h.life > 0.55) h.g.scale.multiplyScalar(Math.pow(0.02, dt));
+    h.g.updateMatrixWorld(); h.plane.copy(h.local).applyMatrix4(h.g.matrixWorld);
+    if (h.life > 1.3 || h.g.position.y < -1) { disposeHalf(h); halves.splice(i, 1); }
+  }
+}
+
+/* sparks */
+const SPARKS = 900;
+const sparkGeo = new THREE.BufferGeometry();
+const sPos = new Float32Array(SPARKS * 3), sCol = new Float32Array(SPARKS * 3), sVel = new Float32Array(SPARKS * 3), sLife = new Float32Array(SPARKS), sBase = new Float32Array(SPARKS * 3);
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3)); sparkGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.045, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+sparks.frustumCulled = false; scene.add(sparks);
+let sparkHead = 0;
+for (let i = 0; i < SPARKS; i++) sPos[i * 3 + 1] = -100;
+function burst(p, col, count, spd) {
+  for (let k = 0; k < count; k++) {
+    const i = sparkHead; sparkHead = (sparkHead + 1) % SPARKS;
+    sPos[i * 3] = p.x; sPos[i * 3 + 1] = p.y; sPos[i * 3 + 2] = p.z;
+    const u = Math.random() * 2 - 1, th = Math.random() * 6.283, r = Math.sqrt(1 - u * u), s = spd * (0.35 + Math.random());
+    sVel[i * 3] = r * Math.cos(th) * s; sVel[i * 3 + 1] = u * s + 1; sVel[i * 3 + 2] = r * Math.sin(th) * s + 2;
+    sLife[i] = 0.35 + Math.random() * 0.45; sBase[i * 3] = col.r; sBase[i * 3 + 1] = col.g; sBase[i * 3 + 2] = col.b;
+  }
+}
+function updateSparks(dt) {
+  for (let i = 0; i < SPARKS; i++) {
+    if (sLife[i] <= 0) continue;
+    sLife[i] -= dt; const k = Math.max(0, sLife[i]) / 0.8;
+    sVel[i * 3 + 1] -= 6 * dt; sVel[i * 3] *= 0.985; sVel[i * 3 + 2] *= 0.985;
+    sPos[i * 3] += sVel[i * 3] * dt; sPos[i * 3 + 1] += sVel[i * 3 + 1] * dt; sPos[i * 3 + 2] += sVel[i * 3 + 2] * dt;
+    sCol[i * 3] = sBase[i * 3] * k; sCol[i * 3 + 1] = sBase[i * 3 + 1] * k; sCol[i * 3 + 2] = sBase[i * 3 + 2] * k;
+    if (sLife[i] <= 0) sPos[i * 3 + 1] = -100;
+  }
+  sparkGeo.attributes.position.needsUpdate = true; sparkGeo.attributes.color.needsUpdate = true;
+}
+/* score popups */
+const popTex = new Map();
+function popup(text, p, color) {
+  const key = text + color;
+  let tex = popTex.get(key);
+  if (!tex) { tex = makeCanvasTex(512, 96, (g, w, h) => { g.font = `800 60px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8; g.fillStyle = color; g.fillText(text, w / 2, h / 2); }); popTex.set(key, tex); }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
+  s.scale.set(0.8, 0.15, 1); s.position.set(p.x, p.y + 0.15, Math.min(p.z, -0.7) - 0.6); s.renderOrder = 20; scene.add(s);
+  popups.push({ s, life: 0 });
+}
+function updatePopups(dt) {
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const p = popups[i]; p.life += dt; p.s.position.y += dt * 0.35; p.s.position.z -= dt * 0.8; p.s.material.opacity = 1 - clamp((p.life - 0.35) / 0.4, 0, 1);
+    if (p.life > 0.75) { scene.remove(p.s); p.s.material.dispose(); popups.splice(i, 1); }
+  }
+}
+
+/* ---------------------------------------------------------------- wall overlay */
+const wallFX = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff1020, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, fog: false }));
+wallFX.renderOrder = 30; camera.add(wallFX);
+
+/* ---------------------------------------------------------------- input: desktop */
+const ndc = new THREE.Vector2(0, -0.1), ray = new THREE.Raycaster(); ray.layers.enableAll();
+let mouseHover = null;
+addEventListener('pointermove', e => { ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); });
+canvas.addEventListener('pointerdown', e => {
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  if (state === 'playing' || renderer.xr.isPresenting) return;
+  ray.setFromCamera(ndc, camera);
+  const hit = menu.mesh.visible && ray.intersectObject(menu.mesh)[0];
+  if (hit) clickPanel(menu.at(hit.uv));
+});
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (state === 'playing') pauseGame(); else if (state === 'paused') resumeGame(); }
+});
+function updateDeskSaber() {
+  const s = deskSaber;
+  const base = _v.set(0.06, -0.42, -0.55).applyQuaternion(camera.quaternion).add(camera.position);
+  ray.setFromCamera(ndc, camera);
+  const target = _w.copy(ray.ray.direction).multiplyScalar(2.6).add(ray.ray.origin);
+  const dir = target.sub(base).normalize();
+  s.group.position.copy(base); s.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
+}
+
+/* ---------------------------------------------------------------- VR pointers */
+function updatePointers() {
+  const inMenu = state !== 'playing';
+  for (const p of pointers) {
+    const show = renderer.xr.isPresenting && inMenu && p.source;
+    p.laser.visible = !!show; p.dot.visible = false;
+    if (!show) { p.hover = null; continue; }
+    p.ctrl.updateMatrixWorld();
+    ray.ray.origin.setFromMatrixPosition(p.ctrl.matrixWorld);
+    ray.ray.direction.set(0, 0, -1).transformDirection(p.ctrl.matrixWorld);
+    const hit = menu.mesh.visible && ray.intersectObject(menu.mesh)[0];
+    if (hit) { p.dot.visible = true; p.dot.position.copy(hit.point); p.laser.scale.z = hit.distance; const id = menu.at(hit.uv); if (id !== p.hover) { p.hover = id; if (id) { sfx('hover'); haptic(p.hand, 0.15, 10); } } }
+    else { p.laser.scale.z = 4; p.hover = null; }
+    // pause button (A/B/X/Y)
+    const gp = p.source.gamepad;
+    p.btnPrev = gp ? !!(gp.buttons[4]?.pressed || gp.buttons[5]?.pressed) : false;
+  }
+  if (renderer.xr.isPresenting) {
+    const hov = pointers.map(p => p.hover).find(Boolean) || null;
+    if (hov !== menu.hover) { menu.hover = hov; drawMenu(); }
+  }
+}
+function pollPause() {
+  if (!renderer.xr.isPresenting) return;
+  for (const p of pointers) {
+    const gp = p.source?.gamepad; if (!gp) continue;
+    const down = !!(gp.buttons[4]?.pressed || gp.buttons[5]?.pressed);
+    if (down && !p.pausePrev) { if (state === 'playing') pauseGame(); else if (state === 'paused') resumeGame(); }
+    p.pausePrev = down;
+  }
+}
+
+/* ---------------------------------------------------------------- environment animation */
+let envPulse = 0, lastBeat = -1;
+function updateEnv(dt, t) {
+  let bass = 0.2, highs = 0.15;
+  if (analyser && (state === 'playing' || previewNode)) {
+    analyser.getByteFrequencyData(freq);
+    let a = 0; for (let i = 1; i < 7; i++) a += freq[i]; bass = a / 6 / 255;
+    let b = 0; for (let i = 40; i < 110; i++) b += freq[i]; highs = b / 70 / 255;
+  }
+  // beat flashes from the chart's tempo grid
+  if (state === 'playing' && G.map) {
+    const bi = Math.floor((G.songT - G.map.offset) / G.map.beat);
+    if (bi !== lastBeat && G.songT > 0) { lastBeat = bi; envPulse = 1; rings.forEach((r, i) => { r.userData.flash = 1; r.userData.delay = i * 0.035; r.userData.flip = bi % 2; }); }
+  }
+  envPulse = Math.max(0, envPulse - dt * 3);
+  rings.forEach((r, i) => {
+    const u = r.userData;
+    if (u.delay > 0) u.delay -= dt; else u.flash = Math.max(0, u.flash - dt * 2.5);
+    const col = (i + (u.flip || 0)) % 2 ? BLUE : RED;
+    u.gm.color.copy(col).multiplyScalar(0.7 + bass * 1.2 + u.flash * 3.2);
+    r.rotation.z = Math.sin(t * 0.2 + i * 0.4) * 0.03 * (1 + bass);
+  });
+  lasers.forEach((l, i) => {
+    const u = l.userData;
+    l.rotation.z = u.side * (0.35 + Math.sin(t * u.speed + u.phase) * 0.45);
+    l.rotation.x = -0.35 + Math.cos(t * u.speed * 0.7 + u.phase) * 0.2;
+    l.material.opacity = clamp(0.08 + highs * 1.6 + envPulse * 0.25, 0, 0.9);
+  });
+  const k = 0.8 + bass * 1.0 + envPulse * 0.5;
+  for (const m of [railL, railR]) m.material.color.copy(m.userData.base).multiplyScalar(m.userData.k * k);
+  for (const m of [laneL, laneR]) m.material.color.copy(m.userData.base).multiplyScalar(m.userData.k * (0.6 + bass));
+  arena.userData.glow.material.opacity = 0.75 + bass * 0.5;
+  const dp = dust.geometry.attributes.position;
+  for (let i = 0; i < dp.count; i++) { let z = dp.getZ(i) + dt * (state === 'playing' ? 3 : 0.6); if (z > 6) z -= 110; dp.setZ(i, z); }
+  dp.needsUpdate = true;
+}
+
+/* ---------------------------------------------------------------- main loop */
+const clock = new THREE.Clock();
+function loop() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  const xr = renderer.xr.isPresenting;
+  pollPause();
+  // sabers
+  deskSaber.group.visible = !xr && (state === 'playing'); if (!deskSaber.group.visible) { deskSaber.ready = false; deskSaber.trail.visible = false; }
+  if (!xr && state === 'playing') canvas.style.cursor = 'none';
+  sabers.forEach(s => { s.group.visible = xr && !!s.group.parent && s.group.parent !== scene; });
+  if (!xr) updateDeskSaber();
+  if (state === 'playing') {
+    if (window.__freeze) { /* debug */ } else {
+    const a = audioSongTime();
+    G.songT += dt; if (Math.abs(a - G.songT) > 0.04) G.songT = a; else G.songT += (a - G.songT) * 0.15;
+    }
+    spawn();
+    updateNotes();
+  }
+  for (const s of (xr ? sabers : [deskSaber])) if (s.group.visible) updateSaberKinematics(s, dt); else s.trail.visible = false;
+  if (state === 'playing') {
+    for (const s of (xr ? sabers : [deskSaber])) { if (state === 'playing' && s.ready) testSaber(s, dt); }
+    // walls vs head
+    if (G.useWalls && activeWalls.length) {
+      const head = camera.position; let inWall = false;
+      for (const w of activeWalls) {
+        const x0 = w.obj.position.x - NOTE_X / 2, x1 = w.obj.position.x + NOTE_X / 2, z1 = w.obj.position.z, z0 = z1 - w.len;
+        if (head.x > x0 - 0.1 && head.x < x1 + 0.1 && head.z > z0 && head.z < z1 + 0.1) inWall = true;
+      }
+      if (inWall) { addEnergy(-0.15 * dt); if (!G.inWall) breakCombo(); haptic(0, 0.3, 30); haptic(1, 0.3, 30); }
+      G.inWall = inWall;
+    } else G.inWall = false;
+    if (state === 'playing' && G.map && G.idx >= G.map.notes.length && active.length === 0 && G.songT > currentSong.duration - 0.2) finish(false);
+    hudTimer -= dt; if (hudDirty || hudTimer <= 0) { drawHud(); hudDirty = false; hudTimer = 0.25; }
+  }
+  wallFX.material.opacity = lerp(wallFX.material.opacity, G.inWall && state === 'playing' ? 0.35 : 0, 0.2);
+  updateHalves(dt); updateSparks(dt); updatePopups(dt); updatePointers(); updateEnv(dt, t);
+  // desktop hover on menu
+  if (!xr && state !== 'playing' && menu.mesh.visible) {
+    ray.setFromCamera(ndc, camera); const h = ray.intersectObject(menu.mesh)[0]; const id = h ? menu.at(h.uv) : null;
+    if (id !== menu.hover) { menu.hover = id; if (id) sfx('hover'); drawMenu(); }
+    canvas.style.cursor = id ? 'pointer' : 'default';
+  }
+  if (xr) { camera.layers.enable(UI_LAYER); renderer.render(scene, camera); }
+  else {
+    camera.layers.set(0); composer.render();
+    camera.layers.set(UI_LAYER); const bg = scene.background; scene.background = null;
+    renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, camera); renderer.autoClear = true;
+    scene.background = bg; camera.layers.set(0);
+  }
+}
+
+/* ---------------------------------------------------------------- XR session */
+async function enterVR() {
+  initAudio();
+  const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
+  await renderer.xr.setSession(session);
+  session.addEventListener('end', () => {
+    if (state === 'playing') pauseGame();
+    camera.position.copy(DESK_CAM); camera.quaternion.identity(); camera.lookAt(0, 1.25, -4);
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    document.getElementById('hud').style.display = 'flex';
+    drawMenu();
+  });
+  session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible' && state === 'playing') pauseGame(); });
+  document.getElementById('start').hidden = true;
+  document.getElementById('hud').style.display = 'none';
+  if (state === 'boot') toMenu(); else drawMenu();
+}
+function startDesktop() {
+  initAudio();
+  document.getElementById('start').hidden = true;
+  document.getElementById('hud').style.display = 'flex';
+  toMenu();
+}
+
+/* ---------------------------------------------------------------- uploads */
+document.getElementById('file').addEventListener('change', e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  for (const f of files) {
+    const id = 'u:' + f.name + ':' + f.size;
+    if (SONGS.some(s => s.id === id)) continue;
+    SONGS.push({ id, title: f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' '), artist: 'Your upload', license: 'Your file', file: f });
+  }
+  const n = SONGS.filter(s => s.file).length;
+  document.getElementById('uploads').textContent = `${n} song${n === 1 ? '' : 's'} added. They'll be auto-mapped when you pick them.`;
+  drawMenu();
+});
+
+/* ---------------------------------------------------------------- boot */
+document.getElementById('btnDesk').onclick = startDesktop;
+document.getElementById('btnPause').onclick = () => { state === 'playing' ? pauseGame() : state === 'paused' ? resumeGame() : null; };
+const vrBtns = [document.getElementById('btnVR'), document.getElementById('btnVR2')];
+(async () => {
+  let ok = false;
+  try { ok = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr')); } catch {}
+  vrBtns[0].disabled = !ok; vrBtns[0].textContent = ok ? 'Enter VR' : 'VR not available here (open on a Quest)';
+  vrBtns[1].hidden = !ok;
+  vrBtns.forEach(b => b.onclick = () => enterVR().catch(err => { console.error(err); alert('Could not start VR: ' + err.message); }));
+})();
+settings.song = clamp(settings.song, 0, SONGS.length - 1);
+page = Math.floor(settings.song / PER_PAGE);
+hudL.mesh.visible = hudR.mesh.visible = false;
+drawMenu(); drawHud();
+// warm up shaders (notes, bombs, clipped halves) so the first cut doesn't hitch
+{
+  const warm = new THREE.Group(); warm.position.set(0, 1.5, -6);
+  const a = makeNoteObj({ type: 0, dir: 0 }), b = makeNoteObj({ type: 1, dir: 8 }), c = makeNoteObj({ type: 2, dir: 8 });
+  const d = makeNoteObj({ type: 0, dir: 0 }); d.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.clippingPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 0)]; o.material.side = THREE.DoubleSide; } });
+  warm.add(a, b, c, d); scene.add(warm);
+  renderer.compile(scene, camera);
+  composer.render();
+  scene.remove(warm);
+}
+renderer.setAnimationLoop(loop);
+document.getElementById('loading').remove();
+document.getElementById('start').hidden = false;
+state = 'boot'; menu.mesh.visible = true;
+window.__pb = { forceCut() { const n = active.filter(n => !n.done && n.type !== 2).sort((a, b) => a.t - b.t)[0]; if (!n) return; n.obj.updateMatrixWorld(); inv.copy(n.obj.matrixWorld).invert(); const s = deskSaber; s.sv.set(0.4, -4, 0).applyQuaternion(n.obj.quaternion); s.vel.copy(s.sv); onHit(n, s, new THREE.Vector3(0.03, 0, 0)); }, G, SONGS, settings, get state() { return state; }, startDesktop, selectSong, startGame, sabers, deskSaber, camera, ndc, active };
+</script>
+</body>
+</html>
