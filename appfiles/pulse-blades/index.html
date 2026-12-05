@@ -28,6 +28,19 @@
   #hud button { padding:9px 14px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:rgba(10,12,18,.7); color:var(--ink); font:600 13px inherit; font-family:inherit; cursor:pointer; }
   #loading { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:6; background:#030407; color:var(--dim); font-size:14px; letter-spacing:.12em; }
   body.ingame canvas#c { cursor:none; }
+  .card { max-height:94vh; overflow:auto; }
+  .yt { margin-top:14px; padding:14px; border-radius:16px; background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.07); }
+  .yt h3 { margin:0 0 10px; font-size:13px; letter-spacing:.12em; color:var(--dim); font-weight:700; }
+  .yt input { flex:1; min-width:0; padding:13px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.12); background:rgba(0,0,0,.35); color:var(--ink); font:500 15px inherit; font-family:inherit; outline:none; }
+  .yt input:focus { border-color:rgba(255,255,255,.35); }
+  .yt .btn.small { width:auto; padding:13px 18px; flex:none; }
+  .btn.tap { font-size:20px; padding:22px; background:rgba(255,255,255,.08); }
+  .btn.tap.hit { background:linear-gradient(90deg, rgba(255,51,72,.7), rgba(47,140,255,.7)); transform:scale(.985); }
+  #ytTitle { font-weight:700; margin:12px 0 2px; font-size:15px; }
+  #ytInfo { color:var(--dim); font-size:13px; margin:2px 0 6px; min-height:18px; }
+  #ytBox { position:fixed; right:16px; top:16px; width:min(34vw, 420px); aspect-ratio:16/9; border-radius:14px; overflow:hidden; background:#000; box-shadow:0 18px 50px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.1); z-index:7; pointer-events:none; opacity:0; transform:translateY(-12px); transition:opacity .3s, transform .3s; }
+  #ytBox.show { opacity:.95; transform:none; }
+  #ytBox iframe, #ytBox #ytFrame { width:100%; height:100%; border:0; display:block; }
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -46,13 +59,24 @@
       <input type="file" id="file" accept="audio/*,.mp3,.ogg,.wav,.m4a" multiple hidden>
     </div>
     <div id="uploads"></div>
+    <div class="yt">
+      <h3>PLAY A SONG FROM YOUTUBE</h3>
+      <div class="row"><input id="ytUrl" placeholder="Paste a YouTube link" autocomplete="off"><button class="btn small" id="ytLoad">Load</button></div>
+      <div id="ytStep" hidden>
+        <div id="ytTitle"></div>
+        <div id="ytInfo"></div>
+        <button class="btn tap" id="ytTap">Tap to the beat (or press T)</button>
+        <div class="row"><button class="btn" id="ytReset">Reset taps</button><button class="btn" id="ytAdd" disabled>Add to songs</button></div>
+      </div>
+    </div>
     <p class="note"><b>Quest:</b> open this page in the Meta Quest Browser and press Enter VR. Use the trigger to pick in menus, A/X to pause.<br>
     <b>Desktop:</b> your mouse is the saber, swipe through the cubes. One saber cuts both colours. Esc pauses.<br>
     <b>Music:</b> 15 built-in tracks from FreePD (public domain), Komiku and Loyalty Freak Music (CC0). Your own songs get auto-mapped on the spot.</p>
     <a class="back" href="../">← back to drircade</a>
   </div>
 </div>
-<div id="hud"><button id="btnPause">Pause (Esc)</button><button id="btnFS2">Full screen (F)</button><button id="btnVR2" hidden>Enter VR</button></div>
+<div id="ytBox"><div id="ytFrame"></div></div>
+<div id="hud"><button id="btnPause">Pause (Esc)</button><button id="btnSongs">+ Songs</button><button id="btnVid">Video: on</button><button id="btnFS2">Full screen (F)</button><button id="btnVR2" hidden>Enter VR</button></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -62,7 +86,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { DIRVEC, DIFFS, MAPPER_VERSION } from './mapper.js';
+import { DIRVEC, DIFFS, MAPPER_VERSION, generate, hashStr } from './mapper.js';
 
 /* ---------------------------------------------------------------- songs */
 const FREEPD = 'Public domain · FreePD.com', CC0 = 'CC0 · public domain';
@@ -89,7 +113,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('pulseblades.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('pulseblades.' + k, JSON.stringify(v)); } catch {} },
 };
-const settings = Object.assign({ diff: 'normal', noFail: false, walls: true, song: 0 }, store.get('settings', {}));
+const settings = Object.assign({ diff: 'normal', noFail: false, walls: true, song: 0, video: true }, store.get('settings', {}));
 const best = store.get('best', {});
 
 /* ---------------------------------------------------------------- renderer */
@@ -435,6 +459,7 @@ async function loadSong(song) {
   if (song.loading) return song.loading;
   song.loading = (async () => {
     initAudio();
+    if (song.yt) { song.data = { tempo: song.tempo, maps: ytMaps(song) }; return song; }
     const ab = song.file ? await song.file.arrayBuffer() : await (await fetch(song.src)).arrayBuffer();
     song.buffer = await actx.decodeAudioData(ab);
     if (song.mapUrl) {
@@ -567,7 +592,7 @@ function drawMenu() {
     g.textAlign = 'left'; g.font = `800 48px ${FONT}`; g.fillStyle = '#fff'; g.fillText('Music credits', 60, 100);
     g.font = `500 21px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.55)';
     g.fillText('Every built-in track is public domain / CC0: no copyright holder, free for any use.', 60, 142);
-    SONGS.filter(s => !s.file).forEach((s, i) => { const col = i % 2, row = i >> 1; const x = 60 + col * 600, y = 200 + row * 72;
+    SONGS.filter(s => !s.file && !s.yt).forEach((s, i) => { const col = i % 2, row = i >> 1; const x = 60 + col * 600, y = 200 + row * 72;
       g.font = `700 24px ${FONT}`; g.fillStyle = '#fff'; g.fillText(s.title, x, y); g.font = `500 18px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText(`${s.artist}  ·  ${s.license}`, x, y + 26); });
     button(P, 'tomenu', W / 2 - 200, 820, 400, 80, 'Back', { size: 30 });
   } else if (screen === 'help') {
@@ -625,10 +650,11 @@ const NOTE_X = 0.58, NOTE_Y = 0.55, HIT_Z = 0.95;
 function maxMultFor(i) { return i < 2 ? 1 : i < 6 ? 2 : i < 14 ? 4 : 8; }
 function setScreen(s) { screen = s; menu.mesh.visible = s !== 'none'; drawMenu(); }
 
-function stopPreview() { if (previewNode) { try { previewGain.gain.setTargetAtTime(0, actx.currentTime, 0.08); previewNode.stop(actx.currentTime + 0.4); } catch {} previewNode = null; } }
+function stopPreview() { ytStopPreview(); if (previewNode) { try { previewGain.gain.setTargetAtTime(0, actx.currentTime, 0.08); previewNode.stop(actx.currentTime + 0.4); } catch {} previewNode = null; } }
 function startPreview(song) {
+  if (song.yt) { if (state !== 'playing') { stopPreview(); ytPreview(song); } return; }
   if (!actx || !song.buffer || state === 'playing') return;
-  stopPreview();
+  stopPreview(); showVideo(false);
   previewGain = actx.createGain(); previewGain.gain.value = 0; previewGain.connect(musicGain);
   const n = actx.createBufferSource(); n.buffer = song.buffer; n.loop = true; n.loopStart = song.buffer.duration * 0.35; n.loopEnd = Math.min(song.buffer.duration, n.loopStart + 18);
   n.connect(previewGain); n.start(0, n.loopStart); previewGain.gain.setTargetAtTime(0.7, actx.currentTime, 0.4); previewNode = n;
@@ -649,10 +675,13 @@ async function startGame() {
   Object.assign(G, { score: 0, combo: 0, maxCombo: 0, mult: 1, multProg: 0, energy: 0.5, maxSoFar: 0, judged: 0, hits: 0, misses: 0, total: map.noteCount, idx: 0, wIdx: 0, map, inWall: false });
   G.useWalls = renderer.xr.isPresenting && settings.walls;
   if (renderer.xr.isPresenting) { const head = camera.position; G.baseY = clamp(head.y * 0.47, 0.55, 1.0); } else G.baseY = 0.88;
-  srcNode = actx.createBufferSource(); srcNode.buffer = song.buffer; srcNode.connect(musicGain);
-  G.songStart = actx.currentTime + 1.6; srcNode.start(G.songStart);
-  G.songT = -1.6;
-  srcNode.onended = () => {};
+  G.yt = !!song.yt; G.ytStarted = false; G.songT = -1.6;
+  if (G.yt) {
+    const p = await ytPlayer(); ytPrev = false; p.cueVideoById(song.yt, 0); p.setVolume(100); showVideo(true);
+  } else {
+    srcNode = actx.createBufferSource(); srcNode.buffer = song.buffer; srcNode.connect(musicGain);
+    G.songStart = actx.currentTime + 1.6; srcNode.start(G.songStart);
+  }
   state = 'playing'; setScreen('none'); hudL.mesh.visible = hudR.mesh.visible = true; hudDirty = true;
   document.body.classList.add('ingame');
 }
@@ -663,13 +692,13 @@ function clearField() {
   for (const h of halves) disposeHalf(h); halves.length = 0;
   for (const p of popups) scene.remove(p.s); popups.length = 0;
 }
-function stopSong() { if (srcNode) { try { srcNode.stop(); } catch {} srcNode.disconnect(); srcNode = null; } }
-function pauseGame() { if (state !== 'playing') return; state = 'paused'; actx.suspend(); setScreen('pause'); document.body.classList.remove('ingame'); }
-function resumeGame() { if (state !== 'paused') return; actx.resume().then(() => { G.songT = audioSongTime(); }); state = 'playing'; setScreen('none'); document.body.classList.add('ingame'); }
+function stopSong() { if (G.yt && yt) { try { yt.pauseVideo(); } catch {} G.yt = false; } if (srcNode) { try { srcNode.stop(); } catch {} srcNode.disconnect(); srcNode = null; } }
+function pauseGame() { if (state !== 'playing') return; state = 'paused'; actx.suspend(); if (G.yt && yt) yt.pauseVideo(); setScreen('pause'); document.body.classList.remove('ingame'); }
+function resumeGame() { if (state !== 'paused') return; actx.resume().then(() => { if (!G.yt) G.songT = audioSongTime(); }); if (G.yt && yt && G.ytStarted) yt.playVideo(); state = 'playing'; setScreen('none'); document.body.classList.add('ingame'); }
 function toMenu() {
   if (actx && actx.state === 'suspended') actx.resume();
   stopSong(); clearField(); state = 'menu'; hudL.mesh.visible = hudR.mesh.visible = false; setScreen('menu'); document.body.classList.remove('ingame');
-  const s = SONGS[settings.song]; if (s.buffer) startPreview(s);
+  const s = SONGS[settings.song]; if (s.buffer || s.yt) startPreview(s);
 }
 function finish(failed) {
   const acc = G.maxSoFar ? G.score / G.maxSoFar : 0, rank = failed ? 'E' : rankFor(acc);
@@ -994,8 +1023,14 @@ function loop() {
   if (!xr) updateDeskSaber();
   if (state === 'playing') {
     if (window.__freeze) { /* debug */ } else {
+    if (G.yt) {
+      if (!G.ytStarted) { G.songT += dt; if (G.songT >= 0 && yt) { G.songT = 0; yt.seekTo(0, true); yt.playVideo(); G.ytStarted = true; } }
+      else if (ytState === 1) { G.songT += dt; const v = yt.getCurrentTime(); const d = v - G.songT; if (Math.abs(d) > 0.08) G.songT = v; else G.songT += d * 0.12; }
+      if (G.ytStarted && ytState === 0) G.songT = Math.max(G.songT, currentSong.duration);
+    } else {
     const a = audioSongTime();
     G.songT += dt; if (Math.abs(a - G.songT) > 0.04) G.songT = a; else G.songT += (a - G.songT) * 0.15;
+    }
     }
     spawn();
     updateNotes();
@@ -1047,15 +1082,140 @@ async function enterVR() {
   });
   session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible' && state === 'playing') pauseGame(); });
   document.getElementById('start').hidden = true;
-  document.getElementById('hud').style.display = 'none';
+  document.getElementById('hud').style.display = 'none'; ytBox.classList.remove('show');
   if (state === 'boot') toMenu(); else drawMenu();
 }
 function startDesktop() {
   initAudio();
   document.getElementById('start').hidden = true;
   document.getElementById('hud').style.display = 'flex';
-  toMenu();
+  document.getElementById('btnDesk').textContent = 'Back to the game';
+  if (state === 'boot') toMenu(); else drawMenu();
+  if (tapVid) { tapVid = null; ytStep.hidden = true; const s = SONGS[settings.song]; if (yt && !(s && s.yt)) { yt.pauseVideo(); showVideo(false); } }
 }
+
+/* ---------------------------------------------------------------- YouTube songs */
+// YouTube audio can't be analysed from a web page, so the beat comes from the player tapping along.
+// The chart is then built on that tempo grid and kept in sync with the video's clock.
+let ytApi = null, yt = null, ytState = -1, ytPrev = false, tapVid = null, taps = [];
+const ytBox = document.getElementById('ytBox'), ytStep = document.getElementById('ytStep'), ytInfo = document.getElementById('ytInfo');
+function loadYTApi() {
+  if (ytApi) return ytApi;
+  ytApi = new Promise((res, rej) => {
+    window.onYouTubeIframeAPIReady = res;
+    const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.onerror = rej; document.head.appendChild(sc);
+  });
+  return ytApi;
+}
+let ytMaking = null;
+function ytPlayer() {
+  if (ytMaking) return ytMaking;
+  ytMaking = loadYTApi().then(() => new Promise(res => {
+    yt = new YT.Player('ytFrame', {
+      width: '100%', height: '100%',
+      playerVars: { playsinline: 1, controls: 0, rel: 0, modestbranding: 1, disablekb: 1, fs: 0, iv_load_policy: 3 },
+      events: { onReady: () => res(yt), onStateChange: e => { ytState = e.data; }, onError: e => ytError(e.data) },
+    });
+  }));
+  return ytMaking;
+}
+function ytError(code) {
+  const msg = code === 101 || code === 150 ? "This video's owner blocked playing it outside YouTube. Try another upload of the song (lyric videos usually work)." : code === 100 ? 'Video not found (private or removed).' : 'YouTube could not play this video.';
+  ytInfo.textContent = msg; statusText = ''; if (state === 'playing') toMenu();
+}
+const showVideo = on => ytBox.classList.toggle('show', !!on && settings.video && !renderer.xr.isPresenting);
+function ytPreview(song) {
+  ytPlayer().then(p => { ytPrev = true; p.loadVideoById({ videoId: song.yt, startSeconds: Math.max(0, (song.duration || 120) * 0.35) }); p.setVolume(70); showVideo(true); });
+}
+function ytStopPreview() { if (ytPrev && yt && !tapVid) { try { yt.pauseVideo(); } catch {} ytPrev = false; } }
+function parseYT(u) {
+  const m = u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/) || u.match(/^([A-Za-z0-9_-]{11})$/);
+  return m ? m[1] : null;
+}
+function fitTempo(ts) {
+  if (ts.length < 4) return null;
+  const iv = []; for (let i = 1; i < ts.length; i++) iv.push(ts[i] - ts[i - 1]);
+  const med = [...iv].sort((a, b) => a - b)[iv.length >> 1];
+  if (!(med > 0.2 && med < 2)) return null;
+  const n = ts.map(t => Math.round((t - ts[0]) / med));
+  const mn = n.reduce((a, b) => a + b, 0) / n.length, mt = ts.reduce((a, b) => a + b, 0) / ts.length;
+  let num = 0, den = 0; for (let i = 0; i < ts.length; i++) { num += (n[i] - mn) * (ts[i] - mt); den += (n[i] - mn) ** 2; }
+  let beat = den ? num / den : med; const a = mt - beat * mn;
+  let err = 0; for (let i = 0; i < ts.length; i++) err += (ts[i] - (a + beat * n[i])) ** 2; err = Math.sqrt(err / ts.length);
+  let bpm = 60 / beat; while (bpm < 88) { bpm *= 2; beat /= 2; } while (bpm > 186) { bpm /= 2; beat *= 2; }
+  return { bpm: Math.round(bpm * 10) / 10, beat, offset: ((a % beat) + beat) % beat, err };
+}
+function ytMaps(song) {
+  const { beat, offset } = song.tempo, dur = song.duration, fps = 100, N = Math.ceil(dur * fps) + 2;
+  const env = new Float32Array(N), low = new Float32Array(N), high = new Float32Array(N), rms = new Float32Array(N);
+  let seed = hashStr(song.yt); const rnd = () => { seed = (Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x9e3779b9) >>> 0; return seed / 4294967296; };
+  const put = (arr, t, v) => { const f = Math.round(t * fps); if (f >= 0 && f < N) arr[f] = Math.max(arr[f], v); };
+  const secI = []; const nb = Math.ceil(dur / beat) + 2;
+  for (let s = 0; s * 16 < nb; s++) secI.push(s === 0 ? 0.45 : rnd() < 0.14 ? 0.3 : 0.6 + 0.4 * rnd());
+  for (let k = 0; k < nb; k++) {
+    const t = offset + k * beat, I = secI[k >> 4];
+    put(env, t, I * (k % 4 === 0 ? 1.15 : 1)); put(k % 2 ? high : low, t, I);
+    put(env, t + beat / 2, I * (0.4 + 0.4 * rnd())); put(high, t + beat / 2, I * 0.6);
+    put(env, t + beat / 4, I * 0.3 * rnd()); put(env, t + beat * 0.75, I * 0.3 * rnd());
+    for (let f = Math.max(0, Math.round(t * fps)); f < Math.min(N, Math.round((t + beat) * fps)); f++) rms[f] = I;
+  }
+  const an = { fps, env, low, high, rms, duration: dur };
+  const tempo = { bpm: song.tempo.bpm, beat, offset };
+  const maps = {}; for (const d of DIFF_KEYS) maps[d] = generate(an, tempo, d, song.yt);
+  return maps;
+}
+function updateTapInfo() {
+  const f = fitTempo(taps);
+  const add = document.getElementById('ytAdd');
+  add.disabled = !(f && taps.length >= 8);
+  if (!taps.length) ytInfo.textContent = 'Play it, then tap along to the beat at least 8 times.';
+  else if (!f) ytInfo.textContent = `${taps.length} taps… keep going`;
+  else ytInfo.textContent = `${taps.length} taps · ${Math.round(f.bpm)} BPM · ${f.err < 0.025 ? 'locked in' : f.err < 0.05 ? 'pretty steady' : 'a bit wobbly, keep tapping'}${taps.length < 8 ? ` · ${8 - taps.length} more` : ''}`;
+}
+function tapBeat() {
+  if (!tapVid || !yt) return;
+  if (ytState !== 1) { ytInfo.textContent = 'Wait for the video to start playing, then tap.'; return; }
+  taps.push(yt.getCurrentTime() - 0.015);
+  const b = document.getElementById('ytTap'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 90);
+  updateTapInfo();
+}
+document.getElementById('ytLoad').onclick = async () => {
+  const id = parseYT(document.getElementById('ytUrl').value.trim());
+  ytStep.hidden = false;
+  if (!id) { document.getElementById('ytTitle').textContent = ''; ytInfo.textContent = "That doesn't look like a YouTube link."; return; }
+  initAudio(); stopPreview(); if (srcNode && state === 'playing') pauseGame();
+  document.getElementById('ytTitle').textContent = 'Loading video…'; ytInfo.textContent = '';
+  try { await ytPlayer(); } catch { ytInfo.textContent = 'Could not reach YouTube.'; return; }
+  tapVid = id; taps = []; ytPrev = false; ytState = -1;
+  yt.loadVideoById(id); yt.setVolume(100); showVideo(true); updateTapInfo();
+  const t0 = performance.now();
+  const poll = setInterval(() => {
+    const d = yt.getVideoData && yt.getVideoData();
+    if (d && d.title) { document.getElementById('ytTitle').textContent = d.title; clearInterval(poll); }
+    else if (performance.now() - t0 > 15000) clearInterval(poll);
+  }, 300);
+};
+document.getElementById('ytUrl').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('ytLoad').click(); });
+document.getElementById('ytTap').onclick = tapBeat;
+document.getElementById('ytReset').onclick = () => { taps = []; updateTapInfo(); };
+addEventListener('keydown', e => { if ((e.key === 't' || e.key === 'T') && e.target.tagName !== 'INPUT') { e.preventDefault(); tapBeat(); } });
+document.getElementById('ytAdd').onclick = () => {
+  const f = fitTempo(taps); if (!f || !tapVid) return;
+  const d = yt.getVideoData ? yt.getVideoData() : {};
+  const song = { id: 'yt:' + tapVid, yt: tapVid, title: d.title || 'YouTube video', artist: (d.author || 'YouTube'), license: 'Streams from YouTube', tempo: { bpm: f.bpm, beat: f.beat, offset: f.offset }, duration: yt.getDuration() || 180 };
+  const old = SONGS.findIndex(s => s.id === song.id); if (old >= 0) SONGS.splice(old, 1, song); else SONGS.push(song);
+  const saved = SONGS.filter(s => s.yt).map(({ id, yt, title, artist, license, tempo, duration }) => ({ id, yt, title, artist, license, tempo, duration }));
+  store.set('yt', saved);
+  yt.pauseVideo(); tapVid = null; ytStep.hidden = true; document.getElementById('ytUrl').value = '';
+  document.getElementById('uploads').textContent = `Added "${song.title}" at ${Math.round(f.bpm)} BPM. Pick it from the song list.`;
+  settings.song = SONGS.indexOf(song); page = Math.floor(settings.song / PER_PAGE); store.set('settings', settings); drawMenu();
+};
+for (const s of store.get('yt', [])) if (s && s.yt && !SONGS.some(x => x.id === s.id)) SONGS.push({ ...s });
+document.getElementById('btnSongs').onclick = () => { if (state === 'playing') pauseGame(); document.getElementById('start').hidden = false; };
+const vidBtn = document.getElementById('btnVid');
+const vidLabel = () => { vidBtn.textContent = `Video: ${settings.video ? 'on' : 'off'}`; };
+vidBtn.onclick = () => { settings.video = !settings.video; store.set('settings', settings); vidLabel(); const s = state === 'playing' ? currentSong : SONGS[settings.song]; showVideo(!!(s && s.yt) || !!tapVid); };
+vidLabel();
 
 /* ---------------------------------------------------------------- uploads */
 document.getElementById('file').addEventListener('change', e => {
@@ -1113,7 +1273,7 @@ renderer.setAnimationLoop(loop);
 document.getElementById('loading').remove();
 document.getElementById('start').hidden = false;
 state = 'boot'; menu.mesh.visible = true;
-window.__pb = { forceCut() { const n = active.filter(n => !n.done && n.type !== 2).sort((a, b) => a.t - b.t)[0]; if (!n) return; n.obj.updateMatrixWorld(); inv.copy(n.obj.matrixWorld).invert(); const s = deskSaber; s.sv.set(0.4, -4, 0).applyQuaternion(n.obj.quaternion); s.vel.copy(s.sv); onHit(n, s, new THREE.Vector3(0.03, 0, 0)); }, G, SONGS, settings, get state() { return state; }, startDesktop, selectSong, startGame, sabers, deskSaber, camera, ndc, active };
+window.__pb = { get yt() { return yt; }, get ytState() { return ytState; }, ytMaps, fitTempo, parseYT, forceCut() { const n = active.filter(n => !n.done && n.type !== 2).sort((a, b) => a.t - b.t)[0]; if (!n) return; n.obj.updateMatrixWorld(); inv.copy(n.obj.matrixWorld).invert(); const s = deskSaber; s.sv.set(0.4, -4, 0).applyQuaternion(n.obj.quaternion); s.vel.copy(s.sv); onHit(n, s, new THREE.Vector3(0.03, 0, 0)); }, G, SONGS, settings, get state() { return state; }, startDesktop, selectSong, startGame, sabers, deskSaber, camera, ndc, active };
 </script>
 </body>
 </html>
