@@ -1447,7 +1447,9 @@ function removeCar(c) { c.remove(); cars.splice(cars.indexOf(c), 1); }
 }
 
 // ---------- crimes / wanted ----------
+function copNear(r) { const q = P.car || P; for (const c of cars) if (c.role === 'cop' && Math.hypot(c.x - q.x, c.z - q.z) < r) return true; return false; }
 function crime(amt) {
+  if (amt < 1.5 && !copNear(90)) amt *= .3;
   const before = stars;
   heat = Math.min(5.99, heat + amt); stars = Math.floor(heat); unseen = 0;
   if (stars > before) { sfx.star(); for (const p of peds) if (Math.hypot(p.x - P.x, p.z - P.z) < 30) p.flee(P.x, P.z); }
@@ -1679,12 +1681,12 @@ function updateAI(c, dt) {
   let tx, tz, cruise = a.cruise;
   if (cop && pdist < 55 && a.rev <= 0) {
     if (!a.direct) a.direct = true;
-    tx = px; tz = pz; cruise = 25;
+    tx = px; tz = pz; cruise = stars <= 1 ? 17 : stars === 2 ? 21 : 25;
     const pv = P.car ? Math.hypot(P.car.vx, P.car.vz) : 0;
     if (pdist < 12 && pv < 6) cruise = Math.max(0, (pdist - 5) * 2);
   } else {
     if (a.direct) { a.direct = false; resyncAI(c); }
-    if (cop) cruise = 24; else if (tgtCar) cruise = pdist < 90 ? 21 : 13;
+    if (cop) cruise = stars <= 1 ? 17 : 23; else if (tgtCar) cruise = pdist < 90 ? 21 : 13;
     const d = a.d, ix = RC(a.ti), iz = RC(a.tj), rx = -d.z, rz = d.x;
     const toI = (ix - c.x) * d.x + (iz - c.z) * d.z;
     const turning = a.nd.x !== d.x || a.nd.z !== d.z;
@@ -1918,8 +1920,8 @@ const S = {
 const DEE = { fem: false, skin: '#6d4528', top: 'tank', topCol: '#ffd166', bottom: 'shorts', botCol: '#2b2d42', shoes: '#ff3b3b', hair: 'buzz', hairCol: '#111111', hat: 'cap', hatCol: '#ff3b3b', h: 1.07, w: 1.22 };
 const MISSIONS = [
   { name: 'Fresh Start', at: PL.start, reward: 300, steps: [
-    S.talk([['Marisol', 'Rio! Word is you are back in Palm Heat.'], ['Marisol', 'I need a driver, not a tourist. Grab a ride and come see me at Coral Motors.']]),
-    S.any('Get a car'),
+    S.talk([['Marisol', 'Rio! Word is you are back in Palm Heat.'], ['Marisol', 'I need a driver, not a tourist. Take that pink Stinger on the curb and come see me at Coral Motors.']]),
+    S.any('Get in a car (the pink one on the curb is free)'),
     S.go(PL.coral, 'Drive to Coral Motors', { car: true }),
     S.talk([['Marisol', 'Not bad. You still drive like you stole it.'], ['Rio', 'I did steal it.'], ['Marisol', 'Keep your phone on. Work is coming.']])] },
   { name: 'Pink Slip', at: PL.coral, reward: 900, call: 'Come by Coral Motors when you are ready. I have a pink problem.', steps: [
@@ -2264,7 +2266,8 @@ function update(dt) {
   }
   if (nTraffic < MAXTRAFFIC && Math.random() < dt * 4) spawnTraffic(state === 'title' ? 20 : 95, 170);
   if (nPark < MAXPARK && Math.random() < dt * 3) spawnParked(state === 'title' ? 15 : 85, 170);
-  const wantCops = stars ? Math.min(HIGH ? 7 : 5, 1 + stars + (stars > 2 ? 1 : 0)) : 0;
+  const wantCops = Math.min(HIGH ? 7 : 5, [0, 1, 2, 3, 5, 7][stars]);
+  if (!stars && heat > 0 && state === 'play') heat = Math.max(0, heat - dt * .03);
   copSpawnT -= dt;
   if (nCop < wantCops && copSpawnT <= 0) { spawnCop(); copSpawnT = 2.2 - stars * .25; }
   // peds
@@ -2275,9 +2278,9 @@ function update(dt) {
   // wanted
   if (stars > 0 && playing) {
     let seen = false;
-    for (const c of cars) if (c.role === 'cop' && Math.hypot(c.x - px, c.z - pz) < 75) { seen = true; break; }
+    for (const c of cars) if (c.role === 'cop' && Math.hypot(c.x - px, c.z - pz) < (stars <= 2 ? 55 : 75)) { seen = true; break; }
     if (seen) unseen = 0; else unseen += dt;
-    if (unseen > 7 + stars * 2.5) { heat = Math.max(0, stars - 1) + .2; const s0 = stars; stars = Math.floor(heat); unseen = 0; if (stars === 0) { clearWanted(); banner('', 'Lost the cops', '#7be495', 1.8); } else if (stars < s0) sTone(660, 440, .2, .08, 'triangle'); }
+    if (unseen > 4 + stars * 2) { heat = Math.max(0, stars - 1) + .2; const s0 = stars; stars = Math.floor(heat); unseen = 0; if (stars === 0) { clearWanted(); banner('', 'Lost the cops', '#7be495', 1.8); } else if (stars < s0) sTone(660, 440, .2, .08, 'triangle'); }
     // busted
     let close = 1e9;
     for (const c of cars) if (c.role === 'cop' && !c.wreck) close = Math.min(close, Math.hypot(c.x - px, c.z - pz));
