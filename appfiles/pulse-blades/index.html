@@ -40,6 +40,7 @@
     <p class="sub">Slice the beat. Red blade on the left, blue on the right, cut in the arrow's direction, dodge bombs and walls.</p>
     <button class="btn vr" id="btnVR" disabled>Checking for VR…</button>
     <button class="btn" id="btnDesk">Play on desktop (mouse saber)</button>
+    <button class="btn" id="btnFS">Open full screen</button>
     <div class="row">
       <label class="btn" for="file" style="flex:1">Add your own MP3s</label>
       <input type="file" id="file" accept="audio/*,.mp3,.ogg,.wav,.m4a" multiple hidden>
@@ -51,7 +52,7 @@
     <a class="back" href="../">← back to drircade</a>
   </div>
 </div>
-<div id="hud"><button id="btnPause">Pause (Esc)</button><button id="btnVR2" hidden>Enter VR</button></div>
+<div id="hud"><button id="btnPause">Pause (Esc)</button><button id="btnFS2">Full screen (F)</button><button id="btnVR2" hidden>Enter VR</button></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -1071,6 +1072,20 @@ document.getElementById('file').addEventListener('change', e => {
 
 /* ---------------------------------------------------------------- boot */
 document.getElementById('btnDesk').onclick = startDesktop;
+const fsEl = document.documentElement;
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function toggleFullscreen() {
+  try {
+    if (fsOn()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { const r = (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); }
+  } catch {}
+}
+const fsBtns = [document.getElementById('btnFS'), document.getElementById('btnFS2')];
+if (!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen)) fsBtns.forEach(b => b.hidden = true);
+fsBtns.forEach(b => b.onclick = toggleFullscreen);
+const fsLabel = () => { fsBtns[0].textContent = fsOn() ? 'Exit full screen' : 'Open full screen'; fsBtns[1].textContent = fsOn() ? 'Exit full screen (F)' : 'Full screen (F)'; };
+document.addEventListener('fullscreenchange', fsLabel); document.addEventListener('webkitfullscreenchange', fsLabel);
+addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !renderer.xr.isPresenting) toggleFullscreen(); });
 document.getElementById('btnPause').onclick = () => { state === 'playing' ? pauseGame() : state === 'paused' ? resumeGame() : null; };
 const vrBtns = [document.getElementById('btnVR'), document.getElementById('btnVR2')];
 (async () => {
