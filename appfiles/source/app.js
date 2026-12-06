@@ -195,7 +195,7 @@
     best(v) { $('#bestv').textContent = `★ ${fmt(v, currentGame?.unit)}`; },
     over({ score, prev, isBest, unit, title, msg, lb }) {
       overLb?.stop(); overLb = null; $('#overLb').innerHTML = '';
-      if (window.DRLB && !currentGame.toy) overLb = DRLB.mount($('#overLb'), currentGame.id, { limit: 5, unit: currentGame.unit, pending: lb });
+      if (window.DRLB && !currentGame.toy && !currentGame.noLb) overLb = DRLB.mount($('#overLb'), currentGame.id, { limit: 5, unit: currentGame.unit, pending: lb });
       $('#overTitle').textContent = title || (isBest ? 'New best!' : DC.pick(['Nice one', 'So close', 'Again?', 'Not bad']));
       $('#overScore').textContent = fmt(score, unit);
       $('#overBest').textContent = isBest ? (prev == null ? 'First score saved' : `Old best ${fmt(prev, unit)}`) : `Best ${fmt(prev, unit)}`;
@@ -222,7 +222,7 @@
   function start(g) {
     if (current) { current.stop(); META.onStop(); }
     over.classList.remove('on'); overLb?.stop(); overLb = null;
-    $('#lbBtn').hidden = !!g.toy || !window.DRLB;
+    $('#lbBtn').hidden = !!g.toy || !!g.noLb || !window.DRLB;
     currentGame = g;
     META.onLaunch(g);
     document.body.classList.toggle('wide-game', !!g.wide);

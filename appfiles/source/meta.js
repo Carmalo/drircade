@@ -18,7 +18,7 @@
 
   /* ---------- achievements ---------- */
   let catOf = g => g.cat || 'arcade';
-  const scored = () => DC.games.filter(g => !g.toy && !g.href);
+  const scored = () => DC.games.filter(g => !g.toy && !g.href && !g.adm);
   const distinct = () => Object.keys(P.played).length;
   const A = [
     ['first', '🎮', 'Insert coin', 'Finish your first run', () => P.runs >= 1],
@@ -27,7 +27,7 @@
     ['runs200', '💯', 'No life', 'Finish 200 runs', () => P.runs >= 200],
     ['try5', '🧭', 'Explorer', 'Play 5 different games', () => distinct() >= 5],
     ['try15', '🗺️', 'Tourist', 'Play 15 different games', () => distinct() >= 15],
-    ['tryall', '🌍', 'Completionist', 'Play every game in the arcade', () => DC.games.filter(g => !g.toy).every(g => P.played[g.id])],
+    ['tryall', '🌍', 'Completionist', 'Play every game in the arcade', () => DC.games.filter(g => !g.toy && !g.adm).every(g => P.played[g.id])],
     ['best1', '⭐', 'Personal best', 'Beat your own best score', () => P.bests >= 1],
     ['best10', '🌟', 'Climbing', 'Set 10 personal bests', () => P.bests >= 10],
     ['best40', '✨', 'Unstoppable', 'Set 40 personal bests', () => P.bests >= 40],
@@ -364,7 +364,7 @@
     };
   }
   async function openRecords(fmt) {
-    const list = DC.games.filter(g => !g.toy);
+    const list = DC.games.filter(g => !g.toy && !g.noLb);
     const draw = rec => list.map(g => {
       const r = rec[g.id];
       return `<button class="rrow" data-id="${g.id}" style="--c:${g.color}"><span class="re">${g.emoji}</span><span class="rn"><b>${esc(g.name)}</b><small>${r ? `${r.n} player${r.n === 1 ? '' : 's'}` : 'No record yet'}</small></span>

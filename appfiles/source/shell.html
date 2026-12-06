@@ -275,6 +275,53 @@ body.modal-open{overflow:hidden}
 .wheelwrap{display:grid;place-items:center;gap:14px;text-align:center}
 .wheelwrap canvas{width:min(320px,80vw);height:auto}
 .wheelwrap .ptr{font-size:34px;margin-bottom:-22px;position:relative;z-index:1;filter:drop-shadow(0 3px 0 #0D0820)}
+/* ---------- admin mode ---------- */
+body.adm-bg{background-color:#0B0716;background-image:linear-gradient(rgba(255,211,77,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,211,77,.07) 1px,transparent 1px),radial-gradient(ellipse 80% 50% at 50% -10%,rgba(255,200,31,.22),transparent 70%),radial-gradient(ellipse 60% 40% at 100% 100%,rgba(185,140,255,.12),transparent 70%);background-size:32px 32px,32px 32px,100% 100%,100% 100%;background-attachment:fixed;animation:adm-grid 18s linear infinite}
+@keyframes adm-grid{to{background-position:0 32px,32px 0,0 0,0 0}}
+body.adm-bg::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px)}
+body.adm #hub{position:relative;z-index:1}
+body.adm .ppill{box-shadow:0 4px 0 #0D0820,0 0 0 2px #FFD34D}
+body.adm .ppill .pinfo b::after{content:' 🛡️';font-size:12px}
+body.adm .logo::after{content:'ADMIN';align-self:flex-start;margin:6px 0 0 10px;font-size:13px;letter-spacing:.12em;color:#1A1030;background:linear-gradient(90deg,#FFD34D,#FFF2A8,#FFD34D);background-size:200% 100%;text-shadow:none;border-radius:8px;padding:4px 8px;animation:adm-shine 2.4s linear infinite}
+@keyframes adm-shine{to{background-position:-200% 0}}
+.adm-hb{box-shadow:0 4px 0 #0D0820,0 0 0 2px #FFD34D!important}
+#admBanner{background:linear-gradient(90deg,#FFD34D,#FF8A4C);color:#2B1A00;font-weight:700;border-radius:14px;padding:9px 14px;margin:0 0 10px;text-align:center;box-shadow:0 4px 0 #8A5A10}
+.adm-fps{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:80;background:rgba(11,7,22,.85);color:#5EE07A;font:600 12px/1 ui-monospace,monospace;padding:5px 8px;border-radius:8px;pointer-events:none}
+.adm-trail{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:75}
+.adm-chip{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;color:#1A1030;background:#FFD34D;border-radius:999px;padding:2px 8px;vertical-align:2px}
+.adm-sep{flex-basis:100%;font-size:12px;color:#FFD34D;font-weight:600;margin-top:4px}
+.avpick .adm-av{border-color:#8A6A00}
+.adm-grant{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:radial-gradient(circle,rgba(90,62,0,.92),rgba(11,7,22,.96) 70%);animation:fade .25s;transition:opacity .4s}
+.adm-grant.out{opacity:0}
+.adm-gcard{text-align:center;animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+.adm-shield{font-size:110px;line-height:1;filter:drop-shadow(0 0 30px #FFD34D);animation:float 2s ease-in-out infinite}
+.adm-gcard h2{margin:16px 0 4px;font-size:clamp(34px,7vw,56px);letter-spacing:.08em;color:#FFD34D;text-shadow:0 5px 0 #7A5A10}
+.adm-gcard p{margin:0;color:#F4EEFF;font-size:18px}
+.adm-card{box-shadow:0 8px 0 #0D0820,0 0 0 2px #FFD34D,0 0 60px -10px rgba(255,211,77,.5)}
+.adm-head{display:flex;gap:14px;align-items:center;padding-right:46px}
+.adm-logo{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;font-size:32px;background:linear-gradient(135deg,#FFD34D,#C99412);box-shadow:0 4px 0 #7A5A10;flex:none}
+.adm-head h2{margin:0;color:#FFD34D;font-size:26px}.adm-head p{margin:2px 0 0}
+.adm-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 12px}
+.adm-stats div{background:var(--bg);border-radius:14px;padding:10px;text-align:center}
+.adm-stats b{display:block;font-size:22px}.adm-stats small{color:var(--muted);font-size:12px}
+.adm-game{display:flex;align-items:center;gap:12px;text-decoration:none;border-radius:18px;padding:12px 14px 12px 12px;color:#1A1030;background:linear-gradient(135deg,#FFF2A8,#FFD34D 50%,#C99412);box-shadow:0 5px 0 #7A5A10;transition:transform .15s}
+.adm-game:hover{transform:translateY(-3px) rotate(-.4deg)}.adm-game:active{transform:translateY(3px)}
+.adm-game>span:first-child{font-size:40px;line-height:1}
+.adm-game span b{display:block;font-size:19px}.adm-game span small{display:block;font-size:13px;opacity:.8}
+.adm-game i{margin-left:auto;font-style:normal;font-weight:700;background:#1A1030;color:#fff;border-radius:12px;padding:8px 14px;white-space:nowrap}
+.adm-tg{display:flex;flex-wrap:wrap;gap:8px}
+.adm-tg button{border:2px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 12px;font-weight:600}
+.adm-tg button.on{border-color:#FFD34D;background:color-mix(in srgb,#FFD34D 16%,var(--bg))}
+.adm-hint{font-size:12.5px;margin:8px 0 0}
+.adm-row{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:7px}
+.adm-row label{color:var(--muted);font-size:14px}
+.adm-row input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:7px 10px;outline:none;min-width:0}
+.adm-row input:focus{border-color:#FFD34D}
+.adm-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.adm-btns .pill{background:var(--bg)}
+.adm-out{border-color:#FF5D73!important;color:#FF8A8A}
+@media (max-width:560px){body.adm .tright .ibtn[data-ui=records]{display:none}body.adm .tright{gap:6px}body.adm .ppill{max-width:40vw}body.adm .tright .ibtn{width:40px;height:40px;font-size:17px}body.adm .tright .langbtn{width:auto;padding:0 8px;font-size:13px}.adm-row{grid-template-columns:1fr auto}.adm-row label{grid-column:1/-1}.adm-game i{display:none}}
+@media (prefers-reduced-motion:reduce){body.adm-bg,body.adm .logo::after,.adm-shield{animation:none}}
 /* ---------- cheatsafe (secret chest) ---------- */
 .cs-key{display:block;margin:14px auto 0;width:14px;height:14px;border-radius:50%;border:0;padding:0;background:var(--line);opacity:.35;position:relative;transition:opacity .2s,transform .2s cubic-bezier(.3,1.8,.5,1)}
 .cs-key::after{content:'';position:absolute;left:50%;top:9px;width:4px;height:7px;margin-left:-2px;background:var(--line);border-radius:0 0 2px 2px}
@@ -404,6 +451,7 @@ body.cs-rainbow{animation:cs-hue 8s linear infinite}
 /*GAMES*/
 /*I18N*/
 /*META*/
+/*ADMIN*/
 /*APP*/
 /*CHEATSAFE*/
 </script>

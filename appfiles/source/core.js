@@ -170,7 +170,7 @@ DC.makeAPI = function (game, stage, ui) {
     info(html) { ui.info(html); },
     record(score, o = {}) { // save a best without ending the game; returns true if it's a new best
       const prev = DC.best(game.id), better = prev == null || (o.lower ? score < prev : score > prev);
-      if (better) { DC.store.set('best_' + game.id, score); ui.best(score); if (window.DRLB && !game.toy) DRLB.submit(game.id, score); }
+      if (better) { DC.store.set('best_' + game.id, score); ui.best(score); if (window.DRLB && !game.toy && !game.noLb) DRLB.submit(game.id, score); }
       return better;
     },
     end(score, o = {}) { // score: number; o.lower = true when smaller is better; o.unit = 's' | '%' ...
@@ -178,7 +178,7 @@ DC.makeAPI = function (game, stage, ui) {
       const prev = DC.best(game.id);
       const better = prev == null || (o.lower ? score < prev : score > prev);
       if (better && (score > 0 || o.lower)) DC.store.set('best_' + game.id, score);
-      const lb = window.DRLB && !game.toy && score > 0 ? DRLB.submit(game.id, score) : null;
+      const lb = window.DRLB && !game.toy && !game.noLb && score > 0 ? DRLB.submit(game.id, score) : null;
       ui.over({ score, prev, isBest: better && (score > 0 || o.lower), unit: o.unit ?? '', title: o.title, msg: o.msg, lb });
     },
   };
