@@ -42,6 +42,7 @@
   #ytBox.show { opacity:.95; transform:none; }
   #ytBox iframe, #ytBox #ytFrame { width:100%; height:100%; border:0; display:block; }
 </style>
+<script src="../lb.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -700,11 +701,15 @@ function toMenu() {
   stopSong(); clearField(); state = 'menu'; hudL.mesh.visible = hudR.mesh.visible = false; setScreen('menu'); document.body.classList.remove('ingame');
   const s = SONGS[settings.song]; if (s.buffer || s.yt) startPreview(s);
 }
+function pbBoard(s, d) { return s && !s.yt && !s.file && /^[a-z0-9-]+$/.test(s.id) && /^[a-z0-9]+$/.test(d) ? 'pulse-blades:' + s.id + '-' + d : null; }
+function pbOpts(s) { return { game: '⚔️ Pulse Blades · ' + s.title, tabs: DIFF_KEYS.map(d => ({ board: 'pulse-blades:' + s.id + '-' + d, label: DIFFS[d].label })) }; }
+window.DRLB && DRLB.fab(() => { const s = SONGS[settings.song]; const b = pbBoard(s, settings.diff); if (b) { DRLB.open(b, pbOpts(s)); return null; } DRLB.toast('Leaderboards are for the built-in songs'); return null; }, { pos: { left: '12px', bottom: '12px' } });
 function finish(failed) {
   const acc = G.maxSoFar ? G.score / G.maxSoFar : 0, rank = failed ? 'E' : rankFor(acc);
   const key = currentSong.id + '|' + settings.diff, prev = best[key];
   const newBest = !failed && (!prev || G.score > prev.score);
   if (newBest) { best[key] = { score: G.score, rank, acc }; store.set('best', best); }
+  if (!failed && window.DRLB) { const b = pbBoard(currentSong, settings.diff); if (b) DRLB.report(b, G.score, pbOpts(currentSong)); }
   lastResult = { title: currentSong.title, diff: settings.diff, score: G.score, acc, rank, maxCombo: G.maxCombo, hits: G.hits, total: G.total, misses: G.misses, newBest };
   stopSong(); clearField(); hudL.mesh.visible = hudR.mesh.visible = false;
   state = failed ? 'failed' : 'results'; setScreen(state); sfx(failed ? 'fail' : 'clear'); document.body.classList.remove('ingame');

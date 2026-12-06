@@ -87,6 +87,11 @@ input[type=range]{accent-color:var(--pink);width:160px}
 .big{font-size:20px;font-weight:700;border:0;border-radius:16px;padding:13px 30px;background:var(--pink);color:#fff;box-shadow:0 6px 0 #B23A6A;width:100%}
 .big:active{transform:translateY(5px);box-shadow:0 1px 0 #B23A6A}
 .overcard .pill{margin-top:12px;width:100%}
+#overLb{margin:0 0 16px;max-width:360px;margin-inline:auto}
+#overLb:empty{display:none}
+#overLb li{font-size:14px;padding:5px 10px}
+@media (max-height:700px){#overScore{font-size:46px}#overLb li:nth-child(n+4){display:none}}
+.overcard{max-height:94vh;overflow:auto}
 /* shared in-game DOM controls */
 .gbtns{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 14px;pointer-events:none}
 .gbtns button{pointer-events:auto;width:70px;height:70px;border-radius:22px;border:0;background:rgba(44,33,82,.85);font-size:28px;box-shadow:0 5px 0 #0D0820;touch-action:none}
@@ -110,7 +115,7 @@ input[type=range]{accent-color:var(--pink);width:160px}
     <button class="pill" id="shakeBtn" data-ui="shake">Screen shake: on</button>
   </div>
   <h1 class="logo">dri<span>rcade</span></h1>
-  <p class="lede"><span id="count">33</span> games: horror, missions, VR, brain-benders and squishy arcade stuff. Your best scores save on this device.</p>
+  <p class="lede"><span id="count">33</span> games: horror, missions, VR, brain-benders and squishy arcade stuff. Every score lands on a live worldwide leaderboard 🏆</p>
   <nav id="chips" aria-label="Game categories"></nav>
   <div id="grid"></div>
   <p class="foot">Sound on for the full experience 🔊</p>
@@ -121,6 +126,7 @@ input[type=range]{accent-color:var(--pink);width:160px}
     <button class="ibtn" data-ui="back" aria-label="Back to all games">←</button>
     <span id="gname"></span>
     <span class="sc"><span id="bestv"></span><span id="score">0</span></span>
+    <button class="ibtn" id="lbBtn" data-ui="lb" aria-label="Live leaderboard">🏆</button>
     <button class="ibtn" data-ui="how" aria-label="How to play">?</button>
     <button class="ibtn" data-ui="sound" aria-label="Mute">🔊</button>
     <button class="ibtn" data-ui="restart" aria-label="Restart">↻</button>
@@ -135,11 +141,13 @@ input[type=range]{accent-color:var(--pink);width:160px}
       <p id="overScore">0</p>
       <p id="overBest"></p>
       <p id="overMsg"></p>
+      <div id="overLb"></div>
       <button class="big" id="again" data-ui="again">Play again</button>
       <button class="pill" data-ui="back">All games</button>
     </div>
   </div>
 </section>
+<script src="lb.js"></script>
 <script>
 /*CORE*/
 /*GAMES*/

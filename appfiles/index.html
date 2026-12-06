@@ -87,6 +87,11 @@ input[type=range]{accent-color:var(--pink);width:160px}
 .big{font-size:20px;font-weight:700;border:0;border-radius:16px;padding:13px 30px;background:var(--pink);color:#fff;box-shadow:0 6px 0 #B23A6A;width:100%}
 .big:active{transform:translateY(5px);box-shadow:0 1px 0 #B23A6A}
 .overcard .pill{margin-top:12px;width:100%}
+#overLb{margin:0 0 16px;max-width:360px;margin-inline:auto}
+#overLb:empty{display:none}
+#overLb li{font-size:14px;padding:5px 10px}
+@media (max-height:700px){#overScore{font-size:46px}#overLb li:nth-child(n+4){display:none}}
+.overcard{max-height:94vh;overflow:auto}
 /* shared in-game DOM controls */
 .gbtns{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 14px;pointer-events:none}
 .gbtns button{pointer-events:auto;width:70px;height:70px;border-radius:22px;border:0;background:rgba(44,33,82,.85);font-size:28px;box-shadow:0 5px 0 #0D0820;touch-action:none}
@@ -110,7 +115,7 @@ input[type=range]{accent-color:var(--pink);width:160px}
     <button class="pill" id="shakeBtn" data-ui="shake">Screen shake: on</button>
   </div>
   <h1 class="logo">dri<span>rcade</span></h1>
-  <p class="lede"><span id="count">33</span> games: horror, missions, VR, brain-benders and squishy arcade stuff. Your best scores save on this device.</p>
+  <p class="lede"><span id="count">33</span> games: horror, missions, VR, brain-benders and squishy arcade stuff. Every score lands on a live worldwide leaderboard 🏆</p>
   <nav id="chips" aria-label="Game categories"></nav>
   <div id="grid"></div>
   <p class="foot">Sound on for the full experience 🔊</p>
@@ -121,6 +126,7 @@ input[type=range]{accent-color:var(--pink);width:160px}
     <button class="ibtn" data-ui="back" aria-label="Back to all games">←</button>
     <span id="gname"></span>
     <span class="sc"><span id="bestv"></span><span id="score">0</span></span>
+    <button class="ibtn" id="lbBtn" data-ui="lb" aria-label="Live leaderboard">🏆</button>
     <button class="ibtn" data-ui="how" aria-label="How to play">?</button>
     <button class="ibtn" data-ui="sound" aria-label="Mute">🔊</button>
     <button class="ibtn" data-ui="restart" aria-label="Restart">↻</button>
@@ -135,11 +141,13 @@ input[type=range]{accent-color:var(--pink);width:160px}
       <p id="overScore">0</p>
       <p id="overBest"></p>
       <p id="overMsg"></p>
+      <div id="overLb"></div>
       <button class="big" id="again" data-ui="again">Play again</button>
       <button class="pill" data-ui="back">All games</button>
     </div>
   </div>
 </section>
+<script src="lb.js"></script>
 <script>
 /* ================= drircade core ================= */
 const DC = window.DC = { games: [] };
@@ -313,7 +321,7 @@ DC.makeAPI = function (game, stage, ui) {
     info(html) { ui.info(html); },
     record(score, o = {}) { // save a best without ending the game; returns true if it's a new best
       const prev = DC.best(game.id), better = prev == null || (o.lower ? score < prev : score > prev);
-      if (better) { DC.store.set('best_' + game.id, score); ui.best(score); }
+      if (better) { DC.store.set('best_' + game.id, score); ui.best(score); if (window.DRLB && !game.toy) DRLB.submit(game.id, score); }
       return better;
     },
     end(score, o = {}) { // score: number; o.lower = true when smaller is better; o.unit = 's' | '%' ...
@@ -321,7 +329,8 @@ DC.makeAPI = function (game, stage, ui) {
       const prev = DC.best(game.id);
       const better = prev == null || (o.lower ? score < prev : score > prev);
       if (better && (score > 0 || o.lower)) DC.store.set('best_' + game.id, score);
-      ui.over({ score, prev, isBest: better && (score > 0 || o.lower), unit: o.unit ?? '', title: o.title, msg: o.msg });
+      const lb = window.DRLB && !game.toy && score > 0 ? DRLB.submit(game.id, score) : null;
+      ui.over({ score, prev, isBest: better && (score > 0 || o.lower), unit: o.unit ?? '', title: o.title, msg: o.msg, lb });
     },
   };
   api.stop = () => { running = false; cancelAnimationFrame(rafId); cleanups.forEach(f => f()); stage.innerHTML = ''; stage.removeAttribute('style'); };
@@ -3547,7 +3556,7 @@ DC.register({
 (() => {
   const $ = s => document.querySelector(s);
   const hub = $('#hub'), play = $('#play'), stage = $('#stage'), over = $('#over');
-  let current = null, currentGame = null;
+  let current = null, currentGame = null, overLb = null;
 
   const fmt = (v, unit) => v == null ? '–' : (unit === 's' ? v.toFixed(2) + 's' : unit === '%' ? v.toFixed(1) + '%' : Math.round(v).toLocaleString());
 
@@ -3607,7 +3616,9 @@ DC.register({
     score(n) { $('#score').textContent = typeof n === 'number' ? fmt(n, currentGame?.unit) : n; },
     info(html) { $('#info').innerHTML = html; },
     best(v) { $('#bestv').textContent = `★ ${fmt(v, currentGame?.unit)}`; },
-    over({ score, prev, isBest, unit, title, msg }) {
+    over({ score, prev, isBest, unit, title, msg, lb }) {
+      overLb?.stop(); overLb = null; $('#overLb').innerHTML = '';
+      if (window.DRLB && !currentGame.toy) overLb = DRLB.mount($('#overLb'), currentGame.id, { limit: 5, unit: currentGame.unit, pending: lb });
       $('#overTitle').textContent = title || (isBest ? 'New best!' : DC.pick(['Nice one', 'So close', 'Again?', 'Not bad']));
       $('#overScore').textContent = fmt(score, unit);
       $('#overBest').textContent = isBest ? (prev == null ? 'First score saved' : `Old best ${fmt(prev, unit)}`) : `Best ${fmt(prev, unit)}`;
@@ -3620,7 +3631,8 @@ DC.register({
 
   function start(g) {
     if (current) current.stop();
-    over.classList.remove('on');
+    over.classList.remove('on'); overLb?.stop(); overLb = null;
+    $('#lbBtn').hidden = !!g.toy || !window.DRLB;
     currentGame = g;
     document.body.classList.toggle('wide-game', !!g.wide);
     document.title = `${g.name} · drircade`;
@@ -3642,6 +3654,7 @@ DC.register({
     if (g) { hub.hidden = true; play.hidden = false; document.body.classList.add('in-game'); start(g); }
     else {
       if (current) { current.stop(); current = null; }
+      overLb?.stop(); overLb = null; window.DRLB?.close();
       hub.hidden = false; play.hidden = true; document.body.classList.remove('in-game', 'wide-game'); document.title = 'drircade';
       renderHub();
     }
@@ -3654,6 +3667,7 @@ DC.register({
     const a = b.dataset.ui;
     if (a === 'restart' || a === 'again') start(currentGame);
     if (a === 'back') location.hash = '#/';
+    if (a === 'lb' && window.DRLB) DRLB.open(currentGame.id, { game: `${currentGame.emoji} ${currentGame.name}`, unit: currentGame.unit });
     if (a === 'how') { $('#howbox').classList.toggle('on'); }
     if (a === 'sound') { DC.opts.sound = !DC.opts.sound; DC.saveOpts(); syncOpts(); }
     if (a === 'shake') { DC.opts.shake = !DC.opts.shake; DC.saveOpts(); syncOpts(); }
@@ -3670,7 +3684,7 @@ DC.register({
     DC.audio.ctx && DC.audio.get();
   }
   addEventListener('keydown', e => {
-    if (play.hidden) return;
+    if (play.hidden || e.target.closest?.('input,textarea,.drlb-modal')) return;
     if (e.code === 'Escape') { location.hash = '#/'; }
     if (e.code === 'Enter' && over.classList.contains('on')) { e.preventDefault(); start(currentGame); }
   });

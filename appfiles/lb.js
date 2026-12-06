@@ -1,0 +1,202 @@
+/* ================= drircade live leaderboards =================
+   Shared by the hub and every standalone game page.
+   Backend: Supabase table drc_scores (read-only to the public) + RPC drc_submit / drc_rename.
+   Only the publishable key lives here. */
+(() => {
+  if (window.DRLB) return;
+  const URL = 'https://nuddbldodhammkjwtsyo.supabase.co/rest/v1';
+  const KEY = 'sb_publishable_MZ-br375lNHLO0xjQw1hfg_omU0CZG_';
+  const H = { apikey: KEY, 'Content-Type': 'application/json' };
+  const LOWER = new Set(['blobpop', 'minepop', 'hush']);
+  const NAME_OK = /^[\p{L}\p{N} _.!?-]{1,16}$/u;
+  const BAD = /(n[i1]gg|f[a@]gg|retard|nazi|hitler|kys|cabr[a@]o|caralh|fod[a-z]*-?se|puta|merda|https?|www\.)/i;
+
+  const ls = {
+    get(k, d) { try { const v = localStorage.getItem('drlb_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('drlb_' + k, JSON.stringify(v)); } catch {} }
+  };
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+  let player = ls.get('player', null); if (!player) { player = uuid(); ls.set('player', player); }
+  let name = ls.get('name', null); if (!name) { name = 'Player' + Math.floor(1000 + Math.random() * 9000); ls.set('name', name); }
+  const mine = ls.get('mine', {}); // board -> my best on the server, to highlight my row
+
+  const isLower = board => LOWER.has(String(board).split(':')[0]);
+  const cleanName = n => String(n || '').trim().replace(/\s+/g, ' ').slice(0, 16);
+  const nameOk = n => NAME_OK.test(n) && !BAD.test(n);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function fmt(v, unit) {
+    if (v == null || isNaN(v)) return '–';
+    if (unit === 's') return (+v).toFixed(2) + 's';
+    if (unit === '%') return (+v).toFixed(1) + '%';
+    if (unit === 'time') { const t = Math.round(v); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
+    if (unit === '$') return '$' + Math.round(v).toLocaleString();
+    if (unit === 'm') return Math.round(v).toLocaleString() + 'm';
+    if (unit === 'floor') return 'Floor ' + Math.round(v);
+    return Math.round(v).toLocaleString();
+  }
+
+  async function submit(board, score) {
+    score = +score;
+    if (!isFinite(score) || score <= 0) return null;
+    try {
+      const r = await fetch(`${URL}/rpc/drc_submit`, { method: 'POST', headers: H, body: JSON.stringify({ p_board: board, p_player: player, p_name: name, p_score: score }) });
+      if (!r.ok) return null;
+      const row = (await r.json())[0]; if (!row) return null;
+      mine[board] = row.best; ls.set('mine', mine);
+      return { rank: +row.rank, total: +row.total, best: row.best };
+    } catch { return null; }
+  }
+  async function top(board, limit = 10) {
+    const dir = isLower(board) ? 'asc' : 'desc';
+    const r = await fetch(`${URL}/drc_scores?select=name,score&board=eq.${encodeURIComponent(board)}&order=score.${dir},updated_at.asc&limit=${limit}`, { headers: { ...H, Prefer: 'count=exact' } });
+    if (!r.ok) throw new Error(r.status);
+    const cr = r.headers.get('content-range'); const rows = await r.json();
+    return { rows, total: cr && cr.includes('/') ? +cr.split('/')[1] : rows.length };
+  }
+  async function myRank(board) {
+    const b = mine[board]; if (b == null) return null;
+    const op = isLower(board) ? 'lt' : 'gt';
+    const r = await fetch(`${URL}/drc_scores?select=score&board=eq.${encodeURIComponent(board)}&score=${op}.${b}`, { headers: { ...H, Prefer: 'count=exact', Range: '0-0' } });
+    if (!r.ok) return null; const cr = r.headers.get('content-range');
+    return cr && cr.includes('/') ? +cr.split('/')[1] + 1 : null;
+  }
+  async function rename(n) {
+    n = cleanName(n); if (!nameOk(n)) return false;
+    name = n; ls.set('name', n);
+    try { await fetch(`${URL}/rpc/drc_rename`, { method: 'POST', headers: H, body: JSON.stringify({ p_player: player, p_name: n }) }); } catch {}
+    return true;
+  }
+
+  /* ---------- styles ---------- */
+  const css = `
+.drlb{font-family:Fredoka,system-ui,sans-serif;color:#F4EEFF;text-align:left}
+.drlb *{box-sizing:border-box}
+.drlb-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin:0 0 8px;color:#FFD34D}
+.drlb-live{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;letter-spacing:.06em;color:#5EE07A;background:rgba(94,224,122,.12);border-radius:999px;padding:2px 8px;margin-left:auto}
+.drlb-live i{width:7px;height:7px;border-radius:50%;background:#5EE07A;animation:drlbp 1.4s infinite}
+.drlb-live.off{color:#A99CD6;background:rgba(169,156,214,.12)}.drlb-live.off i{background:#A99CD6;animation:none}
+@keyframes drlbp{50%{opacity:.25}}
+.drlb ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.drlb li{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:8px;background:rgba(255,255,255,.05);border-radius:10px;padding:6px 10px;font-size:15px;transition:background .3s}
+.drlb li b{font-variant-numeric:tabular-nums}
+.drlb li .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drlb li .r{color:#A99CD6;font-weight:700;font-variant-numeric:tabular-nums}
+.drlb li.g1 .r{color:#FFD34D}.drlb li.g2 .r{color:#D9DEEA}.drlb li.g3 .r{color:#E8A26A}
+.drlb li.me{background:rgba(255,111,163,.22);box-shadow:inset 0 0 0 2px #FF6FA3}
+.drlb li.new{animation:drlbn .9s}
+@keyframes drlbn{from{background:rgba(255,211,77,.45)}}
+.drlb .drlb-you{margin-top:8px;font-size:14px;color:#A99CD6;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.drlb .drlb-you b{color:#F4EEFF}
+.drlb .drlb-empty{color:#A99CD6;font-size:14px;padding:8px 2px}
+.drlb-name{display:flex;gap:6px;margin-top:10px}
+.drlb-name input{flex:1;min-width:0;font:inherit;font-size:15px;color:#F4EEFF;background:#140E28;border:2px solid #33276A;border-radius:10px;padding:7px 10px;outline:none}
+.drlb-name input:focus{border-color:#FF6FA3}
+.drlb-name button,.drlb-x{font:inherit;font-weight:700;border:0;border-radius:10px;padding:7px 12px;background:#FF6FA3;color:#fff;cursor:pointer}
+.drlb-name .err{color:#FF8A8A;font-size:13px}
+.drlb-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.drlb-tabs button{font:inherit;font-size:13px;font-weight:600;border:2px solid #33276A;background:transparent;color:#F4EEFF;border-radius:999px;padding:4px 10px;cursor:pointer}
+.drlb-tabs button.on{background:#FF6FA3;border-color:#FF6FA3}
+.drlb-modal{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(20,14,40,.78);backdrop-filter:blur(4px);padding:18px}
+.drlb-card{background:#1F1640;border-radius:22px;padding:18px 18px 16px;width:min(400px,100%);max-height:92vh;overflow:auto;box-shadow:0 8px 0 #0D0820;animation:drlbpop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes drlbpop{from{transform:scale(.85);opacity:0}}
+.drlb-card .drlb-h{font-size:20px}
+.drlb-x{background:#33276A;margin-left:6px;padding:5px 11px}
+.drlb-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147482999;font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:15px;background:#FFD34D;color:#3B2400;border:0;border-radius:999px;padding:10px 18px;box-shadow:0 5px 0 #B5842E;cursor:pointer;animation:drlbpop .35s cubic-bezier(.3,1.6,.5,1);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+.drlb-fab{position:fixed;z-index:2147482998;width:46px;height:46px;border-radius:14px;border:0;background:#1F1640;color:#FFD34D;font-size:21px;box-shadow:0 4px 0 #0D0820;cursor:pointer;display:grid;place-items:center}
+.drlb-fab:active{transform:translateY(3px);box-shadow:0 1px 0 #0D0820}
+@media (prefers-reduced-motion:reduce){.drlb-card,.drlb-toast,.drlb li.new{animation:none}}`;
+  let styled = false;
+  const style = () => { if (styled) return; styled = true; const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); };
+
+  /* ---------- live board widget ---------- */
+  // Renders a live leaderboard into el and keeps it fresh. Returns { stop, refresh, setBoard }.
+  function mount(el, board, o = {}) {
+    style(); el.classList.add('drlb');
+    const limit = o.limit || 10; let timer = 0, alive = true, prev = new Set(), last = null;
+    el.innerHTML = `<div class="drlb-h">${o.title ? esc(o.title) : '🏆 Live leaderboard'}<span class="drlb-live off"><i></i>LIVE</span></div>
+      <div class="drlb-tabsbox"></div><ol></ol><div class="drlb-you"></div>
+      ${o.nameEdit === false ? '' : `<form class="drlb-name"><input maxlength="16" aria-label="Your leaderboard name" value="${esc(name)}"><button>Save</button></form><div class="err" style="color:#FF8A8A;font-size:13px"></div>`}`;
+    const list = el.querySelector('ol'), you = el.querySelector('.drlb-you'), live = el.querySelector('.drlb-live');
+    if (o.tabs) {
+      const box = el.querySelector('.drlb-tabsbox'); box.className = 'drlb-tabs';
+      box.innerHTML = o.tabs.map(t => `<button type="button" data-b="${esc(t.board)}" class="${t.board === board ? 'on' : ''}">${esc(t.label)}</button>`).join('');
+      box.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); api.setBoard(b.dataset.b); });
+    }
+    const form = el.querySelector('.drlb-name');
+    if (form) form.addEventListener('submit', async e => {
+      e.preventDefault(); const inp = form.querySelector('input'), err = el.querySelector('.err'), n = cleanName(inp.value);
+      if (!nameOk(n)) { err.textContent = 'Letters, numbers, spaces and _ . ! ? - only (max 16).'; return; }
+      err.textContent = ''; form.querySelector('button').textContent = '…';
+      await rename(n); form.querySelector('button').textContent = 'Saved'; setTimeout(() => form.querySelector('button') && (form.querySelector('button').textContent = 'Save'), 1200);
+      refresh();
+    });
+    async function refresh() {
+      clearTimeout(timer); if (!alive) return;
+      try {
+        if (o.pending) { await o.pending; o.pending = null; }
+        const { rows, total } = await top(board, limit);
+        const myBest = mine[board];
+        let meShown = false;
+        const html = rows.map((r, i) => {
+          const me = myBest != null && r.name === name && Math.abs(r.score - myBest) < 1e-9 && !meShown; if (me) meShown = true;
+          const key = r.name + '|' + r.score, fresh = last && !prev.has(key);
+          return `<li class="g${i + 1}${me ? ' me' : ''}${fresh ? ' new' : ''}"><span class="r">#${i + 1}</span><span class="n">${esc(r.name)}${me ? ' (you)' : ''}</span><b>${fmt(r.score, o.unit)}</b></li>`;
+        }).join('');
+        prev = new Set(rows.map(r => r.name + '|' + r.score)); last = Date.now();
+        list.innerHTML = html || `<li style="grid-template-columns:1fr" class="drlb-empty">No scores yet. Be the first!</li>`;
+        if (myBest != null && !meShown) { const rk = await myRank(board); you.innerHTML = `You: <b>#${rk ?? '?'}</b> of ${total} with <b>${fmt(myBest, o.unit)}</b>`; }
+        else you.innerHTML = total ? `${total} player${total === 1 ? '' : 's'} on this board` : '';
+        live.classList.remove('off');
+      } catch { live.classList.add('off'); you.textContent = 'Offline, leaderboard will come back when you reconnect.'; }
+      if (alive) timer = setTimeout(refresh, document.hidden ? 15000 : 4000);
+    }
+    const api = {
+      stop() { alive = false; clearTimeout(timer); },
+      refresh,
+      setBoard(b) { board = b; prev = new Set(); last = null; list.innerHTML = ''; refresh(); },
+    };
+    refresh();
+    return api;
+  }
+
+  /* ---------- modal ---------- */
+  let modal = null;
+  function open(board, o = {}) {
+    style(); close();
+    const wrap = document.createElement('div'); wrap.className = 'drlb-modal'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
+    wrap.innerHTML = `<div class="drlb-card"><div style="display:flex;align-items:center;margin-bottom:4px"><span style="flex:1;color:#A99CD6;font-size:14px">${esc(o.game || '')}</span><button class="drlb-x" aria-label="Close">✕</button></div><div class="drlb-body"></div></div>`;
+    document.body.appendChild(wrap);
+    const w = mount(wrap.querySelector('.drlb-body'), board, { ...o, limit: o.limit || 15 });
+    modal = { wrap, w, onKey: e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } } };
+    wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('.drlb-x')) close(); });
+    wrap.addEventListener('pointerdown', e => e.stopPropagation()); wrap.addEventListener('keydown', e => e.stopPropagation());
+    addEventListener('keydown', modal.onKey, true);
+    if (document.pointerLockElement) document.exitPointerLock?.();
+    return modal;
+  }
+  function close() { if (!modal) return; modal.w.stop(); modal.wrap.remove(); removeEventListener('keydown', modal.onKey, true); modal = null; }
+
+  /* ---------- toast + floating button (standalone pages) ---------- */
+  let toastEl = null, toastT = 0;
+  function toast(text, onClick) {
+    style(); toastEl?.remove(); clearTimeout(toastT);
+    const b = document.createElement('button'); b.className = 'drlb-toast'; b.textContent = text; b.onclick = e => { e.stopPropagation(); b.remove(); onClick && onClick(); };
+    b.addEventListener('pointerdown', e => e.stopPropagation());
+    document.body.appendChild(b); toastEl = b; toastT = setTimeout(() => b.remove(), 6000);
+  }
+  // Submit a score and tell the player where they landed.
+  async function report(board, score, o = {}) {
+    const res = await submit(board, score);
+    if (res && o.toast !== false) toast(`🏆 #${res.rank} of ${res.total} on the live leaderboard · tap to see`, () => open(board, o));
+    return res;
+  }
+  function fab(board, o = {}) {
+    style(); const b = document.createElement('button'); b.className = 'drlb-fab'; b.textContent = '🏆'; b.title = 'Live leaderboard'; b.setAttribute('aria-label', 'Live leaderboard');
+    Object.assign(b.style, o.pos || { right: '12px', top: '12px' });
+    b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('mousedown', e => e.stopPropagation());
+    b.onclick = e => { e.stopPropagation(); const id = typeof board === 'function' ? board() : board; if (id) open(id, o); };
+    document.body.appendChild(b); return b;
+  }
+
+  window.DRLB = { submit, top, rename, mount, open, close, report, toast, fab, fmt, isLower, get name() { return name; } };
+})();

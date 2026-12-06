@@ -2,7 +2,7 @@
 (() => {
   const $ = s => document.querySelector(s);
   const hub = $('#hub'), play = $('#play'), stage = $('#stage'), over = $('#over');
-  let current = null, currentGame = null;
+  let current = null, currentGame = null, overLb = null;
 
   const fmt = (v, unit) => v == null ? '–' : (unit === 's' ? v.toFixed(2) + 's' : unit === '%' ? v.toFixed(1) + '%' : Math.round(v).toLocaleString());
 
@@ -62,7 +62,9 @@
     score(n) { $('#score').textContent = typeof n === 'number' ? fmt(n, currentGame?.unit) : n; },
     info(html) { $('#info').innerHTML = html; },
     best(v) { $('#bestv').textContent = `★ ${fmt(v, currentGame?.unit)}`; },
-    over({ score, prev, isBest, unit, title, msg }) {
+    over({ score, prev, isBest, unit, title, msg, lb }) {
+      overLb?.stop(); overLb = null; $('#overLb').innerHTML = '';
+      if (window.DRLB && !currentGame.toy) overLb = DRLB.mount($('#overLb'), currentGame.id, { limit: 5, unit: currentGame.unit, pending: lb });
       $('#overTitle').textContent = title || (isBest ? 'New best!' : DC.pick(['Nice one', 'So close', 'Again?', 'Not bad']));
       $('#overScore').textContent = fmt(score, unit);
       $('#overBest').textContent = isBest ? (prev == null ? 'First score saved' : `Old best ${fmt(prev, unit)}`) : `Best ${fmt(prev, unit)}`;
@@ -75,7 +77,8 @@
 
   function start(g) {
     if (current) current.stop();
-    over.classList.remove('on');
+    over.classList.remove('on'); overLb?.stop(); overLb = null;
+    $('#lbBtn').hidden = !!g.toy || !window.DRLB;
     currentGame = g;
     document.body.classList.toggle('wide-game', !!g.wide);
     document.title = `${g.name} · drircade`;
@@ -97,6 +100,7 @@
     if (g) { hub.hidden = true; play.hidden = false; document.body.classList.add('in-game'); start(g); }
     else {
       if (current) { current.stop(); current = null; }
+      overLb?.stop(); overLb = null; window.DRLB?.close();
       hub.hidden = false; play.hidden = true; document.body.classList.remove('in-game', 'wide-game'); document.title = 'drircade';
       renderHub();
     }
@@ -109,6 +113,7 @@
     const a = b.dataset.ui;
     if (a === 'restart' || a === 'again') start(currentGame);
     if (a === 'back') location.hash = '#/';
+    if (a === 'lb' && window.DRLB) DRLB.open(currentGame.id, { game: `${currentGame.emoji} ${currentGame.name}`, unit: currentGame.unit });
     if (a === 'how') { $('#howbox').classList.toggle('on'); }
     if (a === 'sound') { DC.opts.sound = !DC.opts.sound; DC.saveOpts(); syncOpts(); }
     if (a === 'shake') { DC.opts.shake = !DC.opts.shake; DC.saveOpts(); syncOpts(); }
@@ -125,7 +130,7 @@
     DC.audio.ctx && DC.audio.get();
   }
   addEventListener('keydown', e => {
-    if (play.hidden) return;
+    if (play.hidden || e.target.closest?.('input,textarea,.drlb-modal')) return;
     if (e.code === 'Escape') { location.hash = '#/'; }
     if (e.code === 'Enter' && over.classList.contains('on')) { e.preventDefault(); start(currentGame); }
   });

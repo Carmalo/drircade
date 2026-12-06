@@ -123,6 +123,7 @@ h2{font:400 clamp(34px,9vw,54px)/1 "IM Fell English SC",serif;margin:0 0 6px}
 </div>
 <a id="back" href="../">← drircade</a>
 
+<script src="../lb.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -597,7 +598,7 @@ function lose(){if(chaseG)chaseG.gain.value=0;endScreen('She kept you.','Five da
 function win(){
   SFX.win();G.mode='won';$('fade').style.background='#f4ecd8';$('fade').style.opacity=1;
   const tm=Math.round(G.t),mm=Math.floor(tm/60),ss=String(tm%60).padStart(2,'0');
-  const key=G.diff.name;const prev=SV.best[key];if(!prev||G.day<prev.day||(G.day===prev.day&&tm<prev.t)){SV.best[key]={day:G.day,t:tm};save()}
+  const key=G.diff.name;window.DRLB&&DRLB.report('hush:'+key.toLowerCase(),tm,{game:'🏚️ Hush · fastest escapes',unit:'time',tabs:[{board:'hush:easy',label:'Easy'},{board:'hush:normal',label:'Normal'},{board:'hush:nightmare',label:'Nightmare'}]});const prev=SV.best[key];if(!prev||G.day<prev.day||(G.day===prev.day&&tm<prev.t)){SV.best[key]={day:G.day,t:tm};save()}
   setTimeout(()=>{$('fade').style.background='#000';$('fade').style.opacity=0;endScreen('You got out.',`Escaped on day ${G.day} in ${mm}:${ss} (${key}).<br>Behind you, the house goes very quiet.`)},1400)}
 
 // ================= input =================
@@ -772,5 +773,6 @@ requestAnimationFrame(frame);
 $('fade').style.opacity=0;
 window.__hush={G,P,M,newGame,begin,startDay,findPath,items,caught,canSee};
 </script>
+<script>window.DRLB&&DRLB.fab('hush:normal',{game:'🏚️ Hush · fastest escapes',unit:'time',tabs:[{board:'hush:easy',label:'Easy'},{board:'hush:normal',label:'Normal'},{board:'hush:nightmare',label:'Nightmare'}],pos:{left:'12px',bottom:'12px'}})</script>
 </body>
 </html>

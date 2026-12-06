@@ -34,6 +34,7 @@
   #banner{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:3;font:800 clamp(28px,6vw,56px) Orbitron,sans-serif;color:#fff;text-shadow:0 0 30px var(--mg);pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
   body.playing{cursor:none}
 </style>
+<script src="../lb.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -240,6 +241,7 @@ function damage() {
   if (hp <= 0) gameOver();
 }
 function gameOver() {
+  window.DRLB && DRLB.report('starbreak', score, { game: '🌌 Starbreak' });
   state = 'over'; overT = 0; sfx.lose(); if (score > getBest()) { setBest(score); banner('NEW BEST'); } else banner('GAME OVER'); showBest();
   if (!renderer.xr.isPresenting) setTimeout(() => { if (state === 'over') toMenu(); }, 2200);
 }
@@ -311,5 +313,6 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 </script>
+<script>window.DRLB&&DRLB.fab('starbreak',{game:'🌌 Starbreak',pos:{left:'12px',bottom:'12px'}})</script>
 </body>
 </html>

@@ -116,6 +116,7 @@ input[type=text]{width:100%;min-height:48px;background:rgba(0,0,0,.35);border:1p
 <a id="back" href="../">← drircade</a>
 <div id="net"><i></i><span>connecting</span></div>
 
+<script src="../lb.js"></script>
 <script>
 (() => {
 'use strict';
@@ -339,6 +340,7 @@ async function carve(words) {
   $('#carveBtn').disabled = true; $('#dErr').textContent = '';
   try {
     await postDeath(lastDist, name, words);
+    if (window.DRLB) { if (DRLB.name !== name) await DRLB.rename(name); DRLB.submit('last-words', lastDist); }
     sfx.carve();
     graves.unshift({ dist: lastDist, name, words, hue: myHue }); deathsToday = (deathsToday || 0) + 1;
     if (!top.some(r => r.name.toLowerCase() === name.toLowerCase() && r.dist >= lastDist)) {
@@ -584,5 +586,6 @@ setInterval(() => { if (state === 'menu') loadGraves(); }, 25000);
 requestAnimationFrame(frame);
 })();
 </script>
+<script>window.DRLB&&DRLB.fab('last-words',{game:'🪦 Last Words · all-time',unit:'m',pos:{right:'12px',top:'12px'}})</script>
 </body>
 </html>

@@ -121,6 +121,7 @@ button.go:hover{background:#f0c450}
 <div id="combo"></div>
 <div id="banner"><div><span id="bnT"></span><small id="bnS"></small></div></div>
 
+<script src="../lb.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -468,6 +469,7 @@ function comboUI(){const c=G.combo;$('combo').textContent=c>=15?c+'× abattoir':
 function clearUI(){if(!G||state!=='play')return;
  const L=G.L,ratio=G.p.dmgTaken/G.p.max,stars=ratio<.3?3:ratio<.7?2:1;
  SV.st[L]=Math.max(SV.st[L]||0,stars);const first=L>SV.best;SV.best=Math.max(SV.best,L);SV.un=Math.max(SV.un,Math.min(100,L+1));SV.last=Math.min(100,L+1);save();
+ window.DRLB&&DRLB.report('abattoir',L,{game:'🔪 Abattoir',unit:'floor'});
  state='clear';hud(false);
  $('clrT').textContent=L===100?'The Heart is dead':'Floor '+L+' cleared';$('clrS').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
  $('clrK').textContent=G.kills;$('clrTm').textContent=Math.floor(G.t/60)+':'+String(Math.floor(G.t%60)).padStart(2,'0');$('clrC').textContent=G.bestCombo+'×';
@@ -517,5 +519,6 @@ requestAnimationFrame(loop);
 window.__ab={upd:update,sticks,setTouch:v=>usingTouch=v,start:startLevel,get G(){return G},SV,god:()=>{G.p.hp=G.p.max=1e9},state:()=>state};
 }
 </script>
+<script>window.DRLB&&DRLB.fab('abattoir',{game:'🔪 Abattoir',unit:'floor',pos:{left:'12px',bottom:'12px'}})</script>
 </body>
 </html>
