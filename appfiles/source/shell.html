@@ -188,6 +188,19 @@ input[type=range]{accent-color:var(--pink);width:160px}
 .plv{font-size:15px;margin-bottom:6px}.plv b{color:var(--yellow)}
 .xpbar{height:12px;border-radius:99px;background:var(--bg);overflow:hidden;margin-bottom:4px}
 .xpbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--pink),var(--yellow));transition:width .9s cubic-bezier(.3,1.2,.5,1)}
+.profm{padding-top:0}
+.pbanner{height:110px;margin:0 -22px;border-radius:26px 26px 0 0;background:var(--pbg,linear-gradient(135deg,#2A1B5C,#140E28));animation:pbg 6s ease-in-out infinite alternate}
+@keyframes pbg{to{filter:hue-rotate(14deg) brightness(1.1)}}
+.profm .prof{margin-top:-42px;position:relative;z-index:1;align-items:flex-end}
+.profm .pmeta{padding-top:50px}
+.profm .pav{box-shadow:0 0 0 5px var(--panel),0 5px 0 5px #0D0820}
+.bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin-bottom:6px}
+.bgo{border:2px solid var(--line);background:var(--bg);border-radius:14px;padding:5px 5px 6px;display:flex;flex-direction:column;gap:4px}
+.bgo i{display:block;height:40px;border-radius:10px}
+.bgo small{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bgo.on{border-color:var(--pink)}.bgo:disabled{opacity:.45}
+.ppill{background:var(--pbgs,var(--panel))}
+.ppill .pinfo{text-shadow:0 1px 3px rgba(0,0,0,.6)}
 .skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
 .sk{border:2px solid var(--line);background:var(--bg);border-radius:14px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .sk i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:18px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
@@ -252,6 +265,7 @@ body.modal-open{overflow:hidden}
 @media (max-width:560px){.pinfo small .xpmini{width:44px}.ppill{padding-right:10px}.daily{min-height:180px}.daily .dart{font-size:84px}}
 @media (prefers-reduced-motion:reduce){.lw,.daily .dart{animation:none}.card.tilt{transform:none}}
 @media (max-width:560px){.bar .fsbtn{display:none}}
+.langbtn{font-weight:700;font-size:15px;letter-spacing:.04em;width:auto;padding:0 12px}
 </style>
 </head>
 <body>
@@ -259,6 +273,7 @@ body.modal-open{overflow:hidden}
   <header class="top">
     <button class="ppill" data-ui="profile" aria-label="Your profile"><span class="pav-s" id="pAv">😎</span><span class="pinfo"><b id="pName">Player</b><small><span id="pLv">Lv 1</span><i class="xpmini"><i id="pXp"></i></i></small></span></button>
     <div class="tright">
+      <button class="ibtn langbtn" data-ui="lang" id="langBtn" aria-label="Language">PT</button>
       <button class="ibtn" data-ui="records" aria-label="Hall of Fame" title="Hall of Fame">👑</button>
       <button class="ibtn" data-ui="sound" aria-label="Mute">🔊</button>
       <button class="ibtn" data-ui="settings" aria-label="Settings">⚙️</button>
@@ -325,6 +340,7 @@ body.modal-open{overflow:hidden}
 <script>
 /*CORE*/
 /*GAMES*/
+/*I18N*/
 /*META*/
 /*APP*/
 </script>

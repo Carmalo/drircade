@@ -246,6 +246,25 @@
     { id: 'alien', n: 'Alien', col: '#7BE08A', hat: '👽', lvl: 25 },
     { id: 'gold', n: 'Arcade God', col: '#FFD34D', hat: '💎', lvl: 30 },
   ];
+  const BGS = [
+    { id: 'night', n: 'Night', css: 'linear-gradient(135deg,#2A1B5C,#140E28)', lvl: 1 },
+    { id: 'candy', n: 'Candy', css: 'linear-gradient(135deg,#FF6FA3,#FFB3CF 50%,#B98CFF)', lvl: 2 },
+    { id: 'ocean', n: 'Ocean', css: 'linear-gradient(160deg,#5CC8FF,#2B6FD8 60%,#1A2B6E)', lvl: 3 },
+    { id: 'lime', n: 'Lime Pop', css: 'radial-gradient(circle at 20% 30%,#fff6 0 8%,transparent 9%),radial-gradient(circle at 75% 65%,#fff5 0 11%,transparent 12%),linear-gradient(135deg,#5EE07A,#1E9E55)', lvl: 4 },
+    { id: 'sunset', n: 'Sunset', css: 'linear-gradient(180deg,#FFD34D,#FF8A4C 45%,#FF5D73 70%,#6B2B7A)', lvl: 5 },
+    { id: 'dots', n: 'Polka', css: 'radial-gradient(#fff4 22%,transparent 24%) 0 0/26px 26px,linear-gradient(135deg,#FF8FD0,#FF6FA3)', lvl: 6 },
+    { id: 'stripes', n: 'Hype Stripes', css: 'repeating-linear-gradient(-45deg,#FFD34D 0 18px,#1A1030 18px 36px)', lvl: 8 },
+    { id: 'disco', n: 'Disco', css: 'conic-gradient(from 0deg,#FF6FA3,#FFD34D,#5EE07A,#5CC8FF,#B98CFF,#FF6FA3)', lvl: 10 },
+    { id: 'aurora', n: 'Aurora', css: 'radial-gradient(ellipse at 20% 0%,#5EE07Aaa,transparent 60%),radial-gradient(ellipse at 90% 30%,#B98CFFaa,transparent 55%),linear-gradient(180deg,#0B1A3A,#140E28)', lvl: 12 },
+    { id: 'lava', n: 'Lava', css: 'radial-gradient(circle at 30% 80%,#FFD34D,transparent 35%),radial-gradient(circle at 80% 20%,#FF8A4C,transparent 40%),linear-gradient(135deg,#E8524A,#5A0F1E)', lvl: 15 },
+    { id: 'grid', n: 'Synthwave', css: 'repeating-linear-gradient(90deg,#FF6FA344 0 2px,transparent 2px 40px),linear-gradient(180deg,#2A0B4E,#FF6FA3)', lvl: 18 },
+    { id: 'galaxy', n: 'Galaxy', css: 'radial-gradient(#fff 1px,transparent 1.5px) 0 0/34px 34px,radial-gradient(ellipse at 70% 40%,#B98CFF88,transparent 60%),#0A0620', lvl: 20 },
+    { id: 'gold', n: 'Golden', css: 'linear-gradient(135deg,#7A5A10,#FFD34D 30%,#FFF2A8 50%,#FFD34D 70%,#7A5A10)', lvl: 25 },
+    { id: 'wr', n: 'World Record', css: 'repeating-conic-gradient(#FFD34D 0 10deg,#FF6FA3 10deg 20deg)', lvl: 1, ach: 'wr' },
+    { id: 'streak', n: 'On Fire', css: 'radial-gradient(ellipse at 50% 110%,#FFD34D,#FF8A4C 35%,#E8524A 60%,#2A0B1E)', lvl: 1, ach: 'daily7' },
+  ];
+  const bgOk = b => levelOf(P.xp).L >= b.lvl && (!b.ach || P.ach[b.ach]);
+  const bg = () => { const b = BGS.find(k => k.id === P.bg); return b && bgOk(b) ? b : BGS[0]; };
   const skin = () => { const L = levelOf(P.xp).L, s = SKINS.find(k => k.id === P.skin); return s && L >= s.lvl ? s : SKINS[0]; };
   // draw a hat emoji above a blob of radius r at (x,y) on a canvas
   function drawHat(cx, x, y, r) { const s = skin(); if (!s.hat) return; cx.save(); cx.font = `${Math.max(14, r * 1.1)}px system-ui`; cx.textAlign = 'center'; cx.textBaseline = 'bottom'; cx.fillText(s.hat, x, y - r * .55); cx.restore(); }
@@ -270,6 +289,7 @@
     const most = Object.entries(P.played).sort((a, b) => b[1] - a[1])[0];
     const mg = most && DC.games.find(g => g.id === most[0]);
     const w = modal(`
+      <div class="pbanner"></div>
       <div class="prof">
         <button class="pav" aria-label="Change avatar">${P.avatar}</button>
         <div class="pmeta">
@@ -290,13 +310,18 @@
         <div><b>${P.topRank ? '#' + P.topRank : '–'}</b><small>best rank</small></div>
       </div>
       ${mg ? `<p class="muted pfav">Most played: <b>${mg.emoji} ${esc(mg.name)}</b> (${most[1]}×)</p>` : ''}
+      <h3 class="ah">Backgrounds <span>level up & achievements</span></h3>
+      <div class="bgs">${BGS.map(b => { const ok = bgOk(b); return `<button class="bgo${bg().id === b.id ? ' on' : ''}" data-bg="${b.id}" ${ok ? '' : 'disabled'} title="${esc(b.n)}"><i style="background:${b.css}"></i><small>${ok ? esc(b.n) : b.ach ? '🔒 ' + esc(A.find(a => a[0] === b.ach)[2]) : '🔒 Lv ' + b.lvl}</small></button>`; }).join('')}</div>
       <h3 class="ah">Skins <span>unlock by levelling up</span></h3>
       <div class="skins">${SKINS.map(k => { const ok = lv.L >= k.lvl; return `<button class="sk${skin().id === k.id ? ' on' : ''}" data-sk="${k.id}" ${ok ? '' : 'disabled'} title="${esc(k.n)}${ok ? '' : ' · level ' + k.lvl}"><i style="background:${k.col}">${k.hat}</i><small>${ok ? esc(k.n) : '🔒 Lv ' + k.lvl}</small></button>`; }).join('')}</div>
       <p class="muted" style="font-size:12.5px;margin:6px 0 0">Your skin shows up in Gulp and Flap Jelly.</p>
       <div class="cloud"></div>
       <h3 class="ah">Achievements <span>${got}/${A.length}</span></h3>
       <div class="achs">${A.map(a => `<div class="ach ${P.ach[a[0]] ? 'got' : ''}" title="${esc(a[3])}"><span>${P.ach[a[0]] ? a[1] : '🔒'}</span><b>${esc(a[2])}</b><small>${esc(a[3])}</small></div>`).join('')}</div>
-    `, 'wide');
+    `, 'wide profm');
+    const banner = () => w.querySelector('.mcard').style.setProperty('--pbg', bg().css);
+    banner();
+    w.querySelector('.bgs').onclick = e => { const b = e.target.closest('[data-bg]'); if (!b || b.disabled) return; P.bg = b.dataset.bg; save(); DC.sfx?.pop(1.1); w.querySelectorAll('[data-bg]').forEach(x => x.classList.toggle('on', x === b)); banner(); listeners.forEach(f => f()); };
     w.querySelector('.skins').onclick = e => { const b = e.target.closest('[data-sk]'); if (!b || b.disabled) return; P.skin = b.dataset.sk; save(); DC.sfx?.pop(1.3); w.querySelectorAll('[data-sk]').forEach(x => x.classList.toggle('on', x === b)); };
     const cbox = w.querySelector('.cloud');
     function drawCloud(msg = '') {
@@ -349,7 +374,7 @@
     onLaunch, onStop, onEnd, onRank, drainQueue,
     isFav, toggleFav, toast: queueToast, confetti,
     loadRecords, get records() { return records; },
-    openProfile, openRecords, cloudPush, cloudGet, SKINS, skin, drawHat, closeModal, onChange: f => listeners.add(f),
+    openProfile, openRecords, cloudPush, cloudGet, SKINS, skin, drawHat, BGS, bg, closeModal, onChange: f => listeners.add(f),
     init(o) { if (o.catOf) catOf = o.catOf; drainQueue(); checkAch(); },
   };
 })();

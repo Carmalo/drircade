@@ -55,7 +55,7 @@
 
   function renderProfilePill() {
     const P = META.P, lv = META.levelOf(P.xp);
-    $('#pAv').textContent = P.avatar;
+    $('#pAv').textContent = P.avatar; document.querySelector('.ppill').style.setProperty('--pbgs', META.bg().id === 'night' ? 'var(--panel)' : META.bg().css);
     $('#pName').textContent = window.DRLB ? DRLB.name : 'Player';
     $('#pLv').textContent = `Lv ${lv.L}`;
     $('#pXp').style.width = (lv.pct * 100).toFixed(1) + '%';
@@ -284,6 +284,7 @@
     if (a === 'profile') META.openProfile();
     if (a === 'records') META.openRecords((v, u) => window.DRLB ? DRLB.fmt(v, u) : fmt(v, u));
     if (a === 'surprise') surprise();
+    if (a === 'lang') DC.setLang(DC.lang === 'pt' ? 'en' : 'pt');
     if (a === 'share') share();
     if (a === 'fullscreen') { const d = document; if (d.fullscreenElement) d.exitFullscreen?.(); else d.documentElement.requestFullscreen?.().catch(() => {}); }
     if (a === 'install' && deferred) { deferred.prompt(); deferred = null; }
@@ -309,6 +310,7 @@
   addEventListener('pagehide', () => META.onStop());
   document.addEventListener('visibilitychange', () => { if (!document.hidden && hub.hidden === false) { META.drainQueue(); renderHub(); } });
   setInterval(() => { if (!hub.hidden) renderDaily(); }, 60000);
+  $('#langBtn').textContent = DC.lang === 'pt' ? '🇬🇧 EN' : '🇵🇹 PT'; $('#langBtn').title = DC.lang === 'pt' ? 'Switch to English' : 'Mudar para Português';
   syncOpts(); route();
   META.loadRecords().then(() => { if (!hub.hidden) renderHub(); });
 })();
