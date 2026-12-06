@@ -56,6 +56,12 @@
     const cr = r.headers.get('content-range'); const rows = await r.json();
     return { rows, total: cr && cr.includes('/') ? +cr.split('/')[1] : rows.length };
   }
+  async function topPeriod(board, period, limit = 10) {
+    const r = await fetch(`${URL}/rpc/drc_top`, { method: 'POST', headers: H, body: JSON.stringify({ p_board: board, p_period: period, p_player: player, p_limit: limit }) });
+    if (!r.ok) throw new Error(r.status);
+    const rows = await r.json();
+    return { rows, total: rows.length ? +rows[0].total : 0 };
+  }
   async function myRank(board) {
     const b = mine[board]; if (b == null) return null;
     const op = isLower(board) ? 'lt' : 'gt';
@@ -115,10 +121,12 @@
   // Renders a live leaderboard into el and keeps it fresh. Returns { stop, refresh, setBoard }.
   function mount(el, board, o = {}) {
     style(); el.classList.add('drlb');
-    const limit = o.limit || 10; let timer = 0, alive = true, prev = new Set(), last = null;
+    const limit = o.limit || 10; let period = o.period || ls.get('period', 'all'); if (o.noPeriods) period = 'all'; let timer = 0, alive = true, prev = new Set(), last = null;
     el.innerHTML = `<div class="drlb-h">${o.title ? esc(o.title) : '🏆 Live leaderboard'}<span class="drlb-live off"><i></i>LIVE</span></div>
-      <div class="drlb-tabsbox"></div><ol></ol><div class="drlb-you"></div>
+      <div class="drlb-tabsbox"></div><div class="drlb-tabs drlb-per">${[['all', 'All-time'], ['week', 'This week'], ['day', 'Today']].map(([k, l]) => `<button type="button" data-p="${k}" class="${k === period ? 'on' : ''}">${l}</button>`).join('')}</div><ol></ol><div class="drlb-you"></div>
       ${o.nameEdit === false ? '' : `<form class="drlb-name"><input maxlength="16" aria-label="Your leaderboard name" value="${esc(name)}"><button>Save</button></form><div class="err" style="color:#FF8A8A;font-size:13px"></div>`}`;
+    const per = el.querySelector('.drlb-per'); if (o.noPeriods) per.remove();
+    else per.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; period = b.dataset.p; ls.set('period', period); per.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); prev = new Set(); last = null; list.innerHTML = ''; refresh(); });
     const list = el.querySelector('ol'), you = el.querySelector('.drlb-you'), live = el.querySelector('.drlb-live');
     if (o.tabs) {
       const box = el.querySelector('.drlb-tabsbox'); box.className = 'drlb-tabs';
@@ -137,18 +145,17 @@
       clearTimeout(timer); if (!alive) return;
       try {
         if (o.pending) { await o.pending; o.pending = null; }
-        const { rows, total } = await top(board, limit);
-        const myBest = mine[board];
-        let meShown = false;
-        const html = rows.map((r, i) => {
-          const me = myBest != null && r.name === name && Math.abs(r.score - myBest) < 1e-9 && !meShown; if (me) meShown = true;
-          const key = r.name + '|' + r.score, fresh = last && !prev.has(key);
-          return `<li class="g${i + 1}${me ? ' me' : ''}${fresh ? ' new' : ''}"><span class="r">#${i + 1}</span><span class="n">${esc(r.name)}${me ? ' (you)' : ''}</span><b>${fmt(r.score, o.unit)}</b></li>`;
+        const { rows, total } = await topPeriod(board, period, limit);
+        const meRow = rows.find(r => r.is_me), shown = rows.filter(r => r.rank <= limit);
+        const html = shown.map(r => {
+          const me = r.is_me, key = r.name + '|' + r.score, fresh = last && !prev.has(key);
+          return `<li class="g${r.rank}${me ? ' me' : ''}${fresh ? ' new' : ''}"><span class="r">#${r.rank}</span><span class="n">${esc(r.name)}${me ? ' (you)' : ''}</span><b>${fmt(r.score, o.unit)}</b></li>`;
         }).join('');
-        prev = new Set(rows.map(r => r.name + '|' + r.score)); last = Date.now();
-        list.innerHTML = html || `<li style="grid-template-columns:1fr" class="drlb-empty">No scores yet. Be the first!</li>`;
-        if (myBest != null && !meShown) { const rk = await myRank(board); you.innerHTML = `You: <b>#${rk ?? '?'}</b> of ${total} with <b>${fmt(myBest, o.unit)}</b>`; }
-        else you.innerHTML = total ? `${total} player${total === 1 ? '' : 's'} on this board` : '';
+        prev = new Set(shown.map(r => r.name + '|' + r.score)); last = Date.now();
+        const label = { all: '', week: ' this week', day: ' today' }[period];
+        list.innerHTML = html || `<li style="grid-template-columns:1fr" class="drlb-empty">No scores${label} yet. Be the first!</li>`;
+        if (meRow && meRow.rank > limit) you.innerHTML = `You: <b>#${meRow.rank}</b> of ${total} with <b>${fmt(meRow.score, o.unit)}</b>`;
+        else you.innerHTML = total ? `${total} player${total === 1 ? '' : 's'}${label}` : '';
         live.classList.remove('off');
       } catch { live.classList.add('off'); you.textContent = 'Offline, leaderboard will come back when you reconnect.'; }
       if (alive) timer = setTimeout(refresh, document.hidden ? 15000 : 4000);
@@ -202,5 +209,5 @@
     document.body.appendChild(b); return b;
   }
 
-  window.DRLB = { submit, top, rename, mount, open, close, report, toast, fab, fmt, isLower, get name() { return name; } };
+  window.DRLB = { submit, top, topPeriod, get player() { return player; }, setIdentity(p, n) { if (p) { player = p; ls.set('player', p); } if (n) { name = n; ls.set('name', n); } }, rename, mount, open, close, report, toast, fab, fmt, isLower, get name() { return name; } };
 })();

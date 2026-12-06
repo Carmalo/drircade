@@ -186,6 +186,48 @@
     return records;
   }
 
+
+  /* ---------- cloud save (sync code) ---------- */
+  const SB = 'https://nuddbldodhammkjwtsyo.supabase.co/rest/v1/rpc/', SBH = { apikey: 'sb_publishable_MZ-br375lNHLO0xjQw1hfg_omU0CZG_', 'Content-Type': 'application/json' };
+  const rpc = async (fn, body, keepalive) => { const r = await fetch(SB + fn, { method: 'POST', headers: SBH, body: JSON.stringify(body), keepalive }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || r.status); return r.json(); };
+  const CK = 'drc_cloud';
+  const cloudGet = () => { try { return JSON.parse(localStorage.getItem(CK)) || null; } catch { return null; } };
+  const cloudSet = v => { try { v ? localStorage.setItem(CK, JSON.stringify(v)) : localStorage.removeItem(CK); } catch {} };
+  function snapshot() {
+    const ls = {}; let size = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i); if (!k || k === CK || k === 'drc_q' || k === 'drc_scroll') continue;
+        const v = localStorage.getItem(k); if (v == null || v.length > 120000) continue;
+        if (size + v.length > 350000) continue; size += v.length; ls[k] = v;
+      }
+    } catch {}
+    return { v: 1, at: Date.now(), ls };
+  }
+  let lastPushed = '';
+  async function cloudPush(keepalive) {
+    const c = cloudGet(); if (!c) return false;
+    const snap = snapshot(), sig = JSON.stringify(snap.ls); if (sig === lastPushed) return true;
+    try { await rpc('drc_save_put', { p_code: c.code, p_secret: c.secret, p_data: snap }, keepalive); lastPushed = sig; c.at = Date.now(); cloudSet(c); return true; }
+    catch (e) { if (/bad code/.test(e.message)) cloudSet(null); return false; }
+  }
+  async function cloudEnable() {
+    const snap = snapshot(); const [row] = await rpc('drc_save_create', { p_data: snap });
+    cloudSet({ code: row.code, secret: row.secret, at: Date.now() }); lastPushed = JSON.stringify(snap.ls); return row.code;
+  }
+  async function cloudLoad(code) {
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 8) throw new Error('Codes are 8 letters/numbers');
+    const rows = await rpc('drc_save_get', { p_code: code }); if (!rows.length) throw new Error('No save with that code');
+    const { data, secret } = rows[0];
+    try { for (const [k, v] of Object.entries(data.ls || {})) localStorage.setItem(k, v); } catch {}
+    cloudSet({ code, secret, at: Date.now() });
+    return true;
+  }
+  setInterval(() => cloudPush(), 20000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cloudPush(true); });
+  addEventListener('pagehide', () => cloudPush(true));
+
   /* ---------- modals ---------- */
   function modal(html, cls = '') {
     closeModal();
@@ -226,9 +268,34 @@
         <div><b>${P.topRank ? '#' + P.topRank : '–'}</b><small>best rank</small></div>
       </div>
       ${mg ? `<p class="muted pfav">Most played: <b>${mg.emoji} ${esc(mg.name)}</b> (${most[1]}×)</p>` : ''}
+      <div class="cloud"></div>
       <h3 class="ah">Achievements <span>${got}/${A.length}</span></h3>
       <div class="achs">${A.map(a => `<div class="ach ${P.ach[a[0]] ? 'got' : ''}" title="${esc(a[3])}"><span>${P.ach[a[0]] ? a[1] : '🔒'}</span><b>${esc(a[2])}</b><small>${esc(a[3])}</small></div>`).join('')}</div>
     `, 'wide');
+    const cbox = w.querySelector('.cloud');
+    function drawCloud(msg = '') {
+      const c = cloudGet();
+      cbox.innerHTML = c
+        ? `<h3 class="ah">☁️ Cloud save <span class="ok">on</span></h3><p class="muted cl">Your progress backs up online. On another phone or PC, open your profile and type this code:</p>
+           <div class="code"><b>${c.code}</b><button class="pill" data-c="copy">Copy</button><button class="pill" data-c="sync">Sync now</button></div>
+           <p class="muted cl">Last synced ${c.at ? new Date(c.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'never'}. Keep the code private, anyone with it can load your save.</p>`
+        : `<h3 class="ah">☁️ Cloud save</h3><p class="muted cl">Back up your level, achievements, best scores and Pop Factory online, and get a code to play on any device.</p>
+           <button class="big sm" data-c="on">Turn on cloud save</button>`;
+      cbox.innerHTML += `<form class="load"><input maxlength="9" placeholder="Have a code? e.g. K7MX2PQA" aria-label="Sync code"><button class="pill">Load</button></form><p class="perr cmsg">${esc(msg)}</p>`;
+    }
+    drawCloud();
+    cbox.onclick = async e => {
+      const b = e.target.closest('[data-c]'); if (!b) return; DC.sfx?.ui();
+      if (b.dataset.c === 'on') { b.disabled = true; b.textContent = '…'; try { const code = await cloudEnable(); DC.sfx?.win(); confetti(60); drawCloud(`Cloud save is on! Your code: ${code}`); } catch { drawCloud('Could not reach the cloud, try again in a sec.'); } }
+      if (b.dataset.c === 'copy') { try { await navigator.clipboard.writeText(cloudGet().code); b.textContent = 'Copied ✓'; } catch {} }
+      if (b.dataset.c === 'sync') { b.textContent = '…'; const ok = await cloudPush(); drawCloud(ok ? 'Synced ✓' : 'Sync failed, will retry automatically.'); }
+    };
+    cbox.onsubmit = async e => {
+      e.preventDefault(); const inp = cbox.querySelector('.load input');
+      if (!confirm('Load that save? Progress on this device gets replaced by the cloud save.')) return;
+      try { await cloudLoad(inp.value); DC.sfx?.win(); drawCloud('Loaded! Reloading…'); setTimeout(() => location.reload(), 700); }
+      catch (err) { DC.sfx?.buzz(); drawCloud(err.message || 'Could not load that code'); }
+    };
     w.querySelector('.pav').onclick = () => { DC.sfx?.pop(); w.querySelector('.avpick').hidden = !w.querySelector('.avpick').hidden; };
     w.querySelector('.avpick').onclick = e => { const b = e.target.closest('[data-av]'); if (!b) return; DC.sfx?.pop(1.2); P.avatar = b.dataset.av; save(); w.querySelector('.pav').textContent = P.avatar; w.querySelectorAll('[data-av]').forEach(x => x.classList.toggle('on', x === b)); listeners.forEach(f => f()); };
     w.querySelector('.pname').onsubmit = async e => {
@@ -256,7 +323,7 @@
     onLaunch, onStop, onEnd, onRank, drainQueue,
     isFav, toggleFav, toast: queueToast, confetti,
     loadRecords, get records() { return records; },
-    openProfile, openRecords, closeModal, onChange: f => listeners.add(f),
+    openProfile, openRecords, cloudPush, cloudGet, closeModal, onChange: f => listeners.add(f),
     init(o) { if (o.catOf) catOf = o.catOf; drainQueue(); checkAch(); },
   };
 })();

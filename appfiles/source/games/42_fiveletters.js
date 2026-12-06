@@ -29,14 +29,45 @@ DC.register({
       .fl .k.w{max-width:66px;flex:1.5;font-size:13px}
       .fl .k:active{transform:translateY(2px);box-shadow:0 1px 0 #251C52}
       .fl .k.g{background:#4CB050}.fl .k.y{background:#E0A82E}.fl .k.x{background:#2A2448;color:#8C83B8}
+      .fl .modes{display:flex;gap:6px}
+      .fl .modes button{border:2px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:5px 12px;font-weight:600;font-size:14px}
+      .fl .modes button.on{background:var(--yellow);border-color:var(--yellow);color:#2B1A00}
+      .fl .dres{width:100%;background:var(--panel);border-radius:16px;padding:10px 12px;font-size:14px;text-align:center}
+      .fl .dres b{color:var(--yellow)}
+      .fl .dres .drlb{margin-top:8px}
       .fl .msg{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#fff;color:#1A1030;font-weight:700;padding:8px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:3;white-space:nowrap}
       .fl .msg.on{opacity:1}
-    </style><div class="top"><span>Streak <b class="sk">0</b></span><span>·</span><span>Points <b class="pt">0</b></span></div><div class="board"></div><div class="kb"></div><div class="msg"></div>`;
+    </style><div class="modes"><button data-m="daily">📅 Daily word</button><button data-m="endless">♾️ Endless</button></div><div class="top"><span class="tl">Streak <b class="sk">0</b></span><span>·</span><span class="tr">Points <b class="pt">0</b></span></div><div class="dres" hidden></div><div class="board"></div><div class="kb"></div><div class="msg"></div>`;
     st.appendChild(root);
     const board = root.querySelector('.board'), kb = root.querySelector('.kb'), msgEl = root.querySelector('.msg');
     const ROWS = ['qwertyuiop', 'asdfghjkl', 'Ezxcvbnm<'];
     kb.innerHTML = ROWS.map(r => `<div class="kr">${[...r].map(c => c === 'E' ? '<button class="k w" data-k="Enter">Enter</button>' : c === '<' ? '<button class="k w" data-k="Back">⌫</button>' : `<button class="k" data-k="${c}">${c}</button>`).join('')}</div>`).join('');
-    let answer, row, cur, done, streak = 0, points = 0, used = DC.store.get('fl_used', []);
+    let answer, row, cur, done, streak = 0, points = 0, used = DC.store.get('fl_used', []), mode = 'daily', t0 = 0, dlb = null;
+    const dayKey = () => new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+    const dailyWord = () => ANS[hash('fl' + dayKey()) % ANS.length];
+    const dBoard = () => 'fiveletters:d' + dayKey();
+    const dState = () => { const d = DC.store.get('fl_daily', {}); return d.day === dayKey() ? d : { day: dayKey(), rows: [], done: false, won: false, t: 0 }; };
+    function colorize(guess, ans) { const res = Array(5).fill('x'), left = {}; for (let i = 0; i < 5; i++) { if (guess[i] === ans[i]) res[i] = 'g'; else left[ans[i]] = (left[ans[i]] || 0) + 1; } for (let i = 0; i < 5; i++) if (res[i] !== 'g' && left[guess[i]]) { res[i] = 'y'; left[guess[i]]--; } return res; }
+    function paintKeys(guess, res) { for (let i = 0; i < 5; i++) { const k = kb.querySelector(`[data-k="${guess[i]}"]`), rank = { x: 0, y: 1, g: 2 }; const was = k.classList.contains('g') ? 'g' : k.classList.contains('y') ? 'y' : k.classList.contains('x') ? 'x' : null; if (!was || rank[res[i]] > rank[was]) { k.classList.remove('g', 'y', 'x'); k.classList.add(res[i]); } } }
+    function showDailyResult(d) {
+      const box = root.querySelector('.dres'); box.hidden = false; dlb?.stop();
+      const mid = new Date(); mid.setUTCHours(24, 0, 0, 0); const left = mid - Date.now(), hh = Math.floor(left / 36e5), mm = Math.floor(left % 36e5 / 6e4);
+      box.innerHTML = d.won ? `Solved in <b>${d.rows.length}/6</b> · ${Math.floor(d.t / 60)}:${String(d.t % 60).padStart(2, '0')} · new word in ${hh}h ${mm}m<div class="lbh"></div>` : `The word was <b>${dailyWord().toUpperCase()}</b> · new word in ${hh}h ${mm}m<div class="lbh"></div>`;
+      if (window.DRLB) dlb = DRLB.mount(box.querySelector('.lbh'), dBoard(), { title: "🏆 Today's word", limit: 5, noPeriods: true, nameEdit: false, unit: '' });
+    }
+    function setMode(m) {
+      mode = m; dlb?.stop(); dlb = null; root.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+      root.querySelector('.dres').hidden = true; root.querySelector('.top').style.display = m === 'endless' ? '' : 'none';
+      if (m === 'endless') { newWord(); return; }
+      answer = dailyWord(); cur = ''; t0 = performance.now();
+      board.innerHTML = Array.from({ length: 6 }, () => `<div class="row">${'<div class="t"></div>'.repeat(5)}</div>`).join('');
+      kb.querySelectorAll('.k').forEach(k => k.classList.remove('g', 'y', 'x'));
+      const d = dState(); d.rows.forEach((g, r) => { const res = colorize(g, answer), tiles = board.children[r].children; for (let i = 0; i < 5; i++) { tiles[i].textContent = g[i]; tiles[i].className = 't ' + res[i]; tiles[i].style.setProperty('--d', '0s'); } paintKeys(g, res); });
+      row = d.rows.length; done = d.done; t0 = performance.now() - (d.t || 0) * 1000;
+      if (d.done) showDailyResult(d);
+    }
+    api.on(root.querySelector('.modes'), 'click', e => { const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === mode) return; S.click(1.2); setMode(b.dataset.m); });
     function newWord() {
       let pool = ANS.filter(w => !used.includes(w)); if (!pool.length) { used = []; pool = ANS; }
       answer = DC.pick(pool); used.push(answer); DC.store.set('fl_used', used.slice(-400));
@@ -55,15 +86,25 @@ DC.register({
     function submit() {
       const rEl = board.children[row];
       if (cur.length < 5 || !valid(cur)) { rEl.classList.remove('shake'); void rEl.offsetWidth; rEl.classList.add('shake'); S.buzz(); msg(cur.length < 5 ? 'Not enough letters' : 'Not in word list'); return; }
-      const res = Array(5).fill('x'), left = {};
-      for (let i = 0; i < 5; i++) { if (cur[i] === answer[i]) res[i] = 'g'; else left[answer[i]] = (left[answer[i]] || 0) + 1; }
-      for (let i = 0; i < 5; i++) if (res[i] !== 'g' && left[cur[i]]) { res[i] = 'y'; left[cur[i]]--; }
+      const res = colorize(cur, answer);
       const tiles = rEl.children, guess = cur;
       for (let i = 0; i < 5; i++) { tiles[i].style.setProperty('--d', i * .25 + 's'); tiles[i].classList.add(res[i]); api.after(i * 250 + 250, () => res[i] === 'g' ? S.pop(1.2 + i * .1) : res[i] === 'y' ? S.pop(.9 + i * .08) : S.thud(1.4)); }
-      api.after(1500, () => {
-        for (let i = 0; i < 5; i++) { const k = kb.querySelector(`[data-k="${guess[i]}"]`), rank = { x: 0, y: 1, g: 2 }; const was = k.classList.contains('g') ? 'g' : k.classList.contains('y') ? 'y' : k.classList.contains('x') ? 'x' : null; if (!was || rank[res[i]] > rank[was]) { k.classList.remove('g', 'y', 'x'); k.classList.add(res[i]); } }
-      });
+      api.after(1500, () => paintKeys(guess, res));
       done = true;
+      if (mode === 'daily') {
+        const d = dState(); d.rows.push(guess); d.t = Math.round((performance.now() - t0) / 1000);
+        if (guess === answer || d.rows.length >= 6) {
+          d.done = true; d.won = guess === answer; DC.store.set('fl_daily', d);
+          const sc = d.won ? (7 - d.rows.length) * 1000 + Math.max(0, 900 - d.t) : 0;
+          api.after(1300, () => {
+            if (d.won) { rEl.classList.add('win'); S.win(); msg(['Genius!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Phew!'][d.rows.length - 1], 1600); }
+            else { S.lose(); msg(`The word was ${answer.toUpperCase()}`, 2500); }
+          });
+          const sub = d.won && window.DRLB ? DRLB.submit(dBoard(), sc) : Promise.resolve();
+          api.after(2400, () => sub.then(() => showDailyResult(d)));
+        } else { DC.store.set('fl_daily', d); api.after(1350, () => { row++; cur = ''; done = false; }); }
+        return;
+      }
       if (guess === answer) {
         const pts = (7 - (row + 1)) * 10; streak++; points += pts;
         api.after(1300, () => { rEl.classList.add('win'); S.win(); msg(['Genius!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Phew!'][row] + ` +${pts}`, 1600); root.querySelector('.sk').textContent = streak; root.querySelector('.pt').textContent = points; api.score(points); api.record(points); });
@@ -75,6 +116,7 @@ DC.register({
     }
     api.on(kb, 'pointerdown', e => { const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); key(b.dataset.k); });
     api.on(window, 'keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Enter') { e.preventDefault(); key('Enter'); } else if (e.key === 'Backspace') key('Back'); else if (/^[a-zA-Z]$/.test(e.key)) key(e.key.toLowerCase()); });
-    newWord();
+    setMode(dState().done ? 'endless' : 'daily');
+    if (mode === 'endless') api.after(400, () => msg("Today's word is done ✓ · playing Endless", 1800));
   }
 });
