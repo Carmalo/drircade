@@ -1,6 +1,6 @@
 /* ===== 55 Helix Drop (inspired by spiral-tower bouncing ball games) ===== */
 DC.register({
-  id: 'helixdrop', cat: 'arcade', isNew: true, name: 'Helix Drop', emoji: '🌀', color: '#FF8FD0', tag: 'Spin the tower, drop the ball',
+  id: 'helixdrop', cat: 'arcade', name: 'Helix Drop', emoji: '🌀', color: '#FF8FD0', tag: 'Spin the tower, drop the ball',
   how: 'Drag left / right (or ← →) to spin the tower. The ball bounces on its own: line up the gaps to fall through. Never land on red. Fall through 3 floors in a row to go fireball and smash anything.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#FFE6F2' }), P = api.P, S = DC.sfx;

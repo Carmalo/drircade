@@ -1,6 +1,6 @@
 /* ===== 49 Bubble Blast (inspired by classic bubble shooter puzzles) ===== */
 DC.register({
-  id: 'bubbleblast', cat: 'puzzle', isNew: true, name: 'Bubble Blast', emoji: '🔵', color: '#5CC8FF', tag: 'Aim, match 3, drop the rest',
+  id: 'bubbleblast', cat: 'puzzle', name: 'Bubble Blast', emoji: '🔵', color: '#5CC8FF', tag: 'Aim, match 3, drop the rest',
   how: 'Aim with the mouse or your finger and let go (or click) to shoot. Bounce off the walls. Hit 3+ of the same colour to pop them, anything left hanging falls for bonus points. Every few shots a new row pushes down.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#1E1640' }), P = api.P, S = DC.sfx;

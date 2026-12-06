@@ -1,6 +1,6 @@
 /* ===== 54 Blast Grid (inspired by classic maze bomb-battle games) ===== */
 DC.register({
-  id: 'blastgrid', wide: true, cat: 'action', isNew: true, name: 'Blast Grid', emoji: '💣', color: '#FF5D73', tag: 'Bomb the bots, last one standing',
+  id: 'blastgrid', wide: true, cat: 'action', name: 'Blast Grid', emoji: '💣', color: '#FF5D73', tag: 'Bomb the bots, last one standing',
   how: 'Arrows / WASD to move (or swipe), Space / B or the 💣 button to drop a bomb. Blow up crates for power-ups: 🔥 range, 💣 more bombs, 👟 speed. Be the last one standing to win the round.',
   create(api) {
     const CW = 15, CH = 11, T = 44, OY = 44, W = CW * T, H = CH * T + OY, { cx, cv, pt } = api.canvas(W, H, { bg: '#3E8E4A' }), P = api.P, S = DC.sfx;

@@ -1,6 +1,6 @@
 /* ===== 51 Cactus Dash (inspired by the offline browser dino runner) ===== */
 DC.register({
-  id: 'cactusdash', wide: true, cat: 'arcade', isNew: true, name: 'Cactus Dash', emoji: '🦖', color: '#9BE07A', tag: 'Jump cacti, duck birds',
+  id: 'cactusdash', wide: true, cat: 'arcade', name: 'Cactus Dash', emoji: '🦖', color: '#9BE07A', tag: 'Jump cacti, duck birds',
   how: 'Space / ↑ / tap to jump (hold for higher), ↓ or swipe down to duck. Dodge cacti and birds. It gets faster, and night falls every 700m.',
   create(api) {
     const W = 960, H = 400, { cx, cv, pt } = api.canvas(W, H, { bg: '#F7F3EA' }), P = api.P, S = DC.sfx;

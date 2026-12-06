@@ -1,6 +1,6 @@
 /* ===== 52 Rail Rush (inspired by endless 3-lane runner games) ===== */
 DC.register({
-  id: 'railrush', cat: 'action', isNew: true, name: 'Rail Rush', emoji: '🚇', color: '#FF8A4C', tag: 'Dodge trains, grab coins',
+  id: 'railrush', cat: 'action', name: 'Rail Rush', emoji: '🚇', color: '#FF8A4C', tag: 'Dodge trains, grab coins',
   how: 'Swipe or use the arrows: ← → switch lanes, ↑ jump, ↓ roll. Jump low barriers, roll under high ones, switch lanes to dodge trains. Grab coins and 🧲 magnets.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#7EC8F5' }), P = api.P, S = DC.sfx;

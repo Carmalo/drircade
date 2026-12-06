@@ -83,6 +83,12 @@
       return `<a class="mini" href="${g.href || '#/play/' + g.id}" data-id="${g.id}" style="--c:${g.color}"><span class="me">${g.emoji}</span><span><b>${esc(g.name)}</b><small>${g.href ? (g.badge || 'Open') : g.toy ? 'Toy' : b == null ? 'Not played' : '★ ' + fmt(b, g.unit)}</small></span></a>`;
     }).join('')}</div>`;
   }
+  function renderHot() {
+    const el = $('#hot'), rec = META.records;
+    const list = DC.games.filter(g => !g.toy && rec[recBoard(g)] && rec[recBoard(g)].n > 0).sort((a, b) => rec[recBoard(b)].n - rec[recBoard(a)].n).slice(0, 8);
+    el.hidden = list.length < 3 || !!query; if (el.hidden) return;
+    el.innerHTML = `<h2>🔥 Hot right now</h2><div class="rrowx">${list.map(g => `<a class="mini" href="${g.href || '#/play/' + g.id}" data-id="${g.id}" style="--c:${g.color}"><span class="me">${g.emoji}</span><span><b>${esc(g.name)}</b><small>👥 ${rec[recBoard(g)].n} players</small></span></a>`).join('')}</div>`;
+  }
   function renderHub() {
     const fresh = DC.games.filter(g => g.isNew), favs = DC.games.filter(g => META.isFav(g.id));
     if (filter === 'fav' && !favs.length) filter = 'all';
@@ -105,7 +111,8 @@
     $('#grid').innerHTML = html;
     $('#count').textContent = DC.games.length;
     $('#q').placeholder = `Search ${DC.games.length} games`;
-    renderProfilePill(); renderDaily(); renderRecent();
+    renderProfilePill(); renderDaily(); renderRecent(); renderHot();
+    $('#spinBtn').hidden = META.P.spinDay === META.today();
   }
   META.onChange(() => { if (!hub.hidden) renderProfilePill(); });
   document.querySelectorAll('.logo .lw').forEach((l, i) => l.style.setProperty('--i', i));
@@ -165,6 +172,22 @@
     tick();
   }
 
+  /* ---------- daily spin wheel ---------- */
+  function dailySpin() {
+    if (META.P.spinDay === META.today()) return;
+    const PR = [['25 XP', 25, '#5CC8FF'], ['50 XP', 50, '#5EE07A'], ['100 XP', 100, '#FFD34D'], ['25 XP', 25, '#B98CFF'], ['200 XP', 200, '#FF6FA3'], ['50 XP', 50, '#FF8A4C'], ['75 XP', 75, '#4FD1C5'], ['500 XP', 500, '#FFC81F']];
+    const wts = [22, 18, 12, 22, 5, 18, 10, 2], tot = wts.reduce((a, b) => a + b);
+    let r = Math.random() * tot, pick = 0; while (r > wts[pick]) { r -= wts[pick]; pick++; }
+    const w = document.createElement('div'); w.className = 'mmodal'; w.innerHTML = `<div class="mcard"><div class="wheelwrap"><h2 class="mh" style="margin:0">🎡 Daily spin</h2><div class="ptr">🔻</div><canvas width="640" height="640"></canvas><p class="muted res">Free XP every day. Spinning…</p><button class="big sm" hidden>Collect</button></div></div>`;
+    document.body.appendChild(w);
+    const cv = w.querySelector('canvas'), x = cv.getContext('2d'), n = PR.length, seg = Math.PI * 2 / n;
+    const draw = rot => { x.clearRect(0, 0, 640, 640); x.save(); x.translate(320, 320); x.rotate(rot); for (let i = 0; i < n; i++) { x.fillStyle = PR[i][2]; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 300, i * seg, (i + 1) * seg); x.fill(); x.save(); x.rotate(i * seg + seg / 2); x.fillStyle = '#1A1030'; x.font = '700 38px Fredoka, system-ui'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(PR[i][0], 270, 0); x.restore(); } x.fillStyle = '#1A1030'; x.beginPath(); x.arc(0, 0, 46, 0, 7); x.fill(); x.fillStyle = '#FFD34D'; x.beginPath(); x.arc(0, 0, 34, 0, 7); x.fill(); x.restore(); x.strokeStyle = '#1A1030'; x.lineWidth = 14; x.beginPath(); x.arc(320, 320, 304, 0, 7); x.stroke(); };
+    const final = -Math.PI / 2 - (pick * seg + seg / 2) + Math.PI * 2 * 7, t0 = performance.now(), dur = 4200; let lastSeg = -1;
+    const tick = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4), rot = final * e; draw(rot); const s = Math.floor(((-rot - Math.PI / 2) % (Math.PI * 2) + Math.PI * 4) % (Math.PI * 2) / seg); if (s !== lastSeg) { lastSeg = s; DC.sfx.tick(1.2 + k); } if (k < 1) requestAnimationFrame(tick); else land(); };
+    function land() { const p = PR[pick]; META.P.spinDay = META.today(); META.save(); DC.sfx.win(); META.confetti(90); w.querySelector('.res').textContent = `You won ${p[0]}!`; const b = w.querySelector('button'); b.hidden = false; b.onclick = () => { META.addXP(p[1]); w.remove(); renderHub(); }; }
+    requestAnimationFrame(tick);
+  }
+
   /* ---------- game screen ---------- */
   const ui = {
     score(n) { $('#score').textContent = typeof n === 'number' ? fmt(n, currentGame?.unit) : n; },
@@ -188,6 +211,8 @@
       $('#overXp').innerHTML = `<div class="xpbox">${xp.parts.map(p => `<div class="xr"><span>${esc(p[0])}</span><b>+${p[1]}</b></div>`).join('')}
         <div class="xt"><span>${levelled ? `⬆️ Level ${a.L}!` : `Level ${a.L}`}</span><b>+${xp.total} XP</b></div><div class="xpbar"><i style="width:${levelled ? 0 : (b.pct * 100).toFixed(1)}%"></i></div></div>`;
       requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('#overXp .xpbar i'); if (i) i.style.width = (a.pct * 100).toFixed(1) + '%'; }));
+      const sim = DC.games.filter(x => x.id !== currentGame.id && !x.toy && catOf(x) === catOf(currentGame)).sort(() => Math.random() - .5).slice(0, 3);
+      $('#overNext').innerHTML = sim.length ? `<h4>Try next</h4><div class="nx">${sim.map(x => `<a class="mini" href="${x.href || '#/play/' + x.id}" style="--c:${x.color}"><span class="me">${x.emoji}</span><span><b>${esc(x.name)}</b></span></a>`).join('')}</div>` : '';
       over.classList.add('on'); over.classList.toggle('best', !!isBest);
       if (isBest) { DC.sfx.win(); META.confetti(140); }
       setTimeout(() => $('#again').focus(), 50);
@@ -284,6 +309,7 @@
     if (a === 'profile') META.openProfile();
     if (a === 'records') META.openRecords((v, u) => window.DRLB ? DRLB.fmt(v, u) : fmt(v, u));
     if (a === 'surprise') surprise();
+    if (a === 'spin') dailySpin();
     if (a === 'lang') DC.setLang(DC.lang === 'pt' ? 'en' : 'pt');
     if (a === 'share') share();
     if (a === 'fullscreen') { const d = document; if (d.fullscreenElement) d.exitFullscreen?.(); else d.documentElement.requestFullscreen?.().catch(() => {}); }

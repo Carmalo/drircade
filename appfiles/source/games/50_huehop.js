@@ -1,6 +1,6 @@
 /* ===== 50 Hue Hop (inspired by colour-matching tap-to-jump games) ===== */
 DC.register({
-  id: 'huehop', cat: 'arcade', isNew: true, name: 'Hue Hop', emoji: '🔴', color: '#B98CFF', tag: 'Only pass your own colour',
+  id: 'huehop', cat: 'arcade', name: 'Hue Hop', emoji: '🔴', color: '#B98CFF', tag: 'Only pass your own colour',
   how: 'Tap, click or Space to hop up. You can only pass through the part that matches your colour. Rainbow orbs change your colour, stars are points.',
   create(api) {
     const W = 480, H = 720, { cx, cv } = api.canvas(W, H, { bg: '#16122A' }), P = api.P, S = DC.sfx;

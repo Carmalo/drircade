@@ -266,6 +266,15 @@ body.modal-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.lw,.daily .dart{animation:none}.card.tilt{transform:none}}
 @media (max-width:560px){.bar .fsbtn{display:none}}
 .langbtn{font-weight:700;font-size:15px;letter-spacing:.04em;width:auto;padding:0 12px}
+#hot{margin:4px 0 6px}#hot h2{margin:0 0 10px;font-size:clamp(20px,3vw,26px)}
+.spinbtn{border-color:var(--yellow)!important;animation:wig 2.4s ease-in-out infinite}
+@keyframes wig{0%,80%,100%{transform:none}85%{transform:rotate(-4deg)}90%{transform:rotate(4deg)}95%{transform:rotate(-2deg)}}
+#overNext{max-width:360px;margin:0 auto 14px;text-align:left}#overNext:empty{display:none}
+#overNext h4{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
+#overNext .nx{display:flex;gap:6px}#overNext .mini{flex:1;padding:6px 8px 6px 6px;gap:6px;min-width:0}#overNext .mini .me{width:32px;height:32px;font-size:18px;flex:none}#overNext .mini b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wheelwrap{display:grid;place-items:center;gap:14px;text-align:center}
+.wheelwrap canvas{width:min(320px,80vw);height:auto}
+.wheelwrap .ptr{font-size:34px;margin-bottom:-22px;position:relative;z-index:1;filter:drop-shadow(0 3px 0 #0D0820)}
 </style>
 </head>
 <body>
@@ -291,6 +300,7 @@ body.modal-open{overflow:hidden}
       <div class="herobtns">
         <button class="big sm" data-ui="surprise">🎲 Surprise me</button>
         <button class="pill hb" data-ui="records">👑 Hall of Fame</button>
+        <button class="pill hb spinbtn" data-ui="spin" id="spinBtn" hidden>🎡 Daily spin</button>
         <button class="pill hb" data-ui="install" id="installBtn2" hidden>📲 Install app</button>
       </div>
       <div class="statsline" id="statsline"></div>
@@ -298,6 +308,7 @@ body.modal-open{overflow:hidden}
     <a class="daily" id="daily" href="#/"></a>
   </section>
   <section id="recent" hidden></section>
+  <section id="hot" hidden></section>
   <div class="searchrow"><span aria-hidden="true">🔎</span><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search games" aria-label="Search games"><kbd>/</kbd></div>
   <nav id="chips" aria-label="Game categories"></nav>
   <div id="grid"></div>
@@ -330,6 +341,7 @@ body.modal-open{overflow:hidden}
       <p id="overMsg"></p>
       <div id="chal"></div>
       <div id="overXp"></div>
+      <div id="overNext"></div>
       <div id="overLb"></div>
       <button class="big" id="again" data-ui="again">Play again</button>
       <div class="orow"><button class="pill" data-ui="back">All games</button><button class="pill" data-ui="share">⚔️ Challenge</button></div>

@@ -266,6 +266,15 @@ body.modal-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.lw,.daily .dart{animation:none}.card.tilt{transform:none}}
 @media (max-width:560px){.bar .fsbtn{display:none}}
 .langbtn{font-weight:700;font-size:15px;letter-spacing:.04em;width:auto;padding:0 12px}
+#hot{margin:4px 0 6px}#hot h2{margin:0 0 10px;font-size:clamp(20px,3vw,26px)}
+.spinbtn{border-color:var(--yellow)!important;animation:wig 2.4s ease-in-out infinite}
+@keyframes wig{0%,80%,100%{transform:none}85%{transform:rotate(-4deg)}90%{transform:rotate(4deg)}95%{transform:rotate(-2deg)}}
+#overNext{max-width:360px;margin:0 auto 14px;text-align:left}#overNext:empty{display:none}
+#overNext h4{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
+#overNext .nx{display:flex;gap:6px}#overNext .mini{flex:1;padding:6px 8px 6px 6px;gap:6px;min-width:0}#overNext .mini .me{width:32px;height:32px;font-size:18px;flex:none}#overNext .mini b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wheelwrap{display:grid;place-items:center;gap:14px;text-align:center}
+.wheelwrap canvas{width:min(320px,80vw);height:auto}
+.wheelwrap .ptr{font-size:34px;margin-bottom:-22px;position:relative;z-index:1;filter:drop-shadow(0 3px 0 #0D0820)}
 </style>
 </head>
 <body>
@@ -291,6 +300,7 @@ body.modal-open{overflow:hidden}
       <div class="herobtns">
         <button class="big sm" data-ui="surprise">🎲 Surprise me</button>
         <button class="pill hb" data-ui="records">👑 Hall of Fame</button>
+        <button class="pill hb spinbtn" data-ui="spin" id="spinBtn" hidden>🎡 Daily spin</button>
         <button class="pill hb" data-ui="install" id="installBtn2" hidden>📲 Install app</button>
       </div>
       <div class="statsline" id="statsline"></div>
@@ -298,6 +308,7 @@ body.modal-open{overflow:hidden}
     <a class="daily" id="daily" href="#/"></a>
   </section>
   <section id="recent" hidden></section>
+  <section id="hot" hidden></section>
   <div class="searchrow"><span aria-hidden="true">🔎</span><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search games" aria-label="Search games"><kbd>/</kbd></div>
   <nav id="chips" aria-label="Game categories"></nav>
   <div id="grid"></div>
@@ -330,6 +341,7 @@ body.modal-open{overflow:hidden}
       <p id="overMsg"></p>
       <div id="chal"></div>
       <div id="overXp"></div>
+      <div id="overNext"></div>
       <div id="overLb"></div>
       <button class="big" id="again" data-ui="again">Play again</button>
       <div class="orow"><button class="pill" data-ui="back">All games</button><button class="pill" data-ui="share">⚔️ Challenge</button></div>
@@ -5445,7 +5457,7 @@ DC.register({
 
 /* ===== 48 Melon Merge (inspired by fruit-merging drop puzzles) ===== */
 DC.register({
-  id: 'melonmerge', cat: 'puzzle', isNew: true, name: 'Melon Merge', emoji: '🍉', color: '#FF7A8A', tag: 'Drop fruit, merge into melons',
+  id: 'melonmerge', cat: 'puzzle', name: 'Melon Merge', emoji: '🍉', color: '#FF7A8A', tag: 'Drop fruit, merge into melons',
   how: 'Move with the mouse, your finger or ← →, then tap / Space to drop. Two of the same fruit touching merge into a bigger one. Don\'t let the pile go over the red line.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#FFF4E0' }), P = api.P, S = DC.sfx;
@@ -5530,7 +5542,7 @@ DC.register({
 
 /* ===== 49 Bubble Blast (inspired by classic bubble shooter puzzles) ===== */
 DC.register({
-  id: 'bubbleblast', cat: 'puzzle', isNew: true, name: 'Bubble Blast', emoji: '🔵', color: '#5CC8FF', tag: 'Aim, match 3, drop the rest',
+  id: 'bubbleblast', cat: 'puzzle', name: 'Bubble Blast', emoji: '🔵', color: '#5CC8FF', tag: 'Aim, match 3, drop the rest',
   how: 'Aim with the mouse or your finger and let go (or click) to shoot. Bounce off the walls. Hit 3+ of the same colour to pop them, anything left hanging falls for bonus points. Every few shots a new row pushes down.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#1E1640' }), P = api.P, S = DC.sfx;
@@ -5613,7 +5625,7 @@ DC.register({
 
 /* ===== 50 Hue Hop (inspired by colour-matching tap-to-jump games) ===== */
 DC.register({
-  id: 'huehop', cat: 'arcade', isNew: true, name: 'Hue Hop', emoji: '🔴', color: '#B98CFF', tag: 'Only pass your own colour',
+  id: 'huehop', cat: 'arcade', name: 'Hue Hop', emoji: '🔴', color: '#B98CFF', tag: 'Only pass your own colour',
   how: 'Tap, click or Space to hop up. You can only pass through the part that matches your colour. Rainbow orbs change your colour, stars are points.',
   create(api) {
     const W = 480, H = 720, { cx, cv } = api.canvas(W, H, { bg: '#16122A' }), P = api.P, S = DC.sfx;
@@ -5683,7 +5695,7 @@ DC.register({
 
 /* ===== 51 Cactus Dash (inspired by the offline browser dino runner) ===== */
 DC.register({
-  id: 'cactusdash', wide: true, cat: 'arcade', isNew: true, name: 'Cactus Dash', emoji: '🦖', color: '#9BE07A', tag: 'Jump cacti, duck birds',
+  id: 'cactusdash', wide: true, cat: 'arcade', name: 'Cactus Dash', emoji: '🦖', color: '#9BE07A', tag: 'Jump cacti, duck birds',
   how: 'Space / ↑ / tap to jump (hold for higher), ↓ or swipe down to duck. Dodge cacti and birds. It gets faster, and night falls every 700m.',
   create(api) {
     const W = 960, H = 400, { cx, cv, pt } = api.canvas(W, H, { bg: '#F7F3EA' }), P = api.P, S = DC.sfx;
@@ -5752,7 +5764,7 @@ DC.register({
 
 /* ===== 52 Rail Rush (inspired by endless 3-lane runner games) ===== */
 DC.register({
-  id: 'railrush', cat: 'action', isNew: true, name: 'Rail Rush', emoji: '🚇', color: '#FF8A4C', tag: 'Dodge trains, grab coins',
+  id: 'railrush', cat: 'action', name: 'Rail Rush', emoji: '🚇', color: '#FF8A4C', tag: 'Dodge trains, grab coins',
   how: 'Swipe or use the arrows: ← → switch lanes, ↑ jump, ↓ roll. Jump low barriers, roll under high ones, switch lanes to dodge trains. Grab coins and 🧲 magnets.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#7EC8F5' }), P = api.P, S = DC.sfx;
@@ -5864,7 +5876,7 @@ DC.register({
 
 /* ===== 53 Paper Grab (inspired by territory-capture io games) ===== */
 DC.register({
-  id: 'papergrab', wide: true, cat: 'arcade', isNew: true, name: 'Paper Grab', emoji: '🟪', color: '#B98CFF', tag: 'Loop out, claim the map',
+  id: 'papergrab', wide: true, cat: 'arcade', name: 'Paper Grab', emoji: '🟪', color: '#B98CFF', tag: 'Loop out, claim the map',
   how: 'Steer with arrows / WASD or swipe. Leave your zone to draw a trail, come back to claim everything inside. If anyone touches your trail you are out, so cut the bots\' trails first!',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#EFEAF8' }), P = api.P, S = DC.sfx;
@@ -5975,7 +5987,7 @@ DC.register({
 
 /* ===== 54 Blast Grid (inspired by classic maze bomb-battle games) ===== */
 DC.register({
-  id: 'blastgrid', wide: true, cat: 'action', isNew: true, name: 'Blast Grid', emoji: '💣', color: '#FF5D73', tag: 'Bomb the bots, last one standing',
+  id: 'blastgrid', wide: true, cat: 'action', name: 'Blast Grid', emoji: '💣', color: '#FF5D73', tag: 'Bomb the bots, last one standing',
   how: 'Arrows / WASD to move (or swipe), Space / B or the 💣 button to drop a bomb. Blow up crates for power-ups: 🔥 range, 💣 more bombs, 👟 speed. Be the last one standing to win the round.',
   create(api) {
     const CW = 15, CH = 11, T = 44, OY = 44, W = CW * T, H = CH * T + OY, { cx, cv, pt } = api.canvas(W, H, { bg: '#3E8E4A' }), P = api.P, S = DC.sfx;
@@ -6092,7 +6104,7 @@ DC.register({
 
 /* ===== 55 Helix Drop (inspired by spiral-tower bouncing ball games) ===== */
 DC.register({
-  id: 'helixdrop', cat: 'arcade', isNew: true, name: 'Helix Drop', emoji: '🌀', color: '#FF8FD0', tag: 'Spin the tower, drop the ball',
+  id: 'helixdrop', cat: 'arcade', name: 'Helix Drop', emoji: '🌀', color: '#FF8FD0', tag: 'Spin the tower, drop the ball',
   how: 'Drag left / right (or ← →) to spin the tower. The ball bounces on its own: line up the gaps to fall through. Never land on red. Fall through 3 floors in a row to go fireball and smash anything.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#FFE6F2' }), P = api.P, S = DC.sfx;
@@ -6172,6 +6184,436 @@ DC.register({
   }
 });
 
+/* ===== 56 Flick Hoops (inspired by flick basketball games) ===== */
+DC.register({
+  id: 'flickhoops', cat: 'arcade', isNew: true, name: 'Flick Hoops', emoji: '🏀', color: '#FF8A4C', tag: 'Flick the ball, sink it',
+  how: 'Swipe up (or drag with the mouse) to throw. The harder you flick, the further it goes. Swishes score double, the hoop starts moving after 10. You have 60 seconds, every basket adds +2s.',
+  create(api) {
+    const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#2A1B5C' }), P = api.P, S = DC.sfx;
+    let ball, hoop = { x: W / 2, y: 230, dir: 1, sp: 0 }, score = 0, streak = 0, time = 60, state = 'ready', t = 0, drag = null, made = 0, rimHit = false, msgT = 0, msg = '';
+    function reset() { ball = { x: W / 2, y: H - 110, vx: 0, vy: 0, z: 1, fly: false, r: 34, passed: false, scored: false, rot: 0 }; rimHit = false; }
+    reset();
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); const p = pt(e); if (!ball.fly && Math.hypot(p.x - ball.x, p.y - ball.y) < 120) drag = { x: p.x, y: p.y, t: performance.now() }; });
+    api.on(window, 'pointerup', e => {
+      if (!drag || ball.fly) return; const p = pt(e), dt = Math.max(40, performance.now() - drag.t), dx = p.x - drag.x, dy = p.y - drag.y; drag = null;
+      if (dy > -30) return; if (state === 'ready') state = 'play';
+      const pow = DC.clamp(-dy / dt, .6, 3.2);
+      ball.vx = dx / dt * 260; ball.vy = -pow * 420 - 380; ball.fly = true; S.whoosh(1.4);
+    });
+    function scoreIt(swish) { const pts = (swish ? 2 : 1) * (1 + Math.floor(streak / 3)); streak++; made++; score += pts; time += 2; api.score(score); S.coin(1 + Math.min(streak, 10) * .05); if (swish) { S.ding(1.5); msg = 'SWISH!'; } else msg = streak >= 3 ? `🔥 x${1 + Math.floor(streak / 3)}` : 'NICE'; msgT = 1; P.burst(hoop.x, hoop.y + 30, ['#FFD34D', '#FF8A4C', '#fff'], 24, 260); if (made === 10) { hoop.sp = 70; } }
+    api.loop((dt, now) => {
+      t += dt; msgT = Math.max(0, msgT - dt);
+      if (state === 'play') { time -= dt; if (time <= 0 && !ball.fly) { state = 'over'; time = 0; S.lose(); api.after(500, () => api.end(score, { msg: `${made} baskets` })); } }
+      if (hoop.sp) { hoop.x += hoop.dir * hoop.sp * dt * (1 + made * .02); if (hoop.x < 110 || hoop.x > W - 110) hoop.dir *= -1; }
+      if (ball.fly) {
+        ball.vy += 1300 * dt; ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.rot += ball.vx * dt * .02 + dt * 6;
+        ball.z = Math.max(.55, ball.z - dt * .7); ball.r = 34 * ball.z;
+        const rimL = hoop.x - 44, rimR = hoop.x + 44, ry = hoop.y + 34;
+        if (ball.vy > 0 && ball.z < .75) {
+          for (const rx of [rimL, rimR]) { const d = Math.hypot(ball.x - rx, ball.y - ry); if (d < ball.r + 4) { const nx = (ball.x - rx) / d, ny = (ball.y - ry) / d, v = ball.vx * nx + ball.vy * ny; if (v < 0) { ball.vx -= 1.7 * v * nx; ball.vy -= 1.7 * v * ny; rimHit = true; S.thud(1.6); } } }
+          if (!ball.scored && ball.y > ry && ball.y < ry + 30 && ball.x > rimL + 6 && ball.x < rimR - 6) { ball.scored = true; scoreIt(!rimHit); }
+        }
+        if (ball.y > H + 60 || ball.x < -80 || ball.x > W + 80) { if (!ball.scored) { streak = 0; S.buzz(); msg = 'MISS'; msgT = .8; } reset(); }
+      }
+      P.update(dt);
+      cx.save(); api.applyShake(cx, dt);
+      const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2A1B5C'); g.addColorStop(1, '#4A2B7A'); cx.fillStyle = g; cx.fillRect(-10, -10, W + 20, H + 20);
+      cx.fillStyle = '#C98A55'; cx.fillRect(0, H - 180, W, 180); cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(W / 2, H - 40, 170, 50, 0, Math.PI, 0); cx.stroke();
+      // backboard + hoop (back part)
+      cx.fillStyle = 'rgba(255,255,255,.9)'; DC.rr(cx, hoop.x - 80, hoop.y - 60, 160, 100, 8); cx.fill(); cx.strokeStyle = '#FF5D73'; cx.lineWidth = 4; cx.strokeRect(hoop.x - 30, hoop.y - 20, 60, 44);
+      const front = () => { cx.strokeStyle = '#FF6A2E'; cx.lineWidth = 6; cx.beginPath(); cx.ellipse(hoop.x, hoop.y + 34, 44, 9, 0, 0, Math.PI); cx.stroke(); cx.strokeStyle = 'rgba(255,255,255,.8)'; cx.lineWidth = 2; for (let i = 0; i <= 6; i++) { const x0 = hoop.x - 42 + i * 14; cx.beginPath(); cx.moveTo(x0, hoop.y + 36); cx.lineTo(hoop.x - 26 + i * 8.6 + Math.sin(t * 3 + i) * (ball.scored ? 4 : 1), hoop.y + 80); cx.stroke(); } };
+      cx.strokeStyle = '#FF6A2E'; cx.lineWidth = 6; cx.beginPath(); cx.ellipse(hoop.x, hoop.y + 34, 44, 9, 0, Math.PI, Math.PI * 2); cx.stroke();
+      const behind = ball.fly && ball.vy > 0 && ball.z < .75;
+      const drawBall = () => { cx.fillStyle = 'rgba(0,0,0,.25)'; if (!ball.fly) { cx.beginPath(); cx.ellipse(ball.x, ball.y + ball.r, ball.r * .9, 8, 0, 0, 7); cx.fill(); } cx.save(); cx.translate(ball.x, ball.y); cx.rotate(ball.rot); cx.fillStyle = '#FF8A4C'; cx.beginPath(); cx.arc(0, 0, ball.r, 0, 7); cx.fill(); cx.strokeStyle = '#7A3A10'; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(0, 0, ball.r, 0, 7); cx.moveTo(-ball.r, 0); cx.lineTo(ball.r, 0); cx.moveTo(0, -ball.r); cx.lineTo(0, ball.r); cx.stroke(); cx.beginPath(); cx.arc(-ball.r * 1.3, 0, ball.r * .9, -.8, .8); cx.stroke(); cx.beginPath(); cx.arc(ball.r * 1.3, 0, ball.r * .9, Math.PI - .8, Math.PI + .8); cx.stroke(); cx.restore(); };
+      if (behind) { drawBall(); front(); } else { front(); drawBall(); }
+      if (drag) { cx.strokeStyle = 'rgba(255,255,255,.3)'; cx.setLineDash([6, 8]); cx.lineWidth = 3; cx.beginPath(); cx.moveTo(ball.x, ball.y); cx.lineTo(ball.x, ball.y - 120); cx.stroke(); cx.setLineDash([]); }
+      P.draw(cx);
+      cx.fillStyle = '#fff'; cx.font = '700 40px Fredoka, system-ui'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(score, 20, 40);
+      cx.textAlign = 'right'; cx.fillStyle = time < 10 ? '#FF5D73' : '#fff'; cx.fillText(`${Math.ceil(time)}s`, W - 20, 40);
+      if (msgT) { cx.textAlign = 'center'; cx.font = '700 44px Fredoka, system-ui'; cx.globalAlpha = Math.min(1, msgT * 2); cx.fillStyle = msg === 'MISS' ? '#FF8A8A' : '#FFD34D'; cx.fillText(msg, W / 2, H / 2 - 30); cx.globalAlpha = 1; }
+      if (state === 'ready') { cx.textAlign = 'center'; cx.font = '600 20px Fredoka'; cx.fillStyle = '#fff'; cx.fillText('Swipe up on the ball to shoot', W / 2, H - 200); }
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 57 Air Puck (inspired by air hockey tables) ===== */
+DC.register({
+  id: 'airpuck', cat: 'arcade', isNew: true, name: 'Air Puck', emoji: '🏒', color: '#5CE1FF', tag: 'Air hockey vs a sneaky bot',
+  how: 'Drag your mallet (bottom half) with your finger or mouse. Smack the puck into the bot\'s goal. First to 7. The bot gets smarter every game you win.',
+  create(api) {
+    const W = 480, H = 760, { cx, cv, pt } = api.canvas(W, H, { bg: '#E8F7FF' }), P = api.P, S = DC.sfx;
+    const GW = 150, PR = 20, MR = 34;
+    const lvl = DC.store.get('airpuck_lvl', 1);
+    let me = { x: W / 2, y: H - 120, px: W / 2, py: H - 120, vx: 0, vy: 0 }, bot = { x: W / 2, y: 120, vx: 0, vy: 0 }, puck, sMe = 0, sBot = 0, state = 'serve', stT = 0, t = 0, target = { x: W / 2, y: H - 120 }, trail = [];
+    function serve(toMe) { puck = { x: W / 2, y: H / 2 + (toMe ? 60 : -60), vx: 0, vy: 0 }; state = 'serve'; stT = 0; }
+    serve(true);
+    api.on(cv, 'pointermove', e => { const p = pt(e); target = p; });
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); target = pt(e); });
+    function hit(m, mvx, mvy) {
+      const dx = puck.x - m.x, dy = puck.y - m.y, d = Math.hypot(dx, dy);
+      if (d < PR + MR && d > 0) {
+        const nx = dx / d, ny = dy / d; puck.x = m.x + nx * (PR + MR); puck.y = m.y + ny * (PR + MR);
+        const rv = (puck.vx - mvx) * nx + (puck.vy - mvy) * ny;
+        if (rv < 0) { puck.vx -= 2 * rv * nx; puck.vy -= 2 * rv * ny; puck.vx += mvx * .35; puck.vy += mvy * .35; S.click(.9 + Math.random() * .2); P.burst(puck.x - nx * PR, puck.y - ny * PR, '#fff', 6, 120, { up: 0, size: 3, life: .25 }); }
+        const sp = Math.hypot(puck.vx, puck.vy), mx = 1500; if (sp > mx) { puck.vx *= mx / sp; puck.vy *= mx / sp; }
+      }
+    }
+    api.loop((dt, now) => {
+      t += dt; stT += dt;
+      // my mallet
+      const tx = DC.clamp(target.x, MR, W - MR), ty = DC.clamp(target.y, H / 2 + MR, H - MR);
+      me.px = me.x; me.py = me.y; me.x += (tx - me.x) * Math.min(1, dt * 22); me.y += (ty - me.y) * Math.min(1, dt * 22); me.vx = (me.x - me.px) / dt; me.vy = (me.y - me.py) / dt;
+      // bot
+      const spd = 380 + lvl * 70, react = puck.y < H / 2 + 40;
+      let bx = W / 2, byy = 110;
+      if (react) { bx = puck.x + (puck.x - W / 2) * .1; byy = Math.max(60, Math.min(H / 2 - MR, puck.y - (puck.vy > 0 ? 0 : 30))); if (puck.vy > 200 && puck.y > bot.y) byy = puck.y - 10; }
+      else { bx = W / 2 + (puck.x - W / 2) * .4; byy = 90; }
+      const dx = bx - bot.x, dy = byy - bot.y, dl = Math.hypot(dx, dy), mv = Math.min(dl, spd * dt); const ox = bot.x, oy = bot.y;
+      if (dl > 0) { bot.x += dx / dl * mv; bot.y += dy / dl * mv; } bot.x = DC.clamp(bot.x, MR, W - MR); bot.y = DC.clamp(bot.y, MR, H / 2 - MR); bot.vx = (bot.x - ox) / dt; bot.vy = (bot.y - oy) / dt;
+      if (state === 'play' || (state === 'serve' && stT > .6)) {
+        state = 'play';
+        const steps = 4; for (let i = 0; i < steps; i++) {
+          puck.x += puck.vx * dt / steps; puck.y += puck.vy * dt / steps;
+          if (puck.x < PR) { puck.x = PR; puck.vx *= -.92; S.tick(1.3); } if (puck.x > W - PR) { puck.x = W - PR; puck.vx *= -.92; S.tick(1.3); }
+          const inGoal = Math.abs(puck.x - W / 2) < GW / 2;
+          if (puck.y < PR && !inGoal) { puck.y = PR; puck.vy *= -.92; S.tick(1.3); } if (puck.y > H - PR && !inGoal) { puck.y = H - PR; puck.vy *= -.92; S.tick(1.3); }
+          hit(me, me.vx, me.vy); hit(bot, bot.vx, bot.vy);
+        }
+        puck.vx *= Math.pow(.6, dt); puck.vy *= Math.pow(.6, dt);
+        if (puck.y < -PR) { sMe++; S.win(); api.shake(8); P.burst(W / 2, 10, ['#5CE1FF', '#FFD34D', '#fff'], 40, 300); api.score(sMe * 100 - sBot * 40 > 0 ? sMe * 100 - sBot * 40 : 0); serve(false); }
+        if (puck.y > H + PR) { sBot++; S.buzz(); api.shake(8); serve(true); }
+        if (sMe >= 7 || sBot >= 7) { state = 'over'; const won = sMe >= 7; if (won) DC.store.set('airpuck_lvl', lvl + 1); api.end(Math.max(0, sMe * 100 - sBot * 40 + (won ? 300 * lvl : 0)), { title: won ? 'You win! 🏆' : 'Bot wins 🤖', msg: `${sMe} – ${sBot} · bot level ${lvl}${won ? ' (it levels up now)' : ''}` }); }
+      }
+      trail.push({ x: puck.x, y: puck.y }); if (trail.length > 10) trail.shift();
+      P.update(dt);
+      cx.save(); api.applyShake(cx, dt);
+      cx.fillStyle = '#E8F7FF'; cx.fillRect(-10, -10, W + 20, H + 20);
+      cx.fillStyle = 'rgba(92,200,255,.12)'; for (let x = 20; x < W; x += 28) for (let y = 20; y < H; y += 28) { cx.beginPath(); cx.arc(x, y, 1.6, 0, 7); cx.fill(); }
+      cx.strokeStyle = '#FF6FA3'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(0, H / 2); cx.lineTo(W, H / 2); cx.stroke(); cx.beginPath(); cx.arc(W / 2, H / 2, 70, 0, 7); cx.stroke();
+      cx.strokeStyle = '#5CC8FF'; cx.beginPath(); cx.arc(W / 2, 0, 100, 0, Math.PI); cx.stroke(); cx.beginPath(); cx.arc(W / 2, H, 100, Math.PI, 0); cx.stroke();
+      cx.fillStyle = '#1A1030'; cx.fillRect(W / 2 - GW / 2, 0, GW, 8); cx.fillRect(W / 2 - GW / 2, H - 8, GW, 8);
+      cx.strokeStyle = '#3B2A70'; cx.lineWidth = 10; cx.strokeRect(5, 5, W - 10, H - 10);
+      trail.forEach((p, i) => { cx.fillStyle = `rgba(26,16,48,${i / trail.length * .15})`; cx.beginPath(); cx.arc(p.x, p.y, PR * (i / trail.length), 0, 7); cx.fill(); });
+      cx.fillStyle = '#1A1030'; cx.beginPath(); cx.arc(puck.x, puck.y + 3, PR, 0, 7); cx.fill(); cx.fillStyle = '#3B2A70'; cx.beginPath(); cx.arc(puck.x, puck.y, PR, 0, 7); cx.fill(); cx.strokeStyle = '#5CE1FF'; cx.lineWidth = 3; cx.beginPath(); cx.arc(puck.x, puck.y, PR - 6, 0, 7); cx.stroke();
+      for (const [m, c] of [[bot, '#FF5D73'], [me, window.META ? META.skin().col : '#5CC8FF']]) { cx.fillStyle = 'rgba(0,0,0,.18)'; cx.beginPath(); cx.arc(m.x, m.y + 5, MR, 0, 7); cx.fill(); cx.fillStyle = DC.shade(c, -.25); cx.beginPath(); cx.arc(m.x, m.y, MR, 0, 7); cx.fill(); cx.fillStyle = c; cx.beginPath(); cx.arc(m.x, m.y - 3, MR - 6, 0, 7); cx.fill(); cx.fillStyle = DC.shade(c, .3); cx.beginPath(); cx.arc(m.x, m.y - 5, MR * .45, 0, 7); cx.fill(); }
+      P.draw(cx);
+      cx.font = '700 64px Fredoka, system-ui'; cx.textAlign = 'right'; cx.textBaseline = 'middle'; cx.fillStyle = 'rgba(255,93,115,.35)'; cx.fillText(sBot, W - 24, H / 2 - 50); cx.fillStyle = 'rgba(92,200,255,.45)'; cx.fillText(sMe, W - 24, H / 2 + 50);
+      cx.textAlign = 'left'; cx.font = '700 15px Fredoka'; cx.fillStyle = '#FF5D73'; cx.fillText(`BOT LV ${lvl}`, 18, H / 2 - 18);
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 58 Mini Putt (inspired by mini golf games) ===== */
+DC.register({
+  id: 'miniputt', wide: true, cat: 'puzzle', isNew: true, name: 'Mini Putt', emoji: '⛳', color: '#5EE07A', tag: '9 holes of squishy mini golf',
+  how: 'Drag back from the ball and let go to putt. The longer the pull, the harder the hit. Avoid water, sand slows you down, boosters zoom. Fewer strokes = more points.',
+  create(api) {
+    const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#2E7D46' }), P = api.P, S = DC.sfx;
+    // each hole: start, cup, par, walls [x,y,w,h], water, sand, boost [x,y,w,h,dx,dy], movers [x,y,w,h,ax,ay,sp]
+    const HOLES = [
+      { s: [140, 270], c: [820, 270], par: 2, walls: [[420, 180, 30, 180]], water: [], sand: [], boost: [] },
+      { s: [120, 420], c: [840, 120], par: 3, walls: [[300, 0, 30, 360], [600, 180, 30, 360]], water: [], sand: [[640, 60, 140, 90]], boost: [] },
+      { s: [480, 470], c: [480, 80], par: 2, walls: [[330, 260, 300, 26]], water: [[200, 150, 120, 120], [640, 150, 120, 120]], sand: [], boost: [] },
+      { s: [100, 100], c: [860, 440], par: 3, walls: [[0, 200, 700, 26], [260, 340, 700, 26]], water: [], sand: [], boost: [[720, 60, 90, 120, 0, 1]] },
+      { s: [130, 270], c: [830, 270], par: 3, walls: [], water: [[380, 120, 200, 300]], sand: [], boost: [[230, 220, 110, 100, 1, 0]] },
+      { s: [480, 480], c: [480, 60], par: 3, walls: [], water: [], sand: [[300, 200, 360, 60]], boost: [], mov: [[300, 320, 120, 24, 1, 0, 180], [540, 140, 120, 24, -1, 0, 220]] },
+      { s: [100, 450], c: [880, 90], par: 4, walls: [[200, 300, 26, 240], [400, 0, 26, 300], [600, 240, 26, 300], [780, 0, 26, 240]], water: [], sand: [], boost: [] },
+      { s: [120, 270], c: [860, 270], par: 3, walls: [[460, 0, 40, 220], [460, 320, 40, 220]], water: [[700, 160, 60, 40], [700, 340, 60, 40]], sand: [[600, 230, 80, 80]], boost: [], mov: [[455, 220, 50, 100, 0, 1, 0]] },
+      { s: [100, 100], c: [480, 270], par: 4, walls: [[300, 120, 360, 22], [300, 400, 360, 22], [300, 120, 22, 200], [638, 220, 22, 202]], water: [], sand: [[400, 240, 60, 60]], boost: [[700, 60, 120, 80, 0, 1]] },
+    ];
+    let hi = 0, ball, strokes = 0, total = 0, points = 0, aim = null, state = 'aim', t = 0, cardT = 0, holeStrokes = [];
+    function load() { const h = HOLES[hi]; ball = { x: h.s[0], y: h.s[1], vx: 0, vy: 0, last: [h.s[0], h.s[1]] }; strokes = 0; state = 'aim'; (h.mov || []).forEach(m => m.t = 0); }
+    load();
+    const rects = () => { const h = HOLES[hi]; return [...h.walls, ...(h.mov || []).map(m => movPos(m))]; };
+    function movPos(m) { const o = Math.sin((m.t || 0) * (m[6] || 0) / 120) * 120; return [m[0] + o * m[4], m[1] + o * m[5], m[2], m[3]]; }
+    const inR = (x, y, r) => x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3];
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); if (state !== 'aim') return; const p = pt(e); aim = { x: p.x, y: p.y, cx: p.x, cy: p.y }; });
+    api.on(cv, 'pointermove', e => { if (aim) { const p = pt(e); aim.cx = p.x; aim.cy = p.y; } });
+    api.on(window, 'pointerup', () => {
+      if (!aim || state !== 'aim') { aim = null; return; }
+      const dx = aim.x - aim.cx, dy = aim.y - aim.cy, l = Math.hypot(dx, dy); aim = null;
+      if (l < 8) return; const pow = Math.min(l, 220) * 3.6; ball.vx = dx / l * pow; ball.vy = dy / l * pow; ball.last = [ball.x, ball.y]; strokes++; state = 'roll'; S.click(.8); S.thud(1.4);
+    });
+    function holeDone() {
+      const h = HOLES[hi], pts = Math.max(0, (h.par + 3 - strokes) * 10) + (strokes === 1 ? 50 : 0); points += pts; total += strokes; holeStrokes.push(strokes); api.score(points);
+      const name = strokes === 1 ? 'HOLE IN ONE!' : strokes <= h.par - 2 ? 'EAGLE!' : strokes === h.par - 1 ? 'BIRDIE!' : strokes === h.par ? 'PAR' : strokes === h.par + 1 ? 'BOGEY' : `+${strokes - h.par}`;
+      state = 'sunk'; cardT = 0; S.win(); if (strokes <= h.par) P.burst(h.c[0], h.c[1], DC.PALETTE, 50, 320); P.text(W / 2, H / 2 - 40, name, '#FFD34D', 48);
+      api.after(1800, () => { hi++; if (hi >= HOLES.length) { state = 'done'; api.end(points, { title: 'Round done! ⛳', msg: `${total} strokes over 9 holes (par ${HOLES.reduce((a, h) => a + h.par, 0)})` }); } else load(); });
+    }
+    api.loop((dt, now) => {
+      t += dt; const h = HOLES[hi] || HOLES[HOLES.length - 1]; (h.mov || []).forEach(m => m.t = (m.t || 0) + dt);
+      if (state === 'roll') {
+        const steps = 6;
+        for (let i = 0; i < steps; i++) {
+          const sdt = dt / steps; ball.x += ball.vx * sdt; ball.y += ball.vy * sdt;
+          let fr = .978; for (const r of h.sand) if (inR(ball.x, ball.y, r)) fr = .94;
+          for (const b of h.boost) if (inR(ball.x, ball.y, b)) { ball.vx += b[4] * 1400 * sdt; ball.vy += b[5] * 1400 * sdt; }
+          ball.vx *= Math.pow(fr, sdt * 60); ball.vy *= Math.pow(fr, sdt * 60);
+          if (ball.x < 30) { ball.x = 30; ball.vx *= -.8; S.tick(1.3); } if (ball.x > W - 30) { ball.x = W - 30; ball.vx *= -.8; S.tick(1.3); } if (ball.y < 30) { ball.y = 30; ball.vy *= -.8; S.tick(1.3); } if (ball.y > H - 30) { ball.y = H - 30; ball.vy *= -.8; S.tick(1.3); }
+          for (const r of rects()) { const nx = DC.clamp(ball.x, r[0], r[0] + r[2]), ny = DC.clamp(ball.y, r[1], r[1] + r[3]), dx = ball.x - nx, dy = ball.y - ny, d = Math.hypot(dx, dy); if (d < 10 && d > 0) { const ux = dx / d, uy = dy / d; ball.x = nx + ux * 10; ball.y = ny + uy * 10; const v = ball.vx * ux + ball.vy * uy; if (v < 0) { ball.vx -= 1.8 * v * ux; ball.vy -= 1.8 * v * uy; S.tick(1.1); } } }
+          for (const w of h.water) if (inR(ball.x, ball.y, w)) { S.splash(1); P.burst(ball.x, ball.y, ['#BDE8FF', '#5CC8FF'], 16, 180); strokes++; ball.x = ball.last[0]; ball.y = ball.last[1]; ball.vx = ball.vy = 0; P.text(ball.x, ball.y - 30, '+1 SPLASH', '#5CC8FF', 18); break; }
+          const dc = Math.hypot(ball.x - h.c[0], ball.y - h.c[1]), sp = Math.hypot(ball.vx, ball.vy);
+          if (dc < 16 && sp < 650) { ball.x = h.c[0]; ball.y = h.c[1]; ball.vx = ball.vy = 0; S.coin(1); holeDone(); break; }
+          if (dc < 40 && sp < 300) { ball.vx += (h.c[0] - ball.x) * 3 * sdt; ball.vy += (h.c[1] - ball.y) * 3 * sdt; }
+        }
+        if (state === 'roll' && Math.hypot(ball.vx, ball.vy) < 12) { ball.vx = ball.vy = 0; state = 'aim'; }
+      }
+      P.update(dt);
+      cx.save(); api.applyShake(cx, dt);
+      cx.fillStyle = '#245F36'; cx.fillRect(-10, -10, W + 20, H + 20);
+      cx.fillStyle = '#5EC26A'; DC.rr(cx, 20, 20, W - 40, H - 40, 26); cx.fill();
+      cx.fillStyle = 'rgba(255,255,255,.05)'; for (let x = 20; x < W - 20; x += 60) cx.fillRect(x, 20, 30, H - 40);
+      for (const s of h.sand) { cx.fillStyle = '#F2D88A'; DC.rr(cx, ...s, 20); cx.fill(); cx.fillStyle = 'rgba(0,0,0,.05)'; for (let i = 0; i < 20; i++) cx.fillRect(s[0] + (i * 37) % s[2], s[1] + (i * 23) % s[3], 2, 2); }
+      for (const w of h.water) { cx.fillStyle = '#4FB5F0'; DC.rr(cx, ...w, 16); cx.fill(); cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = 2; for (let i = 0; i < 3; i++) { cx.beginPath(); cx.moveTo(w[0] + 12, w[1] + 20 + i * w[3] / 3 + Math.sin(t * 2 + i) * 3); cx.quadraticCurveTo(w[0] + w[2] / 2, w[1] + 12 + i * w[3] / 3, w[0] + w[2] - 12, w[1] + 20 + i * w[3] / 3); cx.stroke(); } }
+      for (const b of h.boost) { cx.fillStyle = 'rgba(255,211,77,.35)'; DC.rr(cx, b[0], b[1], b[2], b[3], 10); cx.fill(); cx.fillStyle = '#FFD34D'; cx.font = '700 26px Fredoka'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; const ch = b[4] > 0 ? '»' : b[4] < 0 ? '«' : b[5] > 0 ? '⌄' : '⌃'; cx.fillText(ch, b[0] + b[2] / 2 + (b[4] * ((t * 40) % 20)), b[1] + b[3] / 2 + (b[5] * ((t * 40) % 20))); }
+      for (const r of rects()) { cx.fillStyle = '#7A4E2D'; DC.rr(cx, r[0], r[1] + 4, r[2], r[3], 6); cx.fill(); cx.fillStyle = '#B07A4A'; DC.rr(cx, r[0], r[1], r[2], r[3], 6); cx.fill(); }
+      cx.fillStyle = '#1A3A22'; cx.beginPath(); cx.arc(h.c[0], h.c[1], 15, 0, 7); cx.fill();
+      cx.strokeStyle = '#eee'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(h.c[0], h.c[1]); cx.lineTo(h.c[0], h.c[1] - 60); cx.stroke(); cx.fillStyle = '#FF5D73'; cx.beginPath(); cx.moveTo(h.c[0], h.c[1] - 60); cx.lineTo(h.c[0] + 30 + Math.sin(t * 4) * 3, h.c[1] - 50); cx.lineTo(h.c[0], h.c[1] - 40); cx.fill();
+      if (aim) { const dx = aim.x - aim.cx, dy = aim.y - aim.cy, l = Math.min(220, Math.hypot(dx, dy)), a = Math.atan2(dy, dx); cx.strokeStyle = `hsl(${120 - l / 220 * 120},90%,60%)`; cx.lineWidth = 5; cx.setLineDash([8, 8]); cx.beginPath(); cx.moveTo(ball.x, ball.y); cx.lineTo(ball.x + Math.cos(a) * l * 1.2, ball.y + Math.sin(a) * l * 1.2); cx.stroke(); cx.setLineDash([]); }
+      if (state !== 'sunk' && state !== 'done') { cx.fillStyle = 'rgba(0,0,0,.25)'; cx.beginPath(); cx.ellipse(ball.x + 2, ball.y + 4, 10, 6, 0, 0, 7); cx.fill(); cx.fillStyle = window.META ? META.skin().col : '#fff'; cx.beginPath(); cx.arc(ball.x, ball.y, 10, 0, 7); cx.fill(); cx.fillStyle = 'rgba(255,255,255,.7)'; cx.beginPath(); cx.arc(ball.x - 3, ball.y - 3, 3.5, 0, 7); cx.fill(); }
+      P.draw(cx);
+      cx.fillStyle = 'rgba(26,16,48,.6)'; DC.rr(cx, W / 2 - 170, 26, 340, 36, 12); cx.fill();
+      cx.fillStyle = '#fff'; cx.font = '700 18px Fredoka, system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillText(`Hole ${Math.min(hi + 1, 9)}/9 · Par ${h.par} · Strokes ${strokes} · ${points} pts`, W / 2, 44);
+      if (hi === 0 && strokes === 0 && state === 'aim') { cx.font = '600 18px Fredoka'; cx.fillText('Drag back from anywhere and let go to putt', W / 2, H - 46); }
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 59 Lob Tanks (inspired by turn-based artillery games) ===== */
+DC.register({
+  id: 'lobtanks', wide: true, cat: 'action', isNew: true, name: 'Lob Tanks', emoji: '🪖', color: '#8BD45A', tag: 'Aim, mind the wind, boom',
+  how: 'Your turn: drag back from your tank to set angle and power, let go to fire. Watch the wind arrow. Shots blow holes in the ground. Beat a bot to face a sharper one.',
+  create(api) {
+    const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#8FD3FF' }), P = api.P, S = DC.sfx;
+    let ground, tanks, turn, shell, wind, state, t = 0, aim = null, round = 0, wins = 0, dealt = 0, botErr = 1, msg = '', msgT = 0, wait = 0;
+    function newRound() {
+      round++; ground = new Float32Array(W); const a = DC.rand(0, 6), b = DC.rand(0, 6), base = DC.rand(330, 380);
+      for (let x = 0; x < W; x++) ground[x] = base + Math.sin(x * .006 + a) * 60 + Math.sin(x * .017 + b) * 25 + Math.sin(x * .002) * 40;
+      const p1 = DC.randi(80, 220), p2 = DC.randi(W - 220, W - 80);
+      tanks = [{ x: p1, hp: 100, ang: -.9, pow: 520, col: window.META ? META.skin().col : '#5CC8FF', me: true }, { x: p2, hp: 100 + round * 10, max: 100 + round * 10, ang: -Math.PI + .9, pow: 520, col: '#FF5D73' }];
+      tanks[0].max = 100; turn = 0; shell = null; wind = DC.rand(-60, 60) * (1 + round * .15); state = 'aim'; botErr = Math.max(.15, 1 - round * .15);
+      msg = `ROUND ${round}`; msgT = 1.4;
+    }
+    newRound();
+    const gy = x => ground[DC.clamp(Math.round(x), 0, W - 1)];
+    const tankY = tk => gy(tk.x) - 10;
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); if (state !== 'aim' || turn !== 0) return; aim = pt(e); });
+    api.on(cv, 'pointermove', e => { if (!aim) return; const p = pt(e), tk = tanks[0], dx = aim.x - p.x, dy = aim.y - p.y; tk.ang = Math.atan2(Math.min(-5, dy), dx); tk.pow = DC.clamp(Math.hypot(dx, dy) * 4.2, 150, 900); });
+    api.on(window, 'pointerup', () => { if (aim && state === 'aim' && turn === 0) { aim = null; fire(tanks[0]); } aim = null; });
+    api.on(window, 'keydown', e => { if (state !== 'aim' || turn !== 0) return; const tk = tanks[0]; if (e.code === 'ArrowLeft') tk.ang = Math.max(-Math.PI + .05, tk.ang - .04); if (e.code === 'ArrowRight') tk.ang = Math.min(-.05, tk.ang + .04); if (e.code === 'ArrowUp') tk.pow = Math.min(900, tk.pow + 15); if (e.code === 'ArrowDown') tk.pow = Math.max(150, tk.pow - 15); if (e.code === 'Space') { e.preventDefault(); fire(tk); } });
+    function fire(tk) { const y = tankY(tk) - 12; shell = { x: tk.x + Math.cos(tk.ang) * 26, y: y + Math.sin(tk.ang) * 26, vx: Math.cos(tk.ang) * tk.pow, vy: Math.sin(tk.ang) * tk.pow, from: tk, trail: [] }; state = 'fly'; S.bigpop(.5); S.thud(.7); api.shake(3); }
+    function simulate(ang, pow, from) { let x = from.x + Math.cos(ang) * 26, y = tankY(from) - 12 + Math.sin(ang) * 26, vx = Math.cos(ang) * pow, vy = Math.sin(ang) * pow; for (let i = 0; i < 600; i++) { vx += wind * .016; vy += 500 * .016; x += vx * .016; y += vy * .016; if (x < 0 || x >= W || y > gy(x)) return x; } return x; }
+    function botTurn() {
+      const tk = tanks[1], target = tanks[0].x; let best = null, bd = 1e9;
+      for (let i = 0; i < 60; i++) { const ang = -Math.PI + DC.rand(.35, 1.3), pow = DC.rand(250, 880), x = simulate(ang, pow, tk), d = Math.abs(x - target); if (d < bd) { bd = d; best = [ang, pow]; } }
+      tk.ang = best[0] + DC.rand(-.06, .06) * botErr; tk.pow = best[1] * (1 + DC.rand(-.08, .08) * botErr);
+      fire(tk);
+    }
+    function boom(x, y) {
+      const R = 38; S.bigpop(.7); S.thud(.6); api.shake(10); P.burst(x, y, ['#FFD34D', '#FF8A4C', '#5A3B2A', '#fff'], 40, 320);
+      for (let i = Math.max(0, Math.floor(x - R)); i < Math.min(W, x + R); i++) { const h = Math.sqrt(R * R - (i - x) ** 2); if (ground[i] < y + h) ground[i] = Math.max(ground[i], y + h); }
+      for (const tk of tanks) { const d = Math.hypot(tk.x - x, tankY(tk) - y); if (d < 70) { const dmg = Math.round((1 - d / 70) * 45 + 5); tk.hp = Math.max(0, tk.hp - dmg); P.text(tk.x, tankY(tk) - 40, `-${dmg}`, '#FF5D73', 22); if (!tk.me) { dealt += dmg; api.score(dealt + wins * 200); } } }
+    }
+    api.loop((dt, now) => {
+      t += dt; msgT = Math.max(0, msgT - dt);
+      if (state === 'fly' && shell) {
+        for (let i = 0; i < 3; i++) {
+          const s = dt / 3; shell.vx += wind * s; shell.vy += 500 * s; shell.x += shell.vx * s; shell.y += shell.vy * s;
+          shell.trail.push([shell.x, shell.y]); if (shell.trail.length > 40) shell.trail.shift();
+          const hitTank = tanks.find(tk => tk !== shell.from && Math.hypot(tk.x - shell.x, tankY(tk) - 8 - shell.y) < 18);
+          if (shell.x < -50 || shell.x > W + 50 || shell.y > H + 50) { shell = null; break; }
+          if (hitTank || (shell.x >= 0 && shell.x < W && shell.y > gy(shell.x))) { boom(shell.x, shell.y); shell = null; break; }
+        }
+        if (!shell) {
+          state = 'wait'; wait = .9;
+          if (tanks[1].hp <= 0) { wins++; S.win(); msg = 'BOT DOWN!'; msgT = 1.6; state = 'next'; wait = 2; api.score(dealt + wins * 200); }
+          else if (tanks[0].hp <= 0) { state = 'over'; S.lose(); api.after(1200, () => api.end(dealt + wins * 200, { title: 'Tank down', msg: `Beat ${wins} bot${wins === 1 ? '' : 's'} · ${dealt} damage dealt` })); }
+        }
+      }
+      if (state === 'wait') { wait -= dt; if (wait <= 0) { turn = 1 - turn; wind = DC.clamp(wind + DC.rand(-25, 25), -140, 140); state = 'aim'; if (turn === 1) { wait = .7; state = 'botaim'; } } }
+      if (state === 'botaim') { wait -= dt; if (wait <= 0) botTurn(); }
+      if (state === 'next') { wait -= dt; if (wait <= 0) newRound(); }
+      P.update(dt);
+      cx.save(); api.applyShake(cx, dt);
+      const sky = cx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#5CB8F0'); sky.addColorStop(1, '#D8F0FF'); cx.fillStyle = sky; cx.fillRect(-10, -10, W + 20, H + 20);
+      cx.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 0; i < 5; i++) { const x = ((i * 230 + t * wind * .3) % (W + 200) + W + 200) % (W + 200) - 100; cx.beginPath(); cx.ellipse(x, 70 + i * 20, 60, 16, 0, 0, 7); cx.ellipse(x + 30, 60 + i * 20, 40, 16, 0, 0, 7); cx.fill(); }
+      cx.fillStyle = '#6BBF59'; cx.beginPath(); cx.moveTo(0, H); for (let x = 0; x < W; x += 3) cx.lineTo(x, ground[x]); cx.lineTo(W, H); cx.fill();
+      cx.fillStyle = '#8B5A3C'; cx.beginPath(); cx.moveTo(0, H); for (let x = 0; x < W; x += 3) cx.lineTo(x, ground[x] + 14); cx.lineTo(W, H); cx.fill();
+      for (const tk of tanks) {
+        if (tk.hp <= 0) continue; const y = tankY(tk);
+        cx.save(); cx.translate(tk.x, y);
+        cx.strokeStyle = '#3B2A70'; cx.lineWidth = 7; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(0, -10); cx.lineTo(Math.cos(tk.ang) * 28, -10 + Math.sin(tk.ang) * 28); cx.stroke();
+        cx.fillStyle = DC.shade(tk.col, -.25); DC.rr(cx, -22, -4, 44, 14, 7); cx.fill(); cx.fillStyle = tk.col; DC.rr(cx, -18, -16, 36, 16, 8); cx.fill(); cx.beginPath(); cx.arc(0, -14, 11, Math.PI, 0); cx.fill();
+        cx.fillStyle = '#2A1630'; for (let i = -2; i <= 2; i++) { cx.beginPath(); cx.arc(i * 8, 4, 3, 0, 7); cx.fill(); }
+        cx.restore();
+        cx.fillStyle = 'rgba(0,0,0,.35)'; cx.fillRect(tk.x - 26, y - 46, 52, 7); cx.fillStyle = tk.hp / tk.max < .3 ? '#FF5D73' : '#5EE07A'; cx.fillRect(tk.x - 26, y - 46, 52 * tk.hp / tk.max, 7);
+        if (tk.me && window.META) META.drawHat(cx, tk.x, y - 14, 14);
+      }
+      if (state === 'aim' && turn === 0) { const tk = tanks[0]; let x = tk.x + Math.cos(tk.ang) * 26, y = tankY(tk) - 12 + Math.sin(tk.ang) * 26, vx = Math.cos(tk.ang) * tk.pow, vy = Math.sin(tk.ang) * tk.pow; cx.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 26; i++) { for (let k = 0; k < 3; k++) { vx += wind * .016 * 0; vy += 500 * .016; x += vx * .016; y += vy * .016; } cx.beginPath(); cx.arc(x, y, 3 - i * .08, 0, 7); cx.fill(); } }
+      if (shell) { shell.trail.forEach((p, i) => { cx.fillStyle = `rgba(255,255,255,${i / shell.trail.length * .6})`; cx.beginPath(); cx.arc(p[0], p[1], 3, 0, 7); cx.fill(); }); cx.fillStyle = '#1A1030'; cx.beginPath(); cx.arc(shell.x, shell.y, 6, 0, 7); cx.fill(); }
+      P.draw(cx);
+      cx.fillStyle = 'rgba(26,16,48,.7)'; DC.rr(cx, W / 2 - 90, 14, 180, 40, 12); cx.fill();
+      cx.fillStyle = '#fff'; cx.font = '700 15px Fredoka'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('WIND', W / 2, 26);
+      const wl = wind / 140 * 60; cx.strokeStyle = '#FFD34D'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(W / 2 - wl, 42); cx.lineTo(W / 2 + wl, 42); cx.lineTo(W / 2 + wl - Math.sign(wl) * 8, 36); cx.moveTo(W / 2 + wl, 42); cx.lineTo(W / 2 + wl - Math.sign(wl) * 8, 48); cx.stroke();
+      cx.textAlign = 'left'; cx.font = '700 20px Fredoka'; cx.fillStyle = '#1A1030'; cx.fillText(`${dealt + wins * 200} pts · Round ${round}`, 16, 32);
+      cx.textAlign = 'right'; cx.fillText(turn === 0 && state === 'aim' ? `Your turn · power ${Math.round(tanks[0].pow / 9)}%` : state === 'botaim' || (turn === 1 && state === 'fly') ? 'Bot is aiming…' : '', W - 16, 32);
+      if (msgT) { cx.textAlign = 'center'; cx.font = '700 46px Fredoka, system-ui'; cx.globalAlpha = Math.min(1, msgT * 2); cx.lineWidth = 8; cx.strokeStyle = 'rgba(0,0,0,.4)'; cx.strokeText(msg, W / 2, H / 2 - 60); cx.fillStyle = '#FFD34D'; cx.fillText(msg, W / 2, H / 2 - 60); cx.globalAlpha = 1; }
+      if (round === 1 && state === 'aim' && turn === 0 && t < 6) { cx.textAlign = 'center'; cx.font = '600 18px Fredoka'; cx.fillStyle = '#1A1030'; cx.fillText('Drag back from anywhere and let go to fire (or arrows + Space)', W / 2, H - 24); }
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 60 Tower Stack (inspired by isometric block stacking games) ===== */
+DC.register({
+  id: 'towerstack', cat: 'arcade', isNew: true, name: 'Tower Stack', emoji: '🧱', color: '#5CC8FF', tag: 'Stack it to the clouds',
+  how: 'Tap, click or Space to drop the sliding block. Whatever hangs off gets chopped. Land 3 perfect drops in a row and the block grows back.',
+  create(api) {
+    const W = 480, H = 720, { cx, cv } = api.canvas(W, H, { bg: '#1E2A4A' }), P = api.P, S = DC.sfx;
+    const HB = 26, C30 = Math.cos(Math.PI / 6), S30 = Math.sin(Math.PI / 6);
+    let stack = [{ x: 0, z: 0, w: 150, d: 150, y: 0, hue: 200 }], cur, axis = 'x', dir = 1, speed = 210, cam = 0, score = 0, perfect = 0, state = 'ready', t = 0, chips = [], hue = 200;
+    function spawn() { const top = stack[stack.length - 1]; hue = (hue + 7) % 360; cur = { x: top.x, z: top.z, w: top.w, d: top.d, y: top.y + 1, hue }; if (axis === 'x') cur.x = -220; else cur.z = -220; dir = 1; speed = Math.min(420, 210 + score * 5); }
+    spawn();
+    const iso = (x, y, z) => ({ x: W / 2 + (x - z) * C30, y: 470 + (x + z) * S30 - y * HB + cam });
+    function box(b, alpha = 1) {
+      const top = [iso(b.x, b.y + 1, b.z), iso(b.x + b.w, b.y + 1, b.z), iso(b.x + b.w, b.y + 1, b.z + b.d), iso(b.x, b.y + 1, b.z + b.d)];
+      const bot = [iso(b.x, b.y, b.z), iso(b.x + b.w, b.y, b.z), iso(b.x + b.w, b.y, b.z + b.d), iso(b.x, b.y, b.z + b.d)];
+      cx.globalAlpha = alpha;
+      cx.fillStyle = `hsl(${b.hue},70%,48%)`; cx.beginPath(); cx.moveTo(top[1].x, top[1].y); cx.lineTo(top[2].x, top[2].y); cx.lineTo(bot[2].x, bot[2].y); cx.lineTo(bot[1].x, bot[1].y); cx.fill();
+      cx.fillStyle = `hsl(${b.hue},70%,38%)`; cx.beginPath(); cx.moveTo(top[2].x, top[2].y); cx.lineTo(top[3].x, top[3].y); cx.lineTo(bot[3].x, bot[3].y); cx.lineTo(bot[2].x, bot[2].y); cx.fill();
+      cx.fillStyle = `hsl(${b.hue},75%,62%)`; cx.beginPath(); top.forEach((p, i) => i ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)); cx.fill();
+      cx.globalAlpha = 1;
+    }
+    function place() {
+      if (state === 'over') return; if (state === 'ready') { state = 'play'; return; }
+      const top = stack[stack.length - 1], k = axis === 'x' ? 'x' : 'z', s = axis === 'x' ? 'w' : 'd';
+      const delta = cur[k] - top[k], over = Math.abs(delta);
+      if (over >= top[s]) { state = 'over'; chips.push({ ...cur, vy: 0, vy2: 0, rot: 0 }); S.lose(); api.shake(10); api.after(1100, () => api.end(score, { msg: `${score} blocks high` })); return; }
+      if (over < 5) { cur[k] = top[k]; perfect++; S.ding(1 + Math.min(perfect, 10) * .06); P.ring(W / 2, iso(cur.x + cur.w / 2, cur.y + 1, cur.z + cur.d / 2).y, '#fff', 20, 260, .4);
+        if (perfect >= 3) { const g = Math.min(14, 160 - cur[s]); if (g > 0) { cur[s] += g; cur[k] -= g / 2; } } }
+      else {
+        perfect = 0; const keep = top[s] - over, chip = { ...cur, vy: 0, fall: 0 };
+        if (delta > 0) { chip[k] = top[k] + top[s]; chip[s] = over; cur[s] = keep; } else { chip[k] = cur[k]; chip[s] = over; cur[k] = top[k]; cur[s] = keep; }
+        chips.push(chip); S.slice(1.2);
+      }
+      S.thud(1.2 + Math.min(score, 30) * .02); stack.push(cur); score++; api.score(score); axis = axis === 'x' ? 'z' : 'x'; spawn();
+    }
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); place(); });
+    api.on(window, 'keydown', e => { if (e.code === 'Space') { e.preventDefault(); place(); } });
+    api.loop((dt, now) => {
+      t += dt;
+      if (state === 'play') { const k = axis === 'x' ? 'x' : 'z'; cur[k] += dir * speed * dt; if (cur[k] > 220) dir = -1; if (cur[k] < -220) dir = 1; }
+      cam = DC.lerp(cam, Math.max(0, stack.length - 6) * HB, Math.min(1, dt * 3));
+      for (const c of chips) { c.fall = (c.fall || 0) + dt; c.y -= c.fall * dt * 14; }
+      chips = chips.filter(c => c.fall < 2.5);
+      P.update(dt);
+      cx.save(); api.applyShake(cx, dt);
+      const bg = cx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, `hsl(${(hue + 180) % 360},45%,22%)`); bg.addColorStop(1, `hsl(${(hue + 200) % 360},50%,38%)`); cx.fillStyle = bg; cx.fillRect(-10, -10, W + 20, H + 20);
+      const vis = stack.slice(Math.max(0, stack.length - 30));
+      for (const b of vis) box(b);
+      if (state !== 'over') box(cur); for (const c of chips) box(c, Math.max(0, 1 - c.fall / 2.5));
+      P.draw(cx);
+      cx.fillStyle = '#fff'; cx.font = '700 64px Fredoka, system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(score, W / 2, 90);
+      if (perfect >= 2 && state === 'play') { cx.font = '700 20px Fredoka'; cx.fillStyle = '#FFD34D'; cx.fillText(`PERFECT ×${perfect}`, W / 2, 140); }
+      if (state === 'ready') { cx.font = '600 22px Fredoka'; cx.fillStyle = '#fff'; cx.globalAlpha = .6 + Math.sin(t * 5) * .4; cx.fillText('Tap to start · tap to drop', W / 2, H - 80); cx.globalAlpha = 1; }
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 61 Number Nine (inspired by classic number-place puzzles) ===== */
+DC.register({
+  id: 'numbernine', cat: 'puzzle', isNew: true, name: 'Number Nine', emoji: '🔢', color: '#B98CFF', tag: 'Fill the 9×9 grid',
+  how: 'Every row, column and 3×3 box needs 1–9 once. Tap a cell, then a number (or type it). ✏️ toggles notes. 3 mistakes and it\'s over. Faster solves score more.',
+  create(api) {
+    const S = DC.sfx, st = api.stage; st.style.padding = '6px';
+    const diff = DC.store.get('n9_diff', 'easy'), HOLES = { easy: 38, medium: 47, hard: 53 }[diff];
+    // generate a full solution then remove cells
+    const sol = Array(81).fill(0);
+    const ok = (g, i, n) => { const r = Math.floor(i / 9), c = i % 9, br = r - r % 3, bc = c - c % 3; for (let k = 0; k < 9; k++) if (g[r * 9 + k] === n || g[k * 9 + c] === n || g[(br + Math.floor(k / 3)) * 9 + bc + k % 3] === n) return false; return true; };
+    (function fill(i) { if (i === 81) return true; const ns = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - .5); for (const n of ns) if (ok(sol, i, n)) { sol[i] = n; if (fill(i + 1)) return true; sol[i] = 0; } return false; })(0);
+    const giv = sol.slice(); [...Array(81).keys()].sort(() => Math.random() - .5).slice(0, HOLES).forEach(i => giv[i] = 0);
+    const cur = giv.slice(), notes = Array.from({ length: 81 }, () => new Set());
+    let sel = giv.findIndex(v => !v), noteMode = false, mistakes = 0, t0 = performance.now(), done = false;
+    const root = document.createElement('div'); root.className = 'n9';
+    root.innerHTML = `<style>
+      .n9{width:min(460px,100%);height:100%;display:flex;flex-direction:column;align-items:center;gap:10px;user-select:none;-webkit-user-select:none}
+      .n9 .top{display:flex;gap:8px;align-items:center;width:100%;justify-content:space-between;font-weight:600;color:var(--muted)}
+      .n9 .top button{border:2px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:4px 10px;font-weight:600;font-size:13px}
+      .n9 .top button.on{background:var(--yellow);color:#2B1A00;border-color:var(--yellow)}
+      .n9 .g{display:grid;grid-template-columns:repeat(9,1fr);width:100%;aspect-ratio:1;max-height:calc(100% - 150px);background:#4A3F86;border:3px solid #4A3F86;border-radius:14px;overflow:hidden;gap:1px}
+      .n9 .c{background:var(--panel);display:grid;place-items:center;font-size:clamp(16px,5vw,26px);font-weight:700;position:relative;cursor:pointer}
+      .n9 .c.bx{border-right:2px solid #4A3F86}.n9 .c.by{border-bottom:2px solid #4A3F86}
+      .n9 .c.gv{color:#C9BEF0}.n9 .c.us{color:#5CE1FF}.n9 .c.bad{color:#FF5D73;animation:n9s .3s}
+      .n9 .c.hl{background:#2A2254}.n9 .c.same{background:#3B2F78}.n9 .c.sel{background:#5B48A8}
+      .n9 .c .nt{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font-size:clamp(7px,2vw,10px);color:#A99CD6;font-weight:600;line-height:1}
+      .n9 .c .nt i{font-style:normal;display:grid;place-items:center}
+      @keyframes n9s{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+      .n9 .pad{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;width:100%}
+      .n9 .pad button{height:52px;border:0;border-radius:12px;background:#4A3F86;color:#fff;font-weight:700;font-size:22px;box-shadow:0 3px 0 #251C52}
+      .n9 .pad button:active{transform:translateY(2px);box-shadow:0 1px 0 #251C52}
+      .n9 .pad button.gone{opacity:.25}
+      .n9 .row2{display:flex;gap:6px;width:100%}.n9 .row2 button{flex:1;height:42px;border:2px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);font-weight:700}
+      .n9 .row2 button.on{background:var(--pink);border-color:var(--pink)}
+    </style>
+    <div class="top"><span class="tm">0:00</span><span>${['easy', 'medium', 'hard'].map(d => `<button data-d="${d}" class="${d === diff ? 'on' : ''}">${d[0].toUpperCase() + d.slice(1)}</button>`).join(' ')}</span><span class="mk">❌ 0/3</span></div>
+    <div class="g"></div><div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-n="${n}">${n}</button>`).join('')}</div>
+    <div class="row2"><button data-a="note">✏️ Notes</button><button data-a="erase">⌫ Erase</button><button data-a="hint">💡 Hint</button></div>`;
+    st.appendChild(root);
+    const g = root.querySelector('.g');
+    g.innerHTML = Array.from({ length: 81 }, (_, i) => `<div class="c${i % 9 === 2 || i % 9 === 5 ? ' bx' : ''}${Math.floor(i / 9) === 2 || Math.floor(i / 9) === 5 ? ' by' : ''}" data-i="${i}"></div>`).join('');
+    const cells = [...g.children];
+    function render() {
+      const sr = Math.floor(sel / 9), sc = sel % 9, sv = cur[sel];
+      cells.forEach((el, i) => {
+        const r = Math.floor(i / 9), c = i % 9, v = cur[i];
+        el.classList.toggle('gv', !!giv[i]); el.classList.toggle('us', !giv[i] && !!v);
+        el.classList.toggle('sel', i === sel); el.classList.toggle('hl', i !== sel && (r === sr || c === sc || (Math.floor(r / 3) === Math.floor(sr / 3) && Math.floor(c / 3) === Math.floor(sc / 3))));
+        el.classList.toggle('same', i !== sel && sv && v === sv);
+        el.innerHTML = v ? v : notes[i].size ? `<span class="nt">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<i>${notes[i].has(n) ? n : ''}</i>`).join('')}</span>` : '';
+      });
+      root.querySelectorAll('.pad [data-n]').forEach(b => b.classList.toggle('gone', cur.filter(v => v === +b.dataset.n).length >= 9));
+      root.querySelector('.mk').textContent = `❌ ${mistakes}/3`;
+      root.querySelector('[data-a=note]').classList.toggle('on', noteMode);
+    }
+    function input(n) {
+      if (done || sel < 0 || giv[sel]) return;
+      if (noteMode) { notes[sel].has(n) ? notes[sel].delete(n) : notes[sel].add(n); S.tick(1.3); render(); return; }
+      if (sol[sel] === n) {
+        cur[sel] = n; notes[sel].clear(); S.pop(1 + n * .05);
+        const r = Math.floor(sel / 9), c = sel % 9; for (let k = 0; k < 9; k++) { notes[r * 9 + k].delete(n); notes[k * 9 + c].delete(n); }
+        const lines = [[...Array(9)].map((_, k) => r * 9 + k), [...Array(9)].map((_, k) => k * 9 + c)];
+        if (lines.some(l => l.every(i => cur[i]))) S.ding(1.4);
+        if (cur.every((v, i) => v === sol[i])) win();
+      } else { mistakes++; S.buzz(); const el = cells[sel]; el.textContent = n; el.classList.add('bad'); setTimeout(() => { el.classList.remove('bad'); render(); }, 450); if (mistakes >= 3) { done = true; api.after(600, () => api.end(0, { title: 'Too many mistakes', msg: 'Try again, you got this' })); } return; }
+      render();
+    }
+    function win() { done = true; const secs = (performance.now() - t0) / 1000, mult = { easy: 1, medium: 2, hard: 3 }[diff]; const sc = Math.max(50, Math.round((1800 - Math.min(1700, secs)) * mult / 2) - mistakes * 50); S.win(); api.after(500, () => api.end(sc, { title: 'Solved! 🎉', msg: `${diff} in ${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')} · ${mistakes} mistake${mistakes === 1 ? '' : 's'}` })); }
+    api.on(g, 'pointerdown', e => { const c = e.target.closest('[data-i]'); if (!c) return; sel = +c.dataset.i; S.tick(1.6); render(); });
+    api.on(root.querySelector('.pad'), 'pointerdown', e => { const b = e.target.closest('[data-n]'); if (b) { e.preventDefault(); input(+b.dataset.n); } });
+    api.on(root.querySelector('.row2'), 'pointerdown', e => {
+      const b = e.target.closest('[data-a]'); if (!b) return; e.preventDefault();
+      if (b.dataset.a === 'note') { noteMode = !noteMode; S.click(1.2); }
+      if (b.dataset.a === 'erase' && !giv[sel] && cur[sel] !== sol[sel]) { notes[sel].clear(); }
+      if (b.dataset.a === 'hint' && !done) { const empty = cur.map((v, i) => v ? -1 : i).filter(i => i >= 0); const i = !cur[sel] && !giv[sel] ? sel : DC.pick(empty); if (i != null && i >= 0) { sel = i; cur[i] = sol[i]; notes[i].clear(); mistakes = Math.min(2, mistakes); t0 -= 30000; S.ding(1.2); if (cur.every((v, k) => v === sol[k])) win(); } }
+      render();
+    });
+    api.on(root.querySelector('.top'), 'click', e => { const b = e.target.closest('[data-d]'); if (!b || b.dataset.d === diff) return; DC.store.set('n9_diff', b.dataset.d); S.click(1); location.hash = '#/'; setTimeout(() => location.hash = '#/play/numbernine', 30); });
+    api.on(window, 'keydown', e => {
+      if (/^[1-9]$/.test(e.key)) input(+e.key);
+      else if (e.key === 'Backspace' || e.key === 'Delete') { notes[sel].clear(); render(); }
+      else if (e.key.startsWith('Arrow')) { e.preventDefault(); const d = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key]; sel = (sel + d + 81) % 81; render(); }
+      else if (e.key === 'n' || e.key === 'N') { noteMode = !noteMode; render(); }
+    });
+    api.every(1000, () => { if (done) return; const s = Math.floor((performance.now() - t0) / 1000); root.querySelector('.tm').textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; });
+    render();
+  }
+});
+
 
 /* ================= drircade i18n: EN <-> PT switch ================= */
 (() => {
@@ -6180,10 +6622,12 @@ DC.register({
   document.documentElement.lang = lang === 'pt' ? 'pt-PT' : 'en';
   DC.setLang = l => { DC.store.set('lang', l); location.reload(); };
   if (lang !== 'pt') return;
-  const D = {"Drop fruit, merge into melons": "Larga fruta, junta até à melancia", "Move with the mouse, your finger or ← →, then tap / Space to drop. Two of the same fruit touching merge into a bigger one. Don't let the pile go over the red line.": "Mexe com o rato, o dedo ou ← → e toca / Espaço para largar. Duas frutas iguais a tocar juntam-se numa maior. Não deixes a pilha passar a linha vermelha.", "Aim, match 3, drop the rest": "Aponta, junta 3, deixa cair o resto", "Aim with the mouse or your finger and let go (or click) to shoot. Bounce off the walls. Hit 3+ of the same colour to pop them, anything left hanging falls for bonus points. Every few shots a new row pushes down.": "Aponta com o rato ou o dedo e larga (ou clica) para disparar. Faz ricochete nas paredes. Acerta em 3+ da mesma cor para as rebentar, o que ficar pendurado cai para pontos extra. A cada poucos tiros desce uma fila nova.", "Only pass your own colour": "Só passas pela tua cor", "Tap, click or Space to hop up. You can only pass through the part that matches your colour. Rainbow orbs change your colour, stars are points.": "Toca, clica ou Espaço para saltar. Só podes passar pela parte da tua cor. As bolas arco-íris mudam a tua cor, as estrelas dão pontos.", "Jump cacti, duck birds": "Salta catos, baixa-te dos pássaros", "Space / ↑ / tap to jump (hold for higher), ↓ or swipe down to duck. Dodge cacti and birds. It gets faster, and night falls every 700m.": "Espaço / ↑ / toque para saltar (mantém para saltar mais), ↓ ou deslizar para baixo para te baixares. Foge dos catos e pássaros. Fica mais rápido e anoitece a cada 700m.", "Dodge trains, grab coins": "Foge dos comboios, apanha moedas", "Swipe or use the arrows: ← → switch lanes, ↑ jump, ↓ roll. Jump low barriers, roll under high ones, switch lanes to dodge trains. Grab coins and 🧲 magnets.": "Desliza ou usa as setas: ← → muda de linha, ↑ salta, ↓ rebola. Salta as barreiras baixas, rebola por baixo das altas, muda de linha para fugir dos comboios. Apanha moedas e 🧲 ímanes.", "Loop out, claim the map": "Sai, dá a volta, conquista o mapa", "Steer with arrows / WASD or swipe. Leave your zone to draw a trail, come back to claim everything inside. If anyone touches your trail you are out, so cut the bots' trails first!": "Vira com as setas / WASD ou desliza. Sai da tua zona para desenhar um rasto e volta para ficar com tudo o que está dentro. Se alguém tocar no teu rasto, estás fora, por isso corta primeiro o dos bots!", "Bomb the bots, last one standing": "Rebenta os bots, ganha o último de pé", "Arrows / WASD to move (or swipe), Space / B or the 💣 button to drop a bomb. Blow up crates for power-ups: 🔥 range, 💣 more bombs, 👟 speed. Be the last one standing to win the round.": "Setas / WASD para andar, Espaço / B ou o botão 💣 para largar uma bomba. Rebenta caixas para power-ups: 🔥 alcance, 💣 mais bombas, 👟 velocidade. Sê o último de pé para ganhar a ronda.", "Spin the tower, drop the ball": "Roda a torre, deixa a bola cair", "Drag left / right (or ← →) to spin the tower. The ball bounces on its own: line up the gaps to fall through. Never land on red. Fall through 3 floors in a row to go fireball and smash anything.": "Arrasta para a esquerda / direita (ou ← →) para rodar a torre. A bola salta sozinha: alinha os buracos para cair. Nunca caias no vermelho. Cai 3 andares seguidos para virar bola de fogo e partir tudo.","Backgrounds": "Fundos", "level up & achievements": "sobe de nível e conquistas", "Night": "Noite", "Candy": "Doce", "Ocean": "Oceano", "Sunset": "Pôr do sol", "Polka": "Bolinhas", "Hype Stripes": "Riscas", "Galaxy": "Galáxia", "Golden": "Dourado", "World Record": "Recorde mundial", "On Fire": "Em chamas", "Language": "Idioma","10-level platformer": "Plataformas com 10 níveis", "Grab every bubble, button and jelly to open the door. ← → / A D move, Space jumps. Full runs from level 1 save your best time.": "Apanha todas as bolhas, botões e gelatinas para abrir a porta. ← → / A D para andar, Espaço para saltar. Corridas completas desde o nível 1 guardam o teu melhor tempo.", "Pop it all in 30s": "Rebenta tudo em 30s", "Tap or drag across the bubbles to pop them. Keep a streak going for bonus points. Gold bubbles give +2 seconds.": "Toca ou arrasta pelas bolhas para as rebentar. Mantém a sequência para pontos extra. Bolhas douradas dão +2 segundos.", "Falling sand toy": "Brinquedo de areia", "Pick a material and paint. Sand piles, water flows, fire burns wood and plants, water puts fire out.": "Escolhe um material e pinta. A areia amontoa, a água corre, o fogo queima madeira e plantas, a água apaga o fogo.", "How round can you draw?": "Quão redondo consegues desenhar?", "Draw one circle around the dot without lifting your finger. The rounder it is, the higher your score.": "Desenha um círculo à volta do ponto sem levantar o dedo. Quanto mais redondo, maior a pontuação.", "Stack wobbly jelly high": "Empilha gelatina tremida", "Tap (or Space) to drop the sliding jelly. Whatever hangs over gets sliced off. Perfect drops keep it wide!": "Toca (ou Espaço) para largar a gelatina. O que sobrar dos lados é cortado. Quedas perfeitas mantêm-na larga!", "Smash the lit tiles": "Esmaga os quadrados acesos", "Smash tiles the moment they light up. Faster hits score more. Miss 3 lit tiles or hit a red one and you lose a heart.": "Esmaga os quadrados assim que acendem. Mais rápido = mais pontos. Falha 3 ou toca num vermelho e perdes um coração.", "Remember the colour": "Lembra-te da cor", "Memorise the colour, then rebuild it with the hue, saturation and brightness dials. 5 rounds, 10 points each.": "Memoriza a cor e depois recria-a com os botões de tom, saturação e brilho. 5 rondas, 10 pontos cada.", "Repeat the clicky song": "Repete a música", "Watch the tiles light up, then tap them back in the same order. Every round adds one more.": "Vê os quadrados a acender e depois toca-os pela mesma ordem. Cada ronda junta mais um.", "Switches, pops & spinners": "Interruptores, pops e spinners", "Flip switches, pop the pop-it, drag the slider and dial, smash the big button, flick the spinner. No goal, just vibes.": "Liga interruptores, rebenta o pop-it, arrasta o slider, esmaga o botão grande, gira o spinner. Sem objetivo, só vibes.", "Jelly snake, juicy fruit": "Cobra de gelatina, fruta suculenta", "Arrows / WASD or swipe to steer. Eat jelly fruit to grow. Golden fruit is worth 5. Don't hit the walls or yourself.": "Setas / WASD ou desliza para virar. Come fruta para crescer. A fruta dourada vale 5. Não batas nas paredes nem em ti.", "Breakout, but poppy": "Breakout, mas a rebentar", "Move with your mouse/finger or ← →. Bounce the ball to pop every jelly brick. Catch ⭐ for multi-ball. 3 lives.": "Mexe com o rato/dedo ou ← →. Faz a bola rebentar todos os tijolos. Apanha ⭐ para várias bolas. 3 vidas.", "Merge the jellies": "Junta as gelatinas", "Swipe or use the arrow keys to slide every jelly. Two of the same number squish into one. Reach 2048!": "Desliza ou usa as setas para mexer as gelatinas. Dois números iguais juntam-se num só. Chega ao 2048!", "Float through the gaps": "Flutua pelos buracos", "Tap, click or press Space to puff the bubble upward. Float through the gaps between the spikes. Don't pop!": "Toca, clica ou Espaço para a bolha subir. Passa pelos buracos entre os espinhos. Não rebentes!", "Minesweeper with pops": "Campo minado com pops", "Tap a bubble to pop it. Numbers show how many mines touch it. Flag mines with right-click, long-press, or the 🚩 button. Fastest clear wins.": "Toca numa bolha para a rebentar. Os números mostram quantas minas tocam nela. Marca minas com clique direito, toque longo ou o botão 🚩. Ganha quem limpar mais rápido.", "Pop big groups": "Rebenta grupos grandes", "Tap a group of 2+ touching bubbles of the same colour to pop them. Bigger groups score way more. Clear the board for a huge bonus.": "Toca num grupo de 2+ bolhas iguais juntas para as rebentar. Grupos maiores valem muito mais. Limpa o tabuleiro para um bónus enorme.", "Type to pop the words": "Escreve para rebentar palavras", "Words float up inside bubbles. Type a word to pop it before it reaches the top. Every key clicks. 3 escapes and it's over.": "As palavras sobem dentro de bolhas. Escreve a palavra para a rebentar antes de chegar ao topo. 3 fugas e acabou.", "Swipe to slice": "Desliza para cortar", "Swipe across the flying jellies to slice them. Slice several in one swipe for a combo. Never slice a 💣. Drop 3 and you lose.": "Desliza pelas gelatinas voadoras para as cortar. Corta várias de uma vez para combos. Nunca cortes uma 💣. Deixa cair 3 e perdes.", "First to 7 vs the bot": "Primeiro a 7 contra o bot", "Move your paddle (bottom) with your mouse, finger or ← →. First to 7 wins. Score = your points minus the bot's, plus a win bonus.": "Mexe a tua raquete (em baixo) com o rato, dedo ou ← →. Ganha quem chegar a 7. Pontuação = os teus pontos menos os do bot, mais bónus de vitória.", "Falling blocks, jelly style": "Blocos a cair, estilo gelatina", "← → move, ↑ or X rotates, ↓ soft drop, Space hard drop. On phone use the buttons. Clear full lines to score.": "← → mexer, ↑ ou X roda, ↓ desce, Espaço larga. No telemóvel usa os botões. Completa linhas para pontuar.", "Dodge spikes, grab bubbles": "Desvia espinhos, apanha bolhas", "Move left and right (mouse, finger, or ← →) to dodge the falling spikes. Grab bubbles for points and 🛡️ for a shield.": "Mexe para a esquerda e direita (rato, dedo ou ← →) para fugir dos espinhos. Apanha bolhas para pontos e 🛡️ para escudo.", "100 floors of gore": "100 andares de sangue", "Top-down shooter. WASD to move, mouse to aim, click to shoot.": "Shooter visto de cima. WASD para andar, rato para apontar, clique para disparar.", "Gorilla horror shooter for Quest": "Shooter de terror tipo gorila para Quest", "Open in the Meta Quest Browser and press Enter VR. Also plays on desktop.": "Abre no browser do Meta Quest e carrega em Enter VR. Também dá no computador.", "Fling stars into a black hole": "Atira estrelas para um buraco negro", "Drag and let go to fling things into the black hole.": "Arrasta e larga para atirar coisas para o buraco negro.", "Escape her house in 5 days": "Foge da casa dela em 5 dias", "Find the tools, open the front door, stay quiet. WASD + mouse or touch.": "Encontra as ferramentas, abre a porta da frente, não faças barulho. WASD + rato ou toque.", "Die, leave a message for everyone": "Morre e deixa uma mensagem", "Tap or Space to flip gravity. Every death online leaves a tombstone with last words.": "Toca ou Espaço para inverter a gravidade. Cada morte online deixa uma lápide com últimas palavras.", "Slice the beat in VR": "Corta o ritmo em VR", "Beat-slicing rhythm game. Open in the Meta Quest Browser and press Enter VR, or play on desktop with the mouse as your saber. 15 songs, or add your own MP3s.": "Jogo de ritmo. Abre no browser do Meta Quest e carrega em Enter VR, ou joga no computador com o rato como sabre. 15 músicas, ou junta os teus MP3.", "Two islands, jet skis, a heli": "Duas ilhas, motas de água, um heli", "Open-world Miami-style city across two islands: 6 story missions, jet skis, boats, bikes, a helicopter, Wave Runner, street races, taxi shifts, stunt jumps, clothes shop and day/night with rain. Steal any car, lose the cops. WASD + mouse on PC, joystick + buttons on phone.": "Cidade aberta estilo Miami em duas ilhas: 6 missões, motas de água, barcos, motas, helicóptero, corridas, táxi, saltos e dia/noite com chuva. Rouba qualquer carro, foge da polícia. WASD + rato no PC, joystick + botões no telemóvel.", "Survive till 6 AM on the cameras": "Sobrevive até às 6h nas câmaras", "Watch the cameras, shut the doors when something is there, and do not run out of power. Q/E doors, A/D lights, Space cameras, 1-6 switch cam.": "Vê as câmaras, fecha as portas quando estiver lá alguma coisa e não fiques sem energia. Q/E portas, A/D luzes, Espaço câmaras, 1-6 muda câmara.", "Blind maze. It hunts by sound.": "Labirinto às escuras. Caça pelo som.", "You cannot see. Ping (Space / click / right side of screen) to light up the walls, but the thing in the dark hears every ping. Grab the key, find the exit. Move with WASD / arrows or drag on the left.": "Não vês nada. Faz ping (Espaço / clique / lado direito do ecrã) para iluminar as paredes, mas a coisa no escuro ouve cada ping. Apanha a chave e encontra a saída. Anda com WASD / setas ou arrasta à esquerda.", "Stealth heist, 4 missions": "Assalto furtivo, 4 missões", "Steal the diamond and reach the exit without being seen. Stay out of flashlight cones and cameras, time the lasers, throw coins (F or the coin button) to distract guards. WASD / arrows or drag to move.": "Rouba o diamante e chega à saída sem seres visto. Foge das lanternas e câmaras, espera pelos lasers, atira moedas (F ou o botão) para distrair os guardas. WASD / setas ou arrasta para andar.", "Team up with your past selves": "Joga em equipa com os teus eus do passado", "Every loop rewinds time and your past self replays your exact moves. Plates open doors only while someone stands on them. Arrows / WASD to move, R to start a new loop, Z to erase the last echo.": "Cada loop volta atrás no tempo e o teu eu passado repete os teus movimentos. As placas só abrem portas enquanto alguém está em cima. Setas / WASD para andar, R para novo loop, Z apaga o último eco.", "Bend your shot around planets": "Curva o tiro à volta de planetas", "Drag back from your ship and let go to launch the probe. Planets pull it. Hit the beacon to warp to the next system. 3 probes per system, grab stars for bonus.": "Arrasta para trás da nave e larga para lançar a sonda. Os planetas puxam-na. Acerta no farol para saltar para o próximo sistema. 3 sondas por sistema, apanha estrelas para bónus.", "Blast drone swarms in space": "Destrói enxames de drones no espaço", "Wave shooter. Enter VR on Meta Quest with two blasters, or play on screen with the mouse / touch.": "Shooter por vagas. Entra em VR no Meta Quest com duas armas, ou joga no ecrã com rato / toque.", "One tap. So many walls.": "Um toque. Tantas paredes.", "Tap, click or press Space to flap. Squeeze through the gummy pillars. Grab bubbles for bonus points.": "Toca, clica ou Espaço para bater. Passa entre os pilares de goma. Apanha bolhas para pontos extra.", "Jump to the beat, dodge spikes": "Salta ao ritmo, foge dos espinhos", "Your cube runs on its own. Tap, click, Space or ↑ to jump. Hold to keep bouncing. Yellow pads launch you, pink rings give a mid-air jump. Don't touch spikes or block sides.": "O cubo corre sozinho. Toca, clica, Espaço ou ↑ para saltar. Mantém para continuar a saltar. Plataformas amarelas lançam-te, anéis rosa dão um salto no ar. Não toques em espinhos nem nos lados dos blocos.", "Cross roads, rivers & rails": "Atravessa estradas, rios e linhas", "Arrow keys / WASD to hop, or swipe. Tap to hop forward. Dodge cars and trains, ride the logs over water, and don't dawdle or the hawk gets you.": "Setas / WASD para saltar, ou desliza. Toca para saltar em frente. Foge de carros e comboios, vai em cima dos troncos na água e não demores ou o falcão apanha-te.", "Eat dots, dodge the blobs": "Come pontos, foge das bolhas", "Arrows / WASD or swipe to steer. Eat every dot to clear the maze. Big dots make the blobs scared, so chomp them for big points. Use the side tunnels to escape.": "Setas / WASD ou desliza para virar. Come todos os pontos para limpar o labirinto. Pontos grandes assustam as bolhas, come-as para muitos pontos. Usa os túneis laterais para fugir.", "Hold the line vs the swarm": "Aguenta a linha contra o enxame", "Move with ← → / A D, the mouse or drag your finger. You fire on your own. Shoot the marching swarm before it lands, hide behind the bunkers, and blast the UFO for bonus points.": "Mexe com ← → / A D, o rato ou arrastando o dedo. Disparas sozinho. Abate o enxame antes que aterre, esconde-te atrás dos bunkers e acerta no OVNI para bónus.", "Bounce up forever": "Salta para cima para sempre", "You bounce on your own. Steer with ← → / A D, the mouse, or hold the left / right side of the screen. Springs launch you, cracked pads crumble, stomp the blobs from above.": "Saltas sozinho. Vira com ← → / A D, o rato, ou mantém o lado esquerdo / direito do ecrã. Molas lançam-te, plataformas rachadas partem-se, esmaga as bolhas por cima.", "Survive the horde till dawn": "Sobrevive à horda até de manhã", "Move with WASD / arrows, or drag anywhere on a phone. Your weapons fire by themselves. Grab the gems to level up and pick an upgrade. Survive 10 minutes to see the sunrise.": "Anda com WASD / setas, ou arrasta em qualquer lado no telemóvel. As armas disparam sozinhas. Apanha as gemas para subir de nível e escolher um upgrade. Sobrevive 10 minutos para ver o nascer do sol.", "Plant a defence vs slimes": "Planta uma defesa contra slimes", "Tap a seed card, then tap a tile to plant it. Sunblooms make ☀️ sun, tap the sun to collect it. Shooters, walls and peppers stop the slimes. If a slime reaches your house twice in a lane, game over.": "Toca numa carta de semente e depois num quadrado para plantar. Os girassóis fazem ☀️ sol, toca no sol para o apanhar. Atiradores, muros e pimentos param os slimes. Se um slime chegar duas vezes à casa na mesma linha, acabou.", "Guess the word in 6 tries": "Adivinha a palavra em 6 tentativas", "Type a 5-letter word and press Enter. Green = right letter, right spot. Yellow = in the word, wrong spot. Grey = not in it. Solve words in a row to build a streak; fewer guesses = more points.": "Escreve uma palavra de 5 letras (em inglês) e carrega Enter. Verde = letra certa no sítio certo. Amarelo = está na palavra, sítio errado. Cinzento = não está. Resolve palavras seguidas para fazer uma sequência; menos tentativas = mais pontos.", "Blast space rocks to bits": "Desfaz rochas espaciais", "← → / A D to turn, ↑ / W to thrust, Space to shoot. On a phone use the buttons. Big rocks split into smaller ones. Grab ⚡ for triple shot.": "← → / A D para virar, ↑ / W para acelerar, Espaço para disparar. No telemóvel usa os botões. Rochas grandes partem-se em mais pequenas. Apanha ⚡ para tiro triplo.", "Tap the dark tiles, play the tune": "Toca nas teclas escuras, toca a música", "Tap the dark tile in the lowest row before it slides off. Never tap the white ones. On a keyboard use D F J K for the 4 lanes. It speeds up as you go.": "Toca na tecla escura da linha mais baixa antes que desapareça. Nunca toques nas brancas. No teclado usa D F J K para as 4 colunas. Fica cada vez mais rápido.", "Click, build, pop millions": "Clica, constrói, rebenta milhões", "Tap the giant bubble to pop it. Spend pops on machines that pop for you, even while you're away. Your all-time pops go on the leaderboard.": "Toca na bolha gigante para a rebentar. Gasta pops em máquinas que rebentam por ti, mesmo quando não estás. Os teus pops totais vão para o ranking.", "Eat smaller blobs, grow huge": "Come bolhas mais pequenas, fica enorme", "Live online: real players share the arena with bots. Your blob follows the mouse or your finger (WASD / arrows work too). Eat dots and anything smaller than you. Run from bigger blobs. Space for a speed dash (costs a bit of size).": "Online ao vivo: jogadores reais partilham a arena com bots. A tua bolha segue o rato ou o dedo (WASD / setas também). Come pontos e tudo o que for mais pequeno que tu. Foge das maiores. Espaço para um sprint (custa um pouco de tamanho).", "Ragdoll bow duels, go for the head": "Duelos de arco com ragdolls, aponta à cabeça", "Drag back and let go to shoot. Headshots hit hardest, pop balloons for power-ups. Endless waves vs bots or a 2 player duel on one screen.": "Arrasta para trás e larga para disparar. Tiros na cabeça fazem mais dano, rebenta balões para power-ups. Vagas infinitas contra bots ou duelo de 2 jogadores no mesmo ecrã.", "Volume": "Volume", "Screen shake: on": "Tremer o ecrã: ligado", "Screen shake: off": "Tremer o ecrã: desligado", "📲 Install drircade as an app": "📲 Instalar o drircade como app", "🎲 Surprise me": "🎲 Surpreende-me", "👑 Hall of Fame": "👑 Hall da Fama", "📲 Install app": "📲 Instalar app", "games: horror, missions, VR, brain-benders and squishy arcade stuff. Every score lands on a live worldwide leaderboard.": "jogos: terror, missões, VR, quebra-cabeças e coisas fofas de arcada. Cada pontuação vai para um ranking mundial ao vivo.", "Sound on for the full experience 🔊 · Progress saves on this device · Scores go live worldwide": "Liga o som para a experiência completa 🔊 · O progresso fica guardado neste dispositivo · As pontuações ficam online para o mundo", "All": "Todos", "💖 Favourites": "💖 Favoritos", "New": "Novos", "Horror": "Terror", "Action & Missions": "Ação e Missões", "Brain & Sci-Fi": "Cérebro e Sci-Fi", "Arcade": "Arcada", "Toys & Chill": "Brinquedos e Chill", "Lights off, sound on.": "Luzes apagadas, som ligado.", "Heists, platformers and open worlds.": "Assaltos, plataformas e mundos abertos.", "Best on Meta Quest, also playable on screen.": "Melhor no Meta Quest, também dá no ecrã.", "Time loops, gravity and big-brain stuff.": "Loops temporais, gravidade e coisas de génio.", "Quick, poppy, one-more-go games.": "Jogos rápidos, só mais uma vez.", "No score, just squish.": "Sem pontos, só squish.", "New drops": "Novidades", "Just added to the arcade.": "Acabados de chegar.", "Favourites": "Favoritos", "Your picks.": "As tuas escolhas.", "▶ Play": "▶ Jogar", "Toy": "Brinquedo", "Open": "Abrir", "NEW": "NOVO", "DAILY": "DIÁRIO", "100 floors": "100 andares", "Play": "Jogar", "📅 DAILY CHALLENGE": "📅 DESAFIO DIÁRIO", "Set any score today for bonus XP and keep your streak going.": "Faz qualquer pontuação hoje para ganhar XP extra e manter a sequência.", "Done for today. Come back tomorrow to keep your streak.": "Feito por hoje. Volta amanhã para manter a sequência.", "▶ Play now": "▶ Jogar agora", "✓ Completed · play again": "✓ Feito · jogar outra vez", "⏪ Continue playing": "⏪ Continuar a jogar", "Not played": "Por jogar", "Search games": "Procurar jogos", "runs": "jogos", "achievements": "conquistas", "day streak": "dias seguidos", "Nice one": "Boa!", "So close": "Quase!", "Again?": "Outra vez?", "Not bad": "Nada mal", "New best!": "Novo recorde!", "First score saved": "Primeira pontuação guardada", "Play again": "Jogar outra vez", "All games": "Todos os jogos", "⚔️ Challenge": "⚔️ Desafiar", "Run": "Jogo", "Time played": "Tempo jogado", "Flap harder.": "Bate com mais força.", "Out of guesses": "Sem tentativas", "Turn your phone sideways for a bigger view": "Vira o telemóvel para ver maior", "📱↻ Turn your phone sideways for a bigger view": "📱↻ Vira o telemóvel para ver maior", "🏆 Live leaderboard": "🏆 Ranking ao vivo", "LIVE": "AO VIVO", "All-time": "Sempre", "This week": "Esta semana", "Today": "Hoje", "Save": "Guardar", "Saved": "Guardado", "No scores yet. Be the first!": "Ainda sem pontuações. Sê o primeiro!", "No scores this week yet. Be the first!": "Sem pontuações esta semana. Sê o primeiro!", "No scores today yet. Be the first!": "Sem pontuações hoje. Sê o primeiro!", "Offline, leaderboard will come back when you reconnect.": "Offline, o ranking volta quando tiveres ligação.", "Letters, numbers, spaces and _ . ! ? - only (max 16).": "Só letras, números, espaços e _ . ! ? - (máx. 16).", "Leaderboards are for the built-in songs": "Os rankings são só para as músicas incluídas", "🏆 Today's word": "🏆 Palavra de hoje", "Achievement unlocked": "Conquista desbloqueada", "games tried": "jogos experimentados", "bests set": "recordes", "played": "jogado", "daily streak": "sequência diária", "best rank": "melhor posição", "Most played:": "Mais jogado:", "Achievements": "Conquistas", "Skins": "Skins", "unlock by levelling up": "desbloqueia ao subir de nível", "Your skin shows up in Gulp and Flap Jelly.": "A tua skin aparece no Gulp e no Flap Jelly.", "☁️ Cloud save": "☁️ Guardar na nuvem", "on": "ligado", "Back up your level, achievements, best scores and Pop Factory online, and get a code to play on any device.": "Guarda online o teu nível, conquistas, recordes e Pop Factory, e recebe um código para jogar em qualquer dispositivo.", "Turn on cloud save": "Ligar guardar na nuvem", "Your progress backs up online. On another phone or PC, open your profile and type this code:": "O teu progresso fica guardado online. Noutro telemóvel ou PC, abre o perfil e escreve este código:", "Copy": "Copiar", "Copied ✓": "Copiado ✓", "Sync now": "Sincronizar", "Load": "Carregar", "Synced ✓": "Sincronizado ✓", "Loaded! Reloading…": "Carregado! A recarregar…", "Name saved on every leaderboard ✓": "Nome guardado em todos os rankings ✓", "World record holder of every game, live.": "Quem tem o recorde mundial de cada jogo, ao vivo.", "No record yet": "Ainda sem recorde", "be first": "sê o primeiro", "Copied": "Copiado", "Paste it to your mates": "Cola para os teus amigos", "Challenge link copied": "Link de desafio copiado", "Card image downloaded too": "A imagem também foi descarregada", "Installed": "Instalado", "drircade is on your home screen": "O drircade está no teu ecrã inicial", "Your profile": "O teu perfil", "Change avatar": "Mudar avatar", "Your name": "O teu nome", "Close": "Fechar", "Mute": "Sem som", "Unmute": "Com som", "Settings": "Definições", "Back to all games": "Voltar aos jogos", "How to play": "Como jogar", "Restart": "Recomeçar", "Fullscreen": "Ecrã inteiro", "Live leaderboard": "Ranking ao vivo", "Rookie": "Novato", "Button Masher": "Esmaga-botões", "Regular": "Habitual", "Arcade Rat": "Rato de arcada", "High Scorer": "Recordista", "Pro": "Pro", "Legend": "Lenda", "Arcade God": "Deus da arcada", "📅 Daily word": "📅 Palavra do dia", "♾️ Endless": "♾️ Infinito", "Streak": "Sequência", "Points": "Pontos", "Not enough letters": "Faltam letras", "Not in word list": "Não está na lista", "Insert coin": "Insere moeda", "Finish your first run": "Acaba o teu primeiro jogo", "One more go": "Só mais uma", "Finish 10 runs": "Acaba 10 jogos", "Finish 50 runs": "Acaba 50 jogos", "No life": "Sem vida social", "Finish 200 runs": "Acaba 200 jogos", "Explorer": "Explorador", "Play 5 different games": "Joga 5 jogos diferentes", "Tourist": "Turista", "Play 15 different games": "Joga 15 jogos diferentes", "Completionist": "Completista", "Play every game in the arcade": "Joga todos os jogos da arcada", "Personal best": "Recorde pessoal", "Beat your own best score": "Bate o teu próprio recorde", "Climbing": "A subir", "Set 10 personal bests": "Faz 10 recordes pessoais", "Unstoppable": "Imparável", "Set 40 personal bests": "Faz 40 recordes pessoais", "Top 10": "Top 10", "Get into the top 10 of any live leaderboard": "Entra no top 10 de qualquer ranking", "Podium": "Pódio", "Reach the top 3 of any leaderboard": "Chega ao top 3 de qualquer ranking", "World record": "Recorde mundial", "Hold #1 on any live leaderboard": "Fica em #1 em qualquer ranking", "Daily player": "Jogador diário", "Complete a daily challenge": "Completa um desafio diário", "On fire": "Em chamas", "Hit a 3-day daily streak": "Faz 3 dias seguidos de desafio", "Week warrior": "Guerreiro da semana", "Hit a 7-day daily streak": "Faz 7 dias seguidos de desafio", "Time flies": "O tempo voa", "Play for 60 minutes in total": "Joga 60 minutos no total", "Dedicated": "Dedicado", "Play for 5 hours in total": "Joga 5 horas no total", "Brave": "Corajoso", "Play a horror game": "Joga um jogo de terror", "Headset on": "Óculos postos", "Open a VR game": "Abre um jogo de VR", "Collector": "Colecionador", "Favourite 3 games": "Põe 3 jogos nos favoritos", "Feeling lucky": "Com sorte", "Use Surprise me": "Usa o Surpreende-me", "Night owl": "Coruja", "Finish a run between midnight and 5am": "Acaba um jogo entre a meia-noite e as 5h", "Level 5": "Nível 5", "Reach level 5": "Chega ao nível 5", "Level 10": "Nível 10", "Reach level 10": "Chega ao nível 10", "Level 20": "Nível 20", "Reach level 20": "Chega ao nível 20"};
+  const D = {"🔥 Hot right now": "🔥 Em alta agora", "🎡 Daily spin": "🎡 Roda diária", "Free XP every day. Spinning…": "XP grátis todos os dias. A rodar…", "Collect": "Recolher", "Try next": "Experimenta a seguir", "Flick the ball, sink it": "Atira a bola, encesta", "Swipe up (or drag with the mouse) to throw. The harder you flick, the further it goes. Swishes score double, the hoop starts moving after 10. You have 60 seconds, every basket adds +2s.": "Desliza para cima (ou arrasta com o rato) para atirar. Quanto mais forte, mais longe vai. Cestos limpos valem o dobro, o cesto começa a mexer depois de 10. Tens 60 segundos, cada cesto dá +2s.", "Air hockey vs a sneaky bot": "Hóquei de mesa contra um bot manhoso", "Drag your mallet (bottom half) with your finger or mouse. Smack the puck into the bot's goal. First to 7. The bot gets smarter every game you win.": "Arrasta o teu taco (metade de baixo) com o dedo ou rato. Mete o disco na baliza do bot. Ganha quem chegar a 7. O bot fica mais esperto sempre que ganhas.", "9 holes of squishy mini golf": "9 buracos de mini golfe", "Drag back from the ball and let go to putt. The longer the pull, the harder the hit. Avoid water, sand slows you down, boosters zoom. Fewer strokes = more points.": "Arrasta para trás e larga para tacar. Quanto mais puxares, mais forte. Evita a água, a areia trava, os boosters aceleram. Menos tacadas = mais pontos.", "Aim, mind the wind, boom": "Aponta, cuidado com o vento, boom", "Your turn: drag back from your tank to set angle and power, let go to fire. Watch the wind arrow. Shots blow holes in the ground. Beat a bot to face a sharper one.": "Na tua vez: arrasta para trás para escolher ângulo e força, larga para disparar. Vê a seta do vento. Os tiros fazem buracos no chão. Ganha a um bot para enfrentar um mais esperto.", "Stack it to the clouds": "Empilha até às nuvens", "Tap, click or Space to drop the sliding block. Whatever hangs off gets chopped. Land 3 perfect drops in a row and the block grows back.": "Toca, clica ou Espaço para largar o bloco. O que sobrar é cortado. 3 quedas perfeitas seguidas e o bloco volta a crescer.", "Fill the 9×9 grid": "Preenche a grelha 9×9", "Every row, column and 3×3 box needs 1–9 once. Tap a cell, then a number (or type it). ✏️ toggles notes. 3 mistakes and it's over. Faster solves score more.": "Cada linha, coluna e caixa 3×3 precisa de 1–9 uma vez. Toca numa casa e depois num número (ou escreve). ✏️ liga as notas. 3 erros e acabou. Resolver mais rápido dá mais pontos.", "✏️ Notes": "✏️ Notas", "⌫ Erase": "⌫ Apagar", "💡 Hint": "💡 Dica", "Easy": "Fácil", "Medium": "Médio", "Hard": "Difícil","Drop fruit, merge into melons": "Larga fruta, junta até à melancia", "Move with the mouse, your finger or ← →, then tap / Space to drop. Two of the same fruit touching merge into a bigger one. Don't let the pile go over the red line.": "Mexe com o rato, o dedo ou ← → e toca / Espaço para largar. Duas frutas iguais a tocar juntam-se numa maior. Não deixes a pilha passar a linha vermelha.", "Aim, match 3, drop the rest": "Aponta, junta 3, deixa cair o resto", "Aim with the mouse or your finger and let go (or click) to shoot. Bounce off the walls. Hit 3+ of the same colour to pop them, anything left hanging falls for bonus points. Every few shots a new row pushes down.": "Aponta com o rato ou o dedo e larga (ou clica) para disparar. Faz ricochete nas paredes. Acerta em 3+ da mesma cor para as rebentar, o que ficar pendurado cai para pontos extra. A cada poucos tiros desce uma fila nova.", "Only pass your own colour": "Só passas pela tua cor", "Tap, click or Space to hop up. You can only pass through the part that matches your colour. Rainbow orbs change your colour, stars are points.": "Toca, clica ou Espaço para saltar. Só podes passar pela parte da tua cor. As bolas arco-íris mudam a tua cor, as estrelas dão pontos.", "Jump cacti, duck birds": "Salta catos, baixa-te dos pássaros", "Space / ↑ / tap to jump (hold for higher), ↓ or swipe down to duck. Dodge cacti and birds. It gets faster, and night falls every 700m.": "Espaço / ↑ / toque para saltar (mantém para saltar mais), ↓ ou deslizar para baixo para te baixares. Foge dos catos e pássaros. Fica mais rápido e anoitece a cada 700m.", "Dodge trains, grab coins": "Foge dos comboios, apanha moedas", "Swipe or use the arrows: ← → switch lanes, ↑ jump, ↓ roll. Jump low barriers, roll under high ones, switch lanes to dodge trains. Grab coins and 🧲 magnets.": "Desliza ou usa as setas: ← → muda de linha, ↑ salta, ↓ rebola. Salta as barreiras baixas, rebola por baixo das altas, muda de linha para fugir dos comboios. Apanha moedas e 🧲 ímanes.", "Loop out, claim the map": "Sai, dá a volta, conquista o mapa", "Steer with arrows / WASD or swipe. Leave your zone to draw a trail, come back to claim everything inside. If anyone touches your trail you are out, so cut the bots' trails first!": "Vira com as setas / WASD ou desliza. Sai da tua zona para desenhar um rasto e volta para ficar com tudo o que está dentro. Se alguém tocar no teu rasto, estás fora, por isso corta primeiro o dos bots!", "Bomb the bots, last one standing": "Rebenta os bots, ganha o último de pé", "Arrows / WASD to move (or swipe), Space / B or the 💣 button to drop a bomb. Blow up crates for power-ups: 🔥 range, 💣 more bombs, 👟 speed. Be the last one standing to win the round.": "Setas / WASD para andar, Espaço / B ou o botão 💣 para largar uma bomba. Rebenta caixas para power-ups: 🔥 alcance, 💣 mais bombas, 👟 velocidade. Sê o último de pé para ganhar a ronda.", "Spin the tower, drop the ball": "Roda a torre, deixa a bola cair", "Drag left / right (or ← →) to spin the tower. The ball bounces on its own: line up the gaps to fall through. Never land on red. Fall through 3 floors in a row to go fireball and smash anything.": "Arrasta para a esquerda / direita (ou ← →) para rodar a torre. A bola salta sozinha: alinha os buracos para cair. Nunca caias no vermelho. Cai 3 andares seguidos para virar bola de fogo e partir tudo.","Backgrounds": "Fundos", "level up & achievements": "sobe de nível e conquistas", "Night": "Noite", "Candy": "Doce", "Ocean": "Oceano", "Sunset": "Pôr do sol", "Polka": "Bolinhas", "Hype Stripes": "Riscas", "Galaxy": "Galáxia", "Golden": "Dourado", "World Record": "Recorde mundial", "On Fire": "Em chamas", "Language": "Idioma","10-level platformer": "Plataformas com 10 níveis", "Grab every bubble, button and jelly to open the door. ← → / A D move, Space jumps. Full runs from level 1 save your best time.": "Apanha todas as bolhas, botões e gelatinas para abrir a porta. ← → / A D para andar, Espaço para saltar. Corridas completas desde o nível 1 guardam o teu melhor tempo.", "Pop it all in 30s": "Rebenta tudo em 30s", "Tap or drag across the bubbles to pop them. Keep a streak going for bonus points. Gold bubbles give +2 seconds.": "Toca ou arrasta pelas bolhas para as rebentar. Mantém a sequência para pontos extra. Bolhas douradas dão +2 segundos.", "Falling sand toy": "Brinquedo de areia", "Pick a material and paint. Sand piles, water flows, fire burns wood and plants, water puts fire out.": "Escolhe um material e pinta. A areia amontoa, a água corre, o fogo queima madeira e plantas, a água apaga o fogo.", "How round can you draw?": "Quão redondo consegues desenhar?", "Draw one circle around the dot without lifting your finger. The rounder it is, the higher your score.": "Desenha um círculo à volta do ponto sem levantar o dedo. Quanto mais redondo, maior a pontuação.", "Stack wobbly jelly high": "Empilha gelatina tremida", "Tap (or Space) to drop the sliding jelly. Whatever hangs over gets sliced off. Perfect drops keep it wide!": "Toca (ou Espaço) para largar a gelatina. O que sobrar dos lados é cortado. Quedas perfeitas mantêm-na larga!", "Smash the lit tiles": "Esmaga os quadrados acesos", "Smash tiles the moment they light up. Faster hits score more. Miss 3 lit tiles or hit a red one and you lose a heart.": "Esmaga os quadrados assim que acendem. Mais rápido = mais pontos. Falha 3 ou toca num vermelho e perdes um coração.", "Remember the colour": "Lembra-te da cor", "Memorise the colour, then rebuild it with the hue, saturation and brightness dials. 5 rounds, 10 points each.": "Memoriza a cor e depois recria-a com os botões de tom, saturação e brilho. 5 rondas, 10 pontos cada.", "Repeat the clicky song": "Repete a música", "Watch the tiles light up, then tap them back in the same order. Every round adds one more.": "Vê os quadrados a acender e depois toca-os pela mesma ordem. Cada ronda junta mais um.", "Switches, pops & spinners": "Interruptores, pops e spinners", "Flip switches, pop the pop-it, drag the slider and dial, smash the big button, flick the spinner. No goal, just vibes.": "Liga interruptores, rebenta o pop-it, arrasta o slider, esmaga o botão grande, gira o spinner. Sem objetivo, só vibes.", "Jelly snake, juicy fruit": "Cobra de gelatina, fruta suculenta", "Arrows / WASD or swipe to steer. Eat jelly fruit to grow. Golden fruit is worth 5. Don't hit the walls or yourself.": "Setas / WASD ou desliza para virar. Come fruta para crescer. A fruta dourada vale 5. Não batas nas paredes nem em ti.", "Breakout, but poppy": "Breakout, mas a rebentar", "Move with your mouse/finger or ← →. Bounce the ball to pop every jelly brick. Catch ⭐ for multi-ball. 3 lives.": "Mexe com o rato/dedo ou ← →. Faz a bola rebentar todos os tijolos. Apanha ⭐ para várias bolas. 3 vidas.", "Merge the jellies": "Junta as gelatinas", "Swipe or use the arrow keys to slide every jelly. Two of the same number squish into one. Reach 2048!": "Desliza ou usa as setas para mexer as gelatinas. Dois números iguais juntam-se num só. Chega ao 2048!", "Float through the gaps": "Flutua pelos buracos", "Tap, click or press Space to puff the bubble upward. Float through the gaps between the spikes. Don't pop!": "Toca, clica ou Espaço para a bolha subir. Passa pelos buracos entre os espinhos. Não rebentes!", "Minesweeper with pops": "Campo minado com pops", "Tap a bubble to pop it. Numbers show how many mines touch it. Flag mines with right-click, long-press, or the 🚩 button. Fastest clear wins.": "Toca numa bolha para a rebentar. Os números mostram quantas minas tocam nela. Marca minas com clique direito, toque longo ou o botão 🚩. Ganha quem limpar mais rápido.", "Pop big groups": "Rebenta grupos grandes", "Tap a group of 2+ touching bubbles of the same colour to pop them. Bigger groups score way more. Clear the board for a huge bonus.": "Toca num grupo de 2+ bolhas iguais juntas para as rebentar. Grupos maiores valem muito mais. Limpa o tabuleiro para um bónus enorme.", "Type to pop the words": "Escreve para rebentar palavras", "Words float up inside bubbles. Type a word to pop it before it reaches the top. Every key clicks. 3 escapes and it's over.": "As palavras sobem dentro de bolhas. Escreve a palavra para a rebentar antes de chegar ao topo. 3 fugas e acabou.", "Swipe to slice": "Desliza para cortar", "Swipe across the flying jellies to slice them. Slice several in one swipe for a combo. Never slice a 💣. Drop 3 and you lose.": "Desliza pelas gelatinas voadoras para as cortar. Corta várias de uma vez para combos. Nunca cortes uma 💣. Deixa cair 3 e perdes.", "First to 7 vs the bot": "Primeiro a 7 contra o bot", "Move your paddle (bottom) with your mouse, finger or ← →. First to 7 wins. Score = your points minus the bot's, plus a win bonus.": "Mexe a tua raquete (em baixo) com o rato, dedo ou ← →. Ganha quem chegar a 7. Pontuação = os teus pontos menos os do bot, mais bónus de vitória.", "Falling blocks, jelly style": "Blocos a cair, estilo gelatina", "← → move, ↑ or X rotates, ↓ soft drop, Space hard drop. On phone use the buttons. Clear full lines to score.": "← → mexer, ↑ ou X roda, ↓ desce, Espaço larga. No telemóvel usa os botões. Completa linhas para pontuar.", "Dodge spikes, grab bubbles": "Desvia espinhos, apanha bolhas", "Move left and right (mouse, finger, or ← →) to dodge the falling spikes. Grab bubbles for points and 🛡️ for a shield.": "Mexe para a esquerda e direita (rato, dedo ou ← →) para fugir dos espinhos. Apanha bolhas para pontos e 🛡️ para escudo.", "100 floors of gore": "100 andares de sangue", "Top-down shooter. WASD to move, mouse to aim, click to shoot.": "Shooter visto de cima. WASD para andar, rato para apontar, clique para disparar.", "Gorilla horror shooter for Quest": "Shooter de terror tipo gorila para Quest", "Open in the Meta Quest Browser and press Enter VR. Also plays on desktop.": "Abre no browser do Meta Quest e carrega em Enter VR. Também dá no computador.", "Fling stars into a black hole": "Atira estrelas para um buraco negro", "Drag and let go to fling things into the black hole.": "Arrasta e larga para atirar coisas para o buraco negro.", "Escape her house in 5 days": "Foge da casa dela em 5 dias", "Find the tools, open the front door, stay quiet. WASD + mouse or touch.": "Encontra as ferramentas, abre a porta da frente, não faças barulho. WASD + rato ou toque.", "Die, leave a message for everyone": "Morre e deixa uma mensagem", "Tap or Space to flip gravity. Every death online leaves a tombstone with last words.": "Toca ou Espaço para inverter a gravidade. Cada morte online deixa uma lápide com últimas palavras.", "Slice the beat in VR": "Corta o ritmo em VR", "Beat-slicing rhythm game. Open in the Meta Quest Browser and press Enter VR, or play on desktop with the mouse as your saber. 15 songs, or add your own MP3s.": "Jogo de ritmo. Abre no browser do Meta Quest e carrega em Enter VR, ou joga no computador com o rato como sabre. 15 músicas, ou junta os teus MP3.", "Two islands, jet skis, a heli": "Duas ilhas, motas de água, um heli", "Open-world Miami-style city across two islands: 6 story missions, jet skis, boats, bikes, a helicopter, Wave Runner, street races, taxi shifts, stunt jumps, clothes shop and day/night with rain. Steal any car, lose the cops. WASD + mouse on PC, joystick + buttons on phone.": "Cidade aberta estilo Miami em duas ilhas: 6 missões, motas de água, barcos, motas, helicóptero, corridas, táxi, saltos e dia/noite com chuva. Rouba qualquer carro, foge da polícia. WASD + rato no PC, joystick + botões no telemóvel.", "Survive till 6 AM on the cameras": "Sobrevive até às 6h nas câmaras", "Watch the cameras, shut the doors when something is there, and do not run out of power. Q/E doors, A/D lights, Space cameras, 1-6 switch cam.": "Vê as câmaras, fecha as portas quando estiver lá alguma coisa e não fiques sem energia. Q/E portas, A/D luzes, Espaço câmaras, 1-6 muda câmara.", "Blind maze. It hunts by sound.": "Labirinto às escuras. Caça pelo som.", "You cannot see. Ping (Space / click / right side of screen) to light up the walls, but the thing in the dark hears every ping. Grab the key, find the exit. Move with WASD / arrows or drag on the left.": "Não vês nada. Faz ping (Espaço / clique / lado direito do ecrã) para iluminar as paredes, mas a coisa no escuro ouve cada ping. Apanha a chave e encontra a saída. Anda com WASD / setas ou arrasta à esquerda.", "Stealth heist, 4 missions": "Assalto furtivo, 4 missões", "Steal the diamond and reach the exit without being seen. Stay out of flashlight cones and cameras, time the lasers, throw coins (F or the coin button) to distract guards. WASD / arrows or drag to move.": "Rouba o diamante e chega à saída sem seres visto. Foge das lanternas e câmaras, espera pelos lasers, atira moedas (F ou o botão) para distrair os guardas. WASD / setas ou arrasta para andar.", "Team up with your past selves": "Joga em equipa com os teus eus do passado", "Every loop rewinds time and your past self replays your exact moves. Plates open doors only while someone stands on them. Arrows / WASD to move, R to start a new loop, Z to erase the last echo.": "Cada loop volta atrás no tempo e o teu eu passado repete os teus movimentos. As placas só abrem portas enquanto alguém está em cima. Setas / WASD para andar, R para novo loop, Z apaga o último eco.", "Bend your shot around planets": "Curva o tiro à volta de planetas", "Drag back from your ship and let go to launch the probe. Planets pull it. Hit the beacon to warp to the next system. 3 probes per system, grab stars for bonus.": "Arrasta para trás da nave e larga para lançar a sonda. Os planetas puxam-na. Acerta no farol para saltar para o próximo sistema. 3 sondas por sistema, apanha estrelas para bónus.", "Blast drone swarms in space": "Destrói enxames de drones no espaço", "Wave shooter. Enter VR on Meta Quest with two blasters, or play on screen with the mouse / touch.": "Shooter por vagas. Entra em VR no Meta Quest com duas armas, ou joga no ecrã com rato / toque.", "One tap. So many walls.": "Um toque. Tantas paredes.", "Tap, click or press Space to flap. Squeeze through the gummy pillars. Grab bubbles for bonus points.": "Toca, clica ou Espaço para bater. Passa entre os pilares de goma. Apanha bolhas para pontos extra.", "Jump to the beat, dodge spikes": "Salta ao ritmo, foge dos espinhos", "Your cube runs on its own. Tap, click, Space or ↑ to jump. Hold to keep bouncing. Yellow pads launch you, pink rings give a mid-air jump. Don't touch spikes or block sides.": "O cubo corre sozinho. Toca, clica, Espaço ou ↑ para saltar. Mantém para continuar a saltar. Plataformas amarelas lançam-te, anéis rosa dão um salto no ar. Não toques em espinhos nem nos lados dos blocos.", "Cross roads, rivers & rails": "Atravessa estradas, rios e linhas", "Arrow keys / WASD to hop, or swipe. Tap to hop forward. Dodge cars and trains, ride the logs over water, and don't dawdle or the hawk gets you.": "Setas / WASD para saltar, ou desliza. Toca para saltar em frente. Foge de carros e comboios, vai em cima dos troncos na água e não demores ou o falcão apanha-te.", "Eat dots, dodge the blobs": "Come pontos, foge das bolhas", "Arrows / WASD or swipe to steer. Eat every dot to clear the maze. Big dots make the blobs scared, so chomp them for big points. Use the side tunnels to escape.": "Setas / WASD ou desliza para virar. Come todos os pontos para limpar o labirinto. Pontos grandes assustam as bolhas, come-as para muitos pontos. Usa os túneis laterais para fugir.", "Hold the line vs the swarm": "Aguenta a linha contra o enxame", "Move with ← → / A D, the mouse or drag your finger. You fire on your own. Shoot the marching swarm before it lands, hide behind the bunkers, and blast the UFO for bonus points.": "Mexe com ← → / A D, o rato ou arrastando o dedo. Disparas sozinho. Abate o enxame antes que aterre, esconde-te atrás dos bunkers e acerta no OVNI para bónus.", "Bounce up forever": "Salta para cima para sempre", "You bounce on your own. Steer with ← → / A D, the mouse, or hold the left / right side of the screen. Springs launch you, cracked pads crumble, stomp the blobs from above.": "Saltas sozinho. Vira com ← → / A D, o rato, ou mantém o lado esquerdo / direito do ecrã. Molas lançam-te, plataformas rachadas partem-se, esmaga as bolhas por cima.", "Survive the horde till dawn": "Sobrevive à horda até de manhã", "Move with WASD / arrows, or drag anywhere on a phone. Your weapons fire by themselves. Grab the gems to level up and pick an upgrade. Survive 10 minutes to see the sunrise.": "Anda com WASD / setas, ou arrasta em qualquer lado no telemóvel. As armas disparam sozinhas. Apanha as gemas para subir de nível e escolher um upgrade. Sobrevive 10 minutos para ver o nascer do sol.", "Plant a defence vs slimes": "Planta uma defesa contra slimes", "Tap a seed card, then tap a tile to plant it. Sunblooms make ☀️ sun, tap the sun to collect it. Shooters, walls and peppers stop the slimes. If a slime reaches your house twice in a lane, game over.": "Toca numa carta de semente e depois num quadrado para plantar. Os girassóis fazem ☀️ sol, toca no sol para o apanhar. Atiradores, muros e pimentos param os slimes. Se um slime chegar duas vezes à casa na mesma linha, acabou.", "Guess the word in 6 tries": "Adivinha a palavra em 6 tentativas", "Type a 5-letter word and press Enter. Green = right letter, right spot. Yellow = in the word, wrong spot. Grey = not in it. Solve words in a row to build a streak; fewer guesses = more points.": "Escreve uma palavra de 5 letras (em inglês) e carrega Enter. Verde = letra certa no sítio certo. Amarelo = está na palavra, sítio errado. Cinzento = não está. Resolve palavras seguidas para fazer uma sequência; menos tentativas = mais pontos.", "Blast space rocks to bits": "Desfaz rochas espaciais", "← → / A D to turn, ↑ / W to thrust, Space to shoot. On a phone use the buttons. Big rocks split into smaller ones. Grab ⚡ for triple shot.": "← → / A D para virar, ↑ / W para acelerar, Espaço para disparar. No telemóvel usa os botões. Rochas grandes partem-se em mais pequenas. Apanha ⚡ para tiro triplo.", "Tap the dark tiles, play the tune": "Toca nas teclas escuras, toca a música", "Tap the dark tile in the lowest row before it slides off. Never tap the white ones. On a keyboard use D F J K for the 4 lanes. It speeds up as you go.": "Toca na tecla escura da linha mais baixa antes que desapareça. Nunca toques nas brancas. No teclado usa D F J K para as 4 colunas. Fica cada vez mais rápido.", "Click, build, pop millions": "Clica, constrói, rebenta milhões", "Tap the giant bubble to pop it. Spend pops on machines that pop for you, even while you're away. Your all-time pops go on the leaderboard.": "Toca na bolha gigante para a rebentar. Gasta pops em máquinas que rebentam por ti, mesmo quando não estás. Os teus pops totais vão para o ranking.", "Eat smaller blobs, grow huge": "Come bolhas mais pequenas, fica enorme", "Live online: real players share the arena with bots. Your blob follows the mouse or your finger (WASD / arrows work too). Eat dots and anything smaller than you. Run from bigger blobs. Space for a speed dash (costs a bit of size).": "Online ao vivo: jogadores reais partilham a arena com bots. A tua bolha segue o rato ou o dedo (WASD / setas também). Come pontos e tudo o que for mais pequeno que tu. Foge das maiores. Espaço para um sprint (custa um pouco de tamanho).", "Ragdoll bow duels, go for the head": "Duelos de arco com ragdolls, aponta à cabeça", "Drag back and let go to shoot. Headshots hit hardest, pop balloons for power-ups. Endless waves vs bots or a 2 player duel on one screen.": "Arrasta para trás e larga para disparar. Tiros na cabeça fazem mais dano, rebenta balões para power-ups. Vagas infinitas contra bots ou duelo de 2 jogadores no mesmo ecrã.", "Volume": "Volume", "Screen shake: on": "Tremer o ecrã: ligado", "Screen shake: off": "Tremer o ecrã: desligado", "📲 Install drircade as an app": "📲 Instalar o drircade como app", "🎲 Surprise me": "🎲 Surpreende-me", "👑 Hall of Fame": "👑 Hall da Fama", "📲 Install app": "📲 Instalar app", "games: horror, missions, VR, brain-benders and squishy arcade stuff. Every score lands on a live worldwide leaderboard.": "jogos: terror, missões, VR, quebra-cabeças e coisas fofas de arcada. Cada pontuação vai para um ranking mundial ao vivo.", "Sound on for the full experience 🔊 · Progress saves on this device · Scores go live worldwide": "Liga o som para a experiência completa 🔊 · O progresso fica guardado neste dispositivo · As pontuações ficam online para o mundo", "All": "Todos", "💖 Favourites": "💖 Favoritos", "New": "Novos", "Horror": "Terror", "Action & Missions": "Ação e Missões", "Brain & Sci-Fi": "Cérebro e Sci-Fi", "Arcade": "Arcada", "Toys & Chill": "Brinquedos e Chill", "Lights off, sound on.": "Luzes apagadas, som ligado.", "Heists, platformers and open worlds.": "Assaltos, plataformas e mundos abertos.", "Best on Meta Quest, also playable on screen.": "Melhor no Meta Quest, também dá no ecrã.", "Time loops, gravity and big-brain stuff.": "Loops temporais, gravidade e coisas de génio.", "Quick, poppy, one-more-go games.": "Jogos rápidos, só mais uma vez.", "No score, just squish.": "Sem pontos, só squish.", "New drops": "Novidades", "Just added to the arcade.": "Acabados de chegar.", "Favourites": "Favoritos", "Your picks.": "As tuas escolhas.", "▶ Play": "▶ Jogar", "Toy": "Brinquedo", "Open": "Abrir", "NEW": "NOVO", "DAILY": "DIÁRIO", "100 floors": "100 andares", "Play": "Jogar", "📅 DAILY CHALLENGE": "📅 DESAFIO DIÁRIO", "Set any score today for bonus XP and keep your streak going.": "Faz qualquer pontuação hoje para ganhar XP extra e manter a sequência.", "Done for today. Come back tomorrow to keep your streak.": "Feito por hoje. Volta amanhã para manter a sequência.", "▶ Play now": "▶ Jogar agora", "✓ Completed · play again": "✓ Feito · jogar outra vez", "⏪ Continue playing": "⏪ Continuar a jogar", "Not played": "Por jogar", "Search games": "Procurar jogos", "runs": "jogos", "achievements": "conquistas", "day streak": "dias seguidos", "Nice one": "Boa!", "So close": "Quase!", "Again?": "Outra vez?", "Not bad": "Nada mal", "New best!": "Novo recorde!", "First score saved": "Primeira pontuação guardada", "Play again": "Jogar outra vez", "All games": "Todos os jogos", "⚔️ Challenge": "⚔️ Desafiar", "Run": "Jogo", "Time played": "Tempo jogado", "Flap harder.": "Bate com mais força.", "Out of guesses": "Sem tentativas", "Turn your phone sideways for a bigger view": "Vira o telemóvel para ver maior", "📱↻ Turn your phone sideways for a bigger view": "📱↻ Vira o telemóvel para ver maior", "🏆 Live leaderboard": "🏆 Ranking ao vivo", "LIVE": "AO VIVO", "All-time": "Sempre", "This week": "Esta semana", "Today": "Hoje", "Save": "Guardar", "Saved": "Guardado", "No scores yet. Be the first!": "Ainda sem pontuações. Sê o primeiro!", "No scores this week yet. Be the first!": "Sem pontuações esta semana. Sê o primeiro!", "No scores today yet. Be the first!": "Sem pontuações hoje. Sê o primeiro!", "Offline, leaderboard will come back when you reconnect.": "Offline, o ranking volta quando tiveres ligação.", "Letters, numbers, spaces and _ . ! ? - only (max 16).": "Só letras, números, espaços e _ . ! ? - (máx. 16).", "Leaderboards are for the built-in songs": "Os rankings são só para as músicas incluídas", "🏆 Today's word": "🏆 Palavra de hoje", "Achievement unlocked": "Conquista desbloqueada", "games tried": "jogos experimentados", "bests set": "recordes", "played": "jogado", "daily streak": "sequência diária", "best rank": "melhor posição", "Most played:": "Mais jogado:", "Achievements": "Conquistas", "Skins": "Skins", "unlock by levelling up": "desbloqueia ao subir de nível", "Your skin shows up in Gulp and Flap Jelly.": "A tua skin aparece no Gulp e no Flap Jelly.", "☁️ Cloud save": "☁️ Guardar na nuvem", "on": "ligado", "Back up your level, achievements, best scores and Pop Factory online, and get a code to play on any device.": "Guarda online o teu nível, conquistas, recordes e Pop Factory, e recebe um código para jogar em qualquer dispositivo.", "Turn on cloud save": "Ligar guardar na nuvem", "Your progress backs up online. On another phone or PC, open your profile and type this code:": "O teu progresso fica guardado online. Noutro telemóvel ou PC, abre o perfil e escreve este código:", "Copy": "Copiar", "Copied ✓": "Copiado ✓", "Sync now": "Sincronizar", "Load": "Carregar", "Synced ✓": "Sincronizado ✓", "Loaded! Reloading…": "Carregado! A recarregar…", "Name saved on every leaderboard ✓": "Nome guardado em todos os rankings ✓", "World record holder of every game, live.": "Quem tem o recorde mundial de cada jogo, ao vivo.", "No record yet": "Ainda sem recorde", "be first": "sê o primeiro", "Copied": "Copiado", "Paste it to your mates": "Cola para os teus amigos", "Challenge link copied": "Link de desafio copiado", "Card image downloaded too": "A imagem também foi descarregada", "Installed": "Instalado", "drircade is on your home screen": "O drircade está no teu ecrã inicial", "Your profile": "O teu perfil", "Change avatar": "Mudar avatar", "Your name": "O teu nome", "Close": "Fechar", "Mute": "Sem som", "Unmute": "Com som", "Settings": "Definições", "Back to all games": "Voltar aos jogos", "How to play": "Como jogar", "Restart": "Recomeçar", "Fullscreen": "Ecrã inteiro", "Live leaderboard": "Ranking ao vivo", "Rookie": "Novato", "Button Masher": "Esmaga-botões", "Regular": "Habitual", "Arcade Rat": "Rato de arcada", "High Scorer": "Recordista", "Pro": "Pro", "Legend": "Lenda", "Arcade God": "Deus da arcada", "📅 Daily word": "📅 Palavra do dia", "♾️ Endless": "♾️ Infinito", "Streak": "Sequência", "Points": "Pontos", "Not enough letters": "Faltam letras", "Not in word list": "Não está na lista", "Insert coin": "Insere moeda", "Finish your first run": "Acaba o teu primeiro jogo", "One more go": "Só mais uma", "Finish 10 runs": "Acaba 10 jogos", "Finish 50 runs": "Acaba 50 jogos", "No life": "Sem vida social", "Finish 200 runs": "Acaba 200 jogos", "Explorer": "Explorador", "Play 5 different games": "Joga 5 jogos diferentes", "Tourist": "Turista", "Play 15 different games": "Joga 15 jogos diferentes", "Completionist": "Completista", "Play every game in the arcade": "Joga todos os jogos da arcada", "Personal best": "Recorde pessoal", "Beat your own best score": "Bate o teu próprio recorde", "Climbing": "A subir", "Set 10 personal bests": "Faz 10 recordes pessoais", "Unstoppable": "Imparável", "Set 40 personal bests": "Faz 40 recordes pessoais", "Top 10": "Top 10", "Get into the top 10 of any live leaderboard": "Entra no top 10 de qualquer ranking", "Podium": "Pódio", "Reach the top 3 of any leaderboard": "Chega ao top 3 de qualquer ranking", "World record": "Recorde mundial", "Hold #1 on any live leaderboard": "Fica em #1 em qualquer ranking", "Daily player": "Jogador diário", "Complete a daily challenge": "Completa um desafio diário", "On fire": "Em chamas", "Hit a 3-day daily streak": "Faz 3 dias seguidos de desafio", "Week warrior": "Guerreiro da semana", "Hit a 7-day daily streak": "Faz 7 dias seguidos de desafio", "Time flies": "O tempo voa", "Play for 60 minutes in total": "Joga 60 minutos no total", "Dedicated": "Dedicado", "Play for 5 hours in total": "Joga 5 horas no total", "Brave": "Corajoso", "Play a horror game": "Joga um jogo de terror", "Headset on": "Óculos postos", "Open a VR game": "Abre um jogo de VR", "Collector": "Colecionador", "Favourite 3 games": "Põe 3 jogos nos favoritos", "Feeling lucky": "Com sorte", "Use Surprise me": "Usa o Surpreende-me", "Night owl": "Coruja", "Finish a run between midnight and 5am": "Acaba um jogo entre a meia-noite e as 5h", "Level 5": "Nível 5", "Reach level 5": "Chega ao nível 5", "Level 10": "Nível 10", "Reach level 10": "Chega ao nível 10", "Level 20": "Nível 20", "Reach level 20": "Chega ao nível 20"};
   const P = [
     [/^\/(\d+) achievements$/, m => `/${m[1]} conquistas`],
     [/^· (.+)$/, m => D[m[1]] ? '· ' + D[m[1]] : null],
+    [/^👥 (\d+) players$/, m => `👥 ${m[1]} jogadores`],
+    [/^You won (.+)!$/, m => `Ganhaste ${m[1]}!`],
     [/^Search (\d+) games$/, m => `Procurar ${m[1]} jogos`],
     [/^Lv (\d+)$/, m => `Nv ${m[1]}`],
     [/^Level (\d+)$/, m => `Nível ${m[1]}`],
@@ -6695,6 +7139,12 @@ DC.register({
       return `<a class="mini" href="${g.href || '#/play/' + g.id}" data-id="${g.id}" style="--c:${g.color}"><span class="me">${g.emoji}</span><span><b>${esc(g.name)}</b><small>${g.href ? (g.badge || 'Open') : g.toy ? 'Toy' : b == null ? 'Not played' : '★ ' + fmt(b, g.unit)}</small></span></a>`;
     }).join('')}</div>`;
   }
+  function renderHot() {
+    const el = $('#hot'), rec = META.records;
+    const list = DC.games.filter(g => !g.toy && rec[recBoard(g)] && rec[recBoard(g)].n > 0).sort((a, b) => rec[recBoard(b)].n - rec[recBoard(a)].n).slice(0, 8);
+    el.hidden = list.length < 3 || !!query; if (el.hidden) return;
+    el.innerHTML = `<h2>🔥 Hot right now</h2><div class="rrowx">${list.map(g => `<a class="mini" href="${g.href || '#/play/' + g.id}" data-id="${g.id}" style="--c:${g.color}"><span class="me">${g.emoji}</span><span><b>${esc(g.name)}</b><small>👥 ${rec[recBoard(g)].n} players</small></span></a>`).join('')}</div>`;
+  }
   function renderHub() {
     const fresh = DC.games.filter(g => g.isNew), favs = DC.games.filter(g => META.isFav(g.id));
     if (filter === 'fav' && !favs.length) filter = 'all';
@@ -6717,7 +7167,8 @@ DC.register({
     $('#grid').innerHTML = html;
     $('#count').textContent = DC.games.length;
     $('#q').placeholder = `Search ${DC.games.length} games`;
-    renderProfilePill(); renderDaily(); renderRecent();
+    renderProfilePill(); renderDaily(); renderRecent(); renderHot();
+    $('#spinBtn').hidden = META.P.spinDay === META.today();
   }
   META.onChange(() => { if (!hub.hidden) renderProfilePill(); });
   document.querySelectorAll('.logo .lw').forEach((l, i) => l.style.setProperty('--i', i));
@@ -6777,6 +7228,22 @@ DC.register({
     tick();
   }
 
+  /* ---------- daily spin wheel ---------- */
+  function dailySpin() {
+    if (META.P.spinDay === META.today()) return;
+    const PR = [['25 XP', 25, '#5CC8FF'], ['50 XP', 50, '#5EE07A'], ['100 XP', 100, '#FFD34D'], ['25 XP', 25, '#B98CFF'], ['200 XP', 200, '#FF6FA3'], ['50 XP', 50, '#FF8A4C'], ['75 XP', 75, '#4FD1C5'], ['500 XP', 500, '#FFC81F']];
+    const wts = [22, 18, 12, 22, 5, 18, 10, 2], tot = wts.reduce((a, b) => a + b);
+    let r = Math.random() * tot, pick = 0; while (r > wts[pick]) { r -= wts[pick]; pick++; }
+    const w = document.createElement('div'); w.className = 'mmodal'; w.innerHTML = `<div class="mcard"><div class="wheelwrap"><h2 class="mh" style="margin:0">🎡 Daily spin</h2><div class="ptr">🔻</div><canvas width="640" height="640"></canvas><p class="muted res">Free XP every day. Spinning…</p><button class="big sm" hidden>Collect</button></div></div>`;
+    document.body.appendChild(w);
+    const cv = w.querySelector('canvas'), x = cv.getContext('2d'), n = PR.length, seg = Math.PI * 2 / n;
+    const draw = rot => { x.clearRect(0, 0, 640, 640); x.save(); x.translate(320, 320); x.rotate(rot); for (let i = 0; i < n; i++) { x.fillStyle = PR[i][2]; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 300, i * seg, (i + 1) * seg); x.fill(); x.save(); x.rotate(i * seg + seg / 2); x.fillStyle = '#1A1030'; x.font = '700 38px Fredoka, system-ui'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(PR[i][0], 270, 0); x.restore(); } x.fillStyle = '#1A1030'; x.beginPath(); x.arc(0, 0, 46, 0, 7); x.fill(); x.fillStyle = '#FFD34D'; x.beginPath(); x.arc(0, 0, 34, 0, 7); x.fill(); x.restore(); x.strokeStyle = '#1A1030'; x.lineWidth = 14; x.beginPath(); x.arc(320, 320, 304, 0, 7); x.stroke(); };
+    const final = -Math.PI / 2 - (pick * seg + seg / 2) + Math.PI * 2 * 7, t0 = performance.now(), dur = 4200; let lastSeg = -1;
+    const tick = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4), rot = final * e; draw(rot); const s = Math.floor(((-rot - Math.PI / 2) % (Math.PI * 2) + Math.PI * 4) % (Math.PI * 2) / seg); if (s !== lastSeg) { lastSeg = s; DC.sfx.tick(1.2 + k); } if (k < 1) requestAnimationFrame(tick); else land(); };
+    function land() { const p = PR[pick]; META.P.spinDay = META.today(); META.save(); DC.sfx.win(); META.confetti(90); w.querySelector('.res').textContent = `You won ${p[0]}!`; const b = w.querySelector('button'); b.hidden = false; b.onclick = () => { META.addXP(p[1]); w.remove(); renderHub(); }; }
+    requestAnimationFrame(tick);
+  }
+
   /* ---------- game screen ---------- */
   const ui = {
     score(n) { $('#score').textContent = typeof n === 'number' ? fmt(n, currentGame?.unit) : n; },
@@ -6800,6 +7267,8 @@ DC.register({
       $('#overXp').innerHTML = `<div class="xpbox">${xp.parts.map(p => `<div class="xr"><span>${esc(p[0])}</span><b>+${p[1]}</b></div>`).join('')}
         <div class="xt"><span>${levelled ? `⬆️ Level ${a.L}!` : `Level ${a.L}`}</span><b>+${xp.total} XP</b></div><div class="xpbar"><i style="width:${levelled ? 0 : (b.pct * 100).toFixed(1)}%"></i></div></div>`;
       requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('#overXp .xpbar i'); if (i) i.style.width = (a.pct * 100).toFixed(1) + '%'; }));
+      const sim = DC.games.filter(x => x.id !== currentGame.id && !x.toy && catOf(x) === catOf(currentGame)).sort(() => Math.random() - .5).slice(0, 3);
+      $('#overNext').innerHTML = sim.length ? `<h4>Try next</h4><div class="nx">${sim.map(x => `<a class="mini" href="${x.href || '#/play/' + x.id}" style="--c:${x.color}"><span class="me">${x.emoji}</span><span><b>${esc(x.name)}</b></span></a>`).join('')}</div>` : '';
       over.classList.add('on'); over.classList.toggle('best', !!isBest);
       if (isBest) { DC.sfx.win(); META.confetti(140); }
       setTimeout(() => $('#again').focus(), 50);
@@ -6896,6 +7365,7 @@ DC.register({
     if (a === 'profile') META.openProfile();
     if (a === 'records') META.openRecords((v, u) => window.DRLB ? DRLB.fmt(v, u) : fmt(v, u));
     if (a === 'surprise') surprise();
+    if (a === 'spin') dailySpin();
     if (a === 'lang') DC.setLang(DC.lang === 'pt' ? 'en' : 'pt');
     if (a === 'share') share();
     if (a === 'fullscreen') { const d = document; if (d.fullscreenElement) d.exitFullscreen?.(); else d.documentElement.requestFullscreen?.().catch(() => {}); }

@@ -1,6 +1,6 @@
 /* ===== 48 Melon Merge (inspired by fruit-merging drop puzzles) ===== */
 DC.register({
-  id: 'melonmerge', cat: 'puzzle', isNew: true, name: 'Melon Merge', emoji: '🍉', color: '#FF7A8A', tag: 'Drop fruit, merge into melons',
+  id: 'melonmerge', cat: 'puzzle', name: 'Melon Merge', emoji: '🍉', color: '#FF7A8A', tag: 'Drop fruit, merge into melons',
   how: 'Move with the mouse, your finger or ← →, then tap / Space to drop. Two of the same fruit touching merge into a bigger one. Don\'t let the pile go over the red line.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#FFF4E0' }), P = api.P, S = DC.sfx;

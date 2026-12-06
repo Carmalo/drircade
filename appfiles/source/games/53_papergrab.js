@@ -1,6 +1,6 @@
 /* ===== 53 Paper Grab (inspired by territory-capture io games) ===== */
 DC.register({
-  id: 'papergrab', wide: true, cat: 'arcade', isNew: true, name: 'Paper Grab', emoji: '🟪', color: '#B98CFF', tag: 'Loop out, claim the map',
+  id: 'papergrab', wide: true, cat: 'arcade', name: 'Paper Grab', emoji: '🟪', color: '#B98CFF', tag: 'Loop out, claim the map',
   how: 'Steer with arrows / WASD or swipe. Leave your zone to draw a trail, come back to claim everything inside. If anyone touches your trail you are out, so cut the bots\' trails first!',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#EFEAF8' }), P = api.P, S = DC.sfx;
