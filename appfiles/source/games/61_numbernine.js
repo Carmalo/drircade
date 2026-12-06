@@ -1,6 +1,6 @@
 /* ===== 61 Number Nine (inspired by classic number-place puzzles) ===== */
 DC.register({
-  id: 'numbernine', cat: 'puzzle', isNew: true, name: 'Number Nine', emoji: '🔢', color: '#B98CFF', tag: 'Fill the 9×9 grid',
+  id: 'numbernine', cat: 'puzzle', name: 'Number Nine', emoji: '🔢', color: '#B98CFF', tag: 'Fill the 9×9 grid',
   how: 'Every row, column and 3×3 box needs 1–9 once. Tap a cell, then a number (or type it). ✏️ toggles notes. 3 mistakes and it\'s over. Faster solves score more.',
   create(api) {
     const S = DC.sfx, st = api.stage; st.style.padding = '6px';

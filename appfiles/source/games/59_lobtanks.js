@@ -1,6 +1,6 @@
 /* ===== 59 Lob Tanks (inspired by turn-based artillery games) ===== */
 DC.register({
-  id: 'lobtanks', wide: true, cat: 'action', isNew: true, name: 'Lob Tanks', emoji: '🪖', color: '#8BD45A', tag: 'Aim, mind the wind, boom',
+  id: 'lobtanks', wide: true, cat: 'action', name: 'Lob Tanks', emoji: '🪖', color: '#8BD45A', tag: 'Aim, mind the wind, boom',
   how: 'Your turn: drag back from your tank to set angle and power, let go to fire. Watch the wind arrow. Shots blow holes in the ground. Beat a bot to face a sharper one.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#8FD3FF' }), P = api.P, S = DC.sfx;

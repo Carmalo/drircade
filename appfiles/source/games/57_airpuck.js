@@ -1,6 +1,6 @@
 /* ===== 57 Air Puck (inspired by air hockey tables) ===== */
 DC.register({
-  id: 'airpuck', cat: 'arcade', isNew: true, name: 'Air Puck', emoji: '🏒', color: '#5CE1FF', tag: 'Air hockey vs a sneaky bot',
+  id: 'airpuck', cat: 'arcade', name: 'Air Puck', emoji: '🏒', color: '#5CE1FF', tag: 'Air hockey vs a sneaky bot',
   how: 'Drag your mallet (bottom half) with your finger or mouse. Smack the puck into the bot\'s goal. First to 7. The bot gets smarter every game you win.',
   create(api) {
     const W = 480, H = 760, { cx, cv, pt } = api.canvas(W, H, { bg: '#E8F7FF' }), P = api.P, S = DC.sfx;

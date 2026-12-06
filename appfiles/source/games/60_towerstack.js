@@ -1,6 +1,6 @@
 /* ===== 60 Tower Stack (inspired by isometric block stacking games) ===== */
 DC.register({
-  id: 'towerstack', cat: 'arcade', isNew: true, name: 'Tower Stack', emoji: '🧱', color: '#5CC8FF', tag: 'Stack it to the clouds',
+  id: 'towerstack', cat: 'arcade', name: 'Tower Stack', emoji: '🧱', color: '#5CC8FF', tag: 'Stack it to the clouds',
   how: 'Tap, click or Space to drop the sliding block. Whatever hangs off gets chopped. Land 3 perfect drops in a row and the block grows back.',
   create(api) {
     const W = 480, H = 720, { cx, cv } = api.canvas(W, H, { bg: '#1E2A4A' }), P = api.P, S = DC.sfx;

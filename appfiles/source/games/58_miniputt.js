@@ -1,6 +1,6 @@
 /* ===== 58 Mini Putt (inspired by mini golf games) ===== */
 DC.register({
-  id: 'miniputt', wide: true, cat: 'puzzle', isNew: true, name: 'Mini Putt', emoji: '⛳', color: '#5EE07A', tag: '9 holes of squishy mini golf',
+  id: 'miniputt', wide: true, cat: 'puzzle', name: 'Mini Putt', emoji: '⛳', color: '#5EE07A', tag: '9 holes of squishy mini golf',
   how: 'Drag back from the ball and let go to putt. The longer the pull, the harder the hit. Avoid water, sand slows you down, boosters zoom. Fewer strokes = more points.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#2E7D46' }), P = api.P, S = DC.sfx;

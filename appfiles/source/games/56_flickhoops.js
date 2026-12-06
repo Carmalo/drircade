@@ -1,6 +1,6 @@
 /* ===== 56 Flick Hoops (inspired by flick basketball games) ===== */
 DC.register({
-  id: 'flickhoops', cat: 'arcade', isNew: true, name: 'Flick Hoops', emoji: '🏀', color: '#FF8A4C', tag: 'Flick the ball, sink it',
+  id: 'flickhoops', cat: 'arcade', name: 'Flick Hoops', emoji: '🏀', color: '#FF8A4C', tag: 'Flick the ball, sink it',
   how: 'Swipe up (or drag with the mouse) to throw. The harder you flick, the further it goes. Swishes score double, the hoop starts moving after 10. You have 60 seconds, every basket adds +2s.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#2A1B5C' }), P = api.P, S = DC.sfx;
