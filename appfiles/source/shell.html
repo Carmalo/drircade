@@ -275,6 +275,56 @@ body.modal-open{overflow:hidden}
 .wheelwrap{display:grid;place-items:center;gap:14px;text-align:center}
 .wheelwrap canvas{width:min(320px,80vw);height:auto}
 .wheelwrap .ptr{font-size:34px;margin-bottom:-22px;position:relative;z-index:1;filter:drop-shadow(0 3px 0 #0D0820)}
+/* ---------- cheatsafe (secret chest) ---------- */
+.cs-key{display:block;margin:14px auto 0;width:14px;height:14px;border-radius:50%;border:0;padding:0;background:var(--line);opacity:.35;position:relative;transition:opacity .2s,transform .2s cubic-bezier(.3,1.8,.5,1)}
+.cs-key::after{content:'';position:absolute;left:50%;top:9px;width:4px;height:7px;margin-left:-2px;background:var(--line);border-radius:0 0 2px 2px}
+.cs-key:hover,.cs-key:focus-visible{opacity:.9;transform:scale(1.25)}
+.cs-card{text-align:center;overflow-x:hidden}
+.cs-title{margin:4px 0 0;font-size:34px;color:var(--yellow);text-shadow:0 4px 0 #B5542E;letter-spacing:-.01em}
+.cs-title span{color:var(--pink);text-shadow:0 4px 0 #A93A6A}
+.cs-sub{margin:4px 0 6px}
+.cs-chest{position:relative;display:block;margin:18px auto 8px;width:170px;height:150px;border:0;background:none;padding:0;perspective:500px}
+.cs-body{position:absolute;left:10px;right:10px;bottom:8px;height:78px;border-radius:10px 10px 18px 18px;
+  background:linear-gradient(180deg,#B5682E,#8A4719);box-shadow:inset 0 0 0 6px #6A3510,inset 0 -10px 0 rgba(0,0,0,.18),0 8px 0 #3A1A07;z-index:2}
+.cs-body::before,.cs-body::after{content:'';position:absolute;top:0;bottom:0;width:14px;background:var(--yellow);box-shadow:inset 0 0 0 3px #C99412}
+.cs-body::before{left:22px}.cs-body::after{right:22px}
+.cs-lock{position:absolute;left:50%;top:-10px;width:30px;height:34px;margin-left:-15px;border-radius:8px;background:var(--yellow);box-shadow:inset 0 0 0 3px #C99412,0 3px 0 #7A5A10;z-index:3}
+.cs-lock::after{content:'';position:absolute;left:50%;top:9px;width:7px;height:13px;margin-left:-3.5px;border-radius:4px 4px 2px 2px;background:#3A1A07}
+.cs-lid{position:absolute;left:6px;right:6px;bottom:82px;height:52px;border-radius:40px 40px 6px 6px;transform-origin:50% 100%;
+  background:linear-gradient(180deg,#C77A36,#9A5220);box-shadow:inset 0 0 0 6px #6A3510,inset 0 8px 0 rgba(255,255,255,.18);z-index:3;transition:transform .55s cubic-bezier(.3,1.7,.5,1)}
+.cs-lid i,.cs-lid::before{content:'';position:absolute;top:0;bottom:0;width:14px;background:var(--yellow);box-shadow:inset 0 0 0 3px #C99412}
+.cs-lid i{left:26px}.cs-lid::before{right:26px}
+.cs-rays{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-170px 0 0 -150px;border-radius:50%;opacity:0;transform:scale(.3);z-index:1;pointer-events:none;
+  background:repeating-conic-gradient(from 0deg,rgba(255,211,77,.55) 0 10deg,transparent 10deg 24deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);mask:radial-gradient(circle,#000 20%,transparent 68%);
+  transition:opacity .4s,transform .6s cubic-bezier(.3,1.6,.5,1)}
+.cs-chest:not(.open){animation:cs-bob 2.4s ease-in-out infinite}
+.cs-chest:not(.open):hover .cs-lid{transform:translateY(-4px) rotate(-2deg)}
+.cs-chest.wob{animation:cs-wob .4s cubic-bezier(.3,1.8,.5,1)}
+.cs-chest.open .cs-lid{transform:translateY(-14px) rotateX(70deg) rotate(-8deg)}
+.cs-chest.open .cs-lock{animation:cs-drop .6s ease-in forwards}
+.cs-chest.open .cs-rays{opacity:1;transform:scale(1);animation:cs-spin 9s linear infinite}
+.cs-chest.open{cursor:default;height:120px;transition:height .4s}
+@keyframes cs-bob{50%{transform:translateY(-6px)}}
+@keyframes cs-wob{25%{transform:rotate(-7deg) scale(1.05)}55%{transform:rotate(6deg)}80%{transform:rotate(-2deg)}}
+@keyframes cs-drop{30%{transform:translateY(-6px) rotate(-20deg)}100%{transform:translateY(90px) rotate(60deg);opacity:0}}
+@keyframes cs-spin{to{transform:scale(1) rotate(360deg)}}
+.cs-loot{display:grid;gap:7px;margin-top:6px;text-align:left}
+.cs-item{text-align:left;display:flex;align-items:center;gap:12px;border:2px solid var(--line);background:var(--bg);border-radius:16px;padding:8px 12px 8px 8px;
+  animation:cs-in .45s cubic-bezier(.3,1.6,.5,1) both;animation-delay:var(--d);transition:border-color .15s,background .15s,transform .15s}
+.cs-item:hover{border-color:var(--yellow);transform:translateY(-2px)}
+.cs-item:active{transform:translateY(2px)}
+.cs-item .ci{width:42px;height:42px;flex:none;border-radius:12px;background:var(--line);display:grid;place-items:center;font-size:23px}
+.cs-item .ct{flex:1;min-width:0}.cs-item b{display:block;font-size:15.5px;line-height:1.15}.cs-item small{display:block;color:var(--muted);font-size:12.5px;line-height:1.2}
+.cs-item .sw{flex:none;font-size:12px;font-weight:700;letter-spacing:.05em;border-radius:999px;padding:3px 9px;background:var(--line);color:var(--muted)}
+.cs-item.on{border-color:var(--pink);background:color-mix(in srgb,var(--pink) 14%,var(--bg))}.cs-item.on .sw{background:var(--pink);color:#fff}
+.cs-item.undo{border-style:dashed}.cs-item.undo .ci{background:transparent}
+.cs-item.hit{animation:cs-hit .45s cubic-bezier(.3,1.8,.5,1)}
+@keyframes cs-in{from{transform:translateY(14px) scale(.9);opacity:0}}
+@keyframes cs-hit{40%{transform:scale(1.04);border-color:var(--yellow)}}
+.cs-note{color:var(--muted);font-size:12.5px;margin:12px 0 0}
+body.cs-rainbow{animation:cs-hue 8s linear infinite}
+@keyframes cs-hue{to{filter:hue-rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.cs-chest,.cs-chest.open .cs-rays,body.cs-rainbow{animation:none!important}}
 </style>
 </head>
 <body>
@@ -355,6 +405,7 @@ body.modal-open{overflow:hidden}
 /*I18N*/
 /*META*/
 /*APP*/
+/*CHEATSAFE*/
 </script>
 </body>
 </html>
