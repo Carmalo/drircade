@@ -71,7 +71,14 @@
 
   /* ---------- daily challenge ---------- */
   function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function dailyGame() { const list = scored(); return list.length ? list[hash('drircade' + today()) % list.length] : null; }
+  // pool is sorted by id and only uses games that existed before this fix, so adding new games never changes the pick;
+  // the pick is also locked on this device for the whole day
+  function dailyGame() {
+    const d = today(), lock = P.dailyPick;
+    if (lock && lock.day === d) { const g = DC.games.find(x => x.id === lock.id); if (g) return g; }
+    const list = scored().filter(g => !g.isNew).sort((a, b) => a.id < b.id ? -1 : 1); if (!list.length) return null;
+    const g = list[hash('drircade' + d) % list.length]; P.dailyPick = { day: d, id: g.id }; save(); return g;
+  }
   const dailyDone = () => P.daily.last === today();
   const streak = () => (P.daily.last && dayDiff(P.daily.last, today()) <= 1) ? P.daily.streak : 0;
 
