@@ -2581,7 +2581,7 @@ DC.register({
 
 /* ===== 28 Night Shift (horror: cameras, doors, power) ===== */
 DC.register({
-  id: 'nightshift', wide: true, cat: 'horror', isNew: true, name: 'Night Shift', emoji: '📹', color: '#7A8CA8', tag: 'Survive till 6 AM on the cameras',
+  id: 'nightshift', wide: true, cat: 'horror', name: 'Night Shift', emoji: '📹', color: '#7A8CA8', tag: 'Survive till 6 AM on the cameras',
   how: 'Watch the cameras, shut the doors when something is there, and do not run out of power. Q/E doors, A/D lights, Space cameras, 1-6 switch cam.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#050407' }), S = DC.sfx;
@@ -2917,7 +2917,7 @@ DC.register({
 
 /* ===== 29 Echo (horror: blind sonar maze) ===== */
 DC.register({
-  id: 'echo', wide: true, cat: 'horror', isNew: true, name: 'Echo', emoji: '🦇', color: '#4FD1C5', tag: 'Blind maze. It hunts by sound.',
+  id: 'echo', wide: true, cat: 'horror', name: 'Echo', emoji: '🦇', color: '#4FD1C5', tag: 'Blind maze. It hunts by sound.',
   how: 'You cannot see. Ping (Space / click / right side of screen) to light up the walls, but the thing in the dark hears every ping. Grab the key, find the exit. Move with WASD / arrows or drag on the left.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#020306' }), S = DC.sfx;
@@ -3116,7 +3116,7 @@ DC.register({
 
 /* ===== 30 Vaultbreaker (mission: stealth heist) ===== */
 DC.register({
-  id: 'vaultbreaker', wide: true, cat: 'action', isNew: true, name: 'Vaultbreaker', emoji: '💎', color: '#5CC8FF', tag: 'Stealth heist, 4 missions',
+  id: 'vaultbreaker', wide: true, cat: 'action', name: 'Vaultbreaker', emoji: '💎', color: '#5CC8FF', tag: 'Stealth heist, 4 missions',
   how: 'Steal the diamond and reach the exit without being seen. Stay out of flashlight cones and cameras, time the lasers, throw coins (F or the coin button) to distract guards. WASD / arrows or drag to move.',
   create(api) {
     const LEVELS = [
@@ -3383,7 +3383,7 @@ DC.register({
 
 /* ===== 31 Loopback (sci-fi: time-loop co-op with your past selves) ===== */
 DC.register({
-  id: 'loopback', wide: true, cat: 'puzzle', isNew: true, name: 'Loopback', emoji: '⏳', color: '#9B7BFF', tag: 'Team up with your past selves',
+  id: 'loopback', wide: true, cat: 'puzzle', name: 'Loopback', emoji: '⏳', color: '#9B7BFF', tag: 'Team up with your past selves',
   how: 'Every loop rewinds time and your past self replays your exact moves. Plates open doors only while someone stands on them. Arrows / WASD to move, R to start a new loop, Z to erase the last echo.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#0d0a1c' }), P = api.P, S = DC.sfx;
@@ -3574,7 +3574,7 @@ DC.register({
 
 /* ===== 32 Gravity Well (sci-fi: slingshot a probe through planets) ===== */
 DC.register({
-  id: 'gravitywell', wide: true, cat: 'puzzle', isNew: true, name: 'Gravity Well', emoji: '🪐', color: '#FF8A4C', tag: 'Bend your shot around planets',
+  id: 'gravitywell', wide: true, cat: 'puzzle', name: 'Gravity Well', emoji: '🪐', color: '#FF8A4C', tag: 'Bend your shot around planets',
   how: 'Drag back from your ship and let go to launch the probe. Planets pull it. Hit the beacon to warp to the next system. 3 probes per system, grab stars for bonus.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#05040d' }), P = api.P, S = DC.sfx;
@@ -3701,8 +3701,1615 @@ DC.register({
 
 /* ===== 33 Starbreak VR (standalone page, WebXR wave shooter) ===== */
 DC.register({
-  id: 'starbreak', cat: 'vr', isNew: true, name: 'Starbreak', emoji: '🌌', color: '#56F0FF', tag: 'Blast drone swarms in space', badge: 'VR',
+  id: 'starbreak', cat: 'vr', name: 'Starbreak', emoji: '🌌', color: '#56F0FF', tag: 'Blast drone swarms in space', badge: 'VR',
   href: 'starbreak/', how: 'Wave shooter. Enter VR on Meta Quest with two blasters, or play on screen with the mouse / touch.', create() {}
+});
+
+/* ===== 34 Flap Jelly (inspired by one-tap flappy games) ===== */
+DC.register({
+  id: 'flapjelly', cat: 'arcade', isNew: true, name: 'Flap Jelly', emoji: '🪼', color: '#FF8FD0', tag: 'One tap. So many walls.',
+  how: 'Tap, click or press Space to flap. Squeeze through the gummy pillars. Grab bubbles for bonus points.',
+  create(api) {
+    const W = 480, H = 720, { cx, cv } = api.canvas(W, H, { bg: '#2A1B5C' }), P = api.P, S = DC.sfx;
+    const GROUND = H - 64, GAP0 = 190, SP0 = 170;
+    let jy = H * 0.42, vy = 0, rot = 0, sq = 0, state = 'ready', score = 0, pipes = [], bubbles = [], t = 0, spawnX = 0, dist = 0, deadT = 0, flash = 0;
+    const clouds = Array.from({ length: 7 }, (_, i) => ({ x: i * 90, y: DC.rand(60, 320), s: DC.rand(.6, 1.3) }));
+    const hills = Array.from({ length: 8 }, (_, i) => ({ x: i * 80, h: DC.rand(40, 110) }));
+    function flap() {
+      if (state === 'dead') return;
+      if (state === 'ready') state = 'play';
+      vy = -430; sq = 1; S.boing(1.6 + Math.random() * .2);
+      P.burst(110, jy + 14, ['#FFC2E6', '#fff'], 5, 90, { up: -80, life: .4, size: 3 });
+    }
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); flap(); });
+    api.on(window, 'keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); flap(); } });
+    function addPipe(x) {
+      const gap = Math.max(132, GAP0 - score * 2.4), top = DC.rand(90, GROUND - gap - 90);
+      const moving = score > 12 && Math.random() < Math.min(.45, (score - 12) * .03);
+      pipes.push({ x, top, gap, scored: false, col: DC.pick(DC.PALETTE), mv: moving ? DC.rand(1, 2) : 0, ph: DC.rand(0, 6), base: top });
+      if (Math.random() < .55) bubbles.push({ x: x + 130, y: top + gap / 2 + DC.rand(-40, 40), r: 13 });
+    }
+    function die() {
+      if (state === 'dead') return;
+      state = 'dead'; deadT = 0; flash = 1; S.squish(.6); S.buzz(); api.shake(14);
+      P.burst(110, jy, ['#FF8FD0', '#FFC2E6', '#fff'], 34, 320, { kind: 'blob' });
+      vy = -250;
+      api.after(1000, () => api.end(score, { msg: score >= 40 ? 'Absolute menace.' : score >= 15 ? 'Respectable flapping.' : 'Flap harder.' }));
+    }
+    function drawJelly(x, y) {
+      const s = sq * .22; cx.save(); cx.translate(x, y); cx.rotate(rot); cx.scale(1 + s, 1 - s);
+      const g = cx.createRadialGradient(-6, -10, 2, 0, 0, 26); g.addColorStop(0, '#FFE1F3'); g.addColorStop(1, '#FF6FBF');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(0, 0, 22, Math.PI, 0); cx.bezierCurveTo(22, 12, 14, 14, 8, 10); cx.bezierCurveTo(4, 16, -4, 16, -8, 10); cx.bezierCurveTo(-14, 14, -22, 12, -22, 0); cx.fill();
+      cx.strokeStyle = '#FF9ED6'; cx.lineWidth = 3; cx.lineCap = 'round';
+      for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.moveTo(i * 9, 12); cx.quadraticCurveTo(i * 9 + Math.sin(t * 12 + i) * 6, 22, i * 9 - 2, 30 + sq * 4); cx.stroke(); }
+      cx.fillStyle = '#2A1630'; cx.beginPath(); cx.ellipse(-7, -4, 3, 4.5, 0, 0, 7); cx.ellipse(7, -4, 3, 4.5, 0, 0, 7); cx.fill();
+      cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(-6, -6, 1.2, 0, 7); cx.arc(8, -6, 1.2, 0, 7); cx.fill();
+      cx.fillStyle = 'rgba(255,255,255,.6)'; cx.beginPath(); cx.ellipse(-10, -12, 6, 3, -.5, 0, 7); cx.fill();
+      cx.restore();
+    }
+    function drawPipe(p) {
+      const w = 74, c = p.col, d = DC.shade(c, -.3), l = DC.shade(c, .35);
+      for (const [y0, y1, cap] of [[-10, p.top, p.top - 26], [p.top + p.gap, GROUND, p.top + p.gap]]) {
+        cx.fillStyle = d; DC.rr(cx, p.x - w / 2 + 6, y0, w - 12, y1 - y0, 10); cx.fill();
+        cx.fillStyle = c; DC.rr(cx, p.x - w / 2 + 6, y0, w - 22, y1 - y0, 10); cx.fill();
+        cx.fillStyle = l; cx.fillRect(p.x - w / 2 + 14, y0 + 4, 8, y1 - y0 - 8);
+        cx.fillStyle = d; DC.rr(cx, p.x - w / 2, cap, w, 26, 10); cx.fill();
+        cx.fillStyle = c; DC.rr(cx, p.x - w / 2, cap, w, 21, 10); cx.fill();
+        cx.fillStyle = 'rgba(255,255,255,.4)'; DC.rr(cx, p.x - w / 2 + 8, cap + 4, w * .35, 5, 3); cx.fill();
+      }
+    }
+    api.loop((dt, now) => {
+      t += dt; sq = Math.max(0, sq - dt * 5); flash = Math.max(0, flash - dt * 3);
+      const sp = SP0 + Math.min(110, score * 3);
+      if (state === 'ready') { jy = H * .42 + Math.sin(t * 3) * 12; rot = 0; }
+      else {
+        vy += 1350 * dt; vy = Math.min(vy, 760); jy += vy * dt;
+        rot = DC.clamp(vy / 900, -.5, 1.1);
+        if (state === 'play') {
+          dist += sp * dt;
+          if (dist > spawnX) { addPipe(W + 60); spawnX = dist + 230; }
+          for (const p of pipes) {
+            p.x -= sp * dt;
+            if (p.mv) p.top = DC.clamp(p.base + Math.sin(t * p.mv + p.ph) * 50, 70, GROUND - p.gap - 70);
+            if (!p.scored && p.x < 110) { p.scored = true; score++; api.score(score); S.coin(1 + Math.min(score, 30) * .02); P.ring(110, jy, '#FFD34D', 10, 160, .35); if (score % 10 === 0) { S.level(); P.text(W / 2, 140, `${score}!`, '#FFD34D', 42); } }
+            if (Math.abs(p.x - 110) < 37 + 18 && (jy - 18 < p.top || jy + 18 > p.top + p.gap)) die();
+          }
+          for (const b of bubbles) {
+            b.x -= sp * dt;
+            if (!b.got && Math.hypot(b.x - 110, b.y - jy) < 32) { b.got = true; score += 2; api.score(score); S.pop(1.2); P.burst(b.x, b.y, ['#fff', '#BDE8FF'], 12, 200); P.text(b.x, b.y - 20, '+2', '#BDE8FF', 20); }
+          }
+          pipes = pipes.filter(p => p.x > -80); bubbles = bubbles.filter(b => b.x > -30 && !b.got);
+          if (jy > GROUND - 18) { jy = GROUND - 18; die(); }
+          if (jy < -40) { jy = -40; vy = 0; }
+        } else { deadT += dt; if (jy > GROUND - 18) { jy = GROUND - 18; vy = 0; } }
+      }
+      P.update(dt);
+      // draw
+      cx.save(); api.applyShake(cx, dt);
+      const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3B2585'); g.addColorStop(.6, '#7A4AB8'); g.addColorStop(1, '#F08FC0'); cx.fillStyle = g; cx.fillRect(-10, -10, W + 20, H + 20);
+      const mv = state === 'play' ? sp * dt : 18 * dt;
+      cx.fillStyle = 'rgba(255,255,255,.18)';
+      for (const c of clouds) { c.x -= mv * .2 * c.s; if (c.x < -120) { c.x = W + 60; c.y = DC.rand(60, 320); } cx.beginPath(); cx.ellipse(c.x, c.y, 50 * c.s, 18 * c.s, 0, 0, 7); cx.ellipse(c.x + 30 * c.s, c.y - 10 * c.s, 32 * c.s, 18 * c.s, 0, 0, 7); cx.fill(); }
+      cx.fillStyle = '#5A3B9C';
+      for (const h of hills) { h.x -= mv * .45; if (h.x < -90) { h.x += 640; h.h = DC.rand(40, 110); } cx.beginPath(); cx.ellipse(h.x, GROUND, 70, h.h, 0, Math.PI, 0); cx.fill(); }
+      for (const p of pipes) drawPipe(p);
+      for (const b of bubbles) DC.bubble(cx, b.x, b.y + Math.sin(t * 4 + b.x * .05) * 4, b.r);
+      cx.fillStyle = '#3B2A70'; cx.fillRect(0, GROUND, W, H - GROUND);
+      cx.fillStyle = '#5EE07A'; cx.fillRect(0, GROUND, W, 12);
+      cx.fillStyle = '#3FB85C'; const off = (dist % 32);
+      for (let x = -off; x < W; x += 32) { cx.beginPath(); cx.moveTo(x, GROUND + 12); cx.lineTo(x + 16, GROUND + 12); cx.lineTo(x + 8, GROUND + 22); cx.fill(); }
+      drawJelly(110, jy);
+      P.draw(cx);
+      cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.font = '700 64px Fredoka, system-ui'; cx.lineWidth = 8; cx.strokeStyle = 'rgba(30,16,60,.7)';
+      if (state !== 'ready') { cx.strokeText(score, W / 2, 80); cx.fillStyle = '#fff'; cx.fillText(score, W / 2, 80); }
+      if (state === 'ready') {
+        cx.font = '700 40px Fredoka, system-ui'; cx.strokeText('Flap Jelly', W / 2, 170); cx.fillStyle = '#FFD34D'; cx.fillText('Flap Jelly', W / 2, 170);
+        cx.font = '600 22px Fredoka, system-ui'; cx.fillStyle = '#fff'; cx.globalAlpha = .6 + Math.sin(t * 5) * .4; cx.fillText('Tap or Space to flap', W / 2, H * .6); cx.globalAlpha = 1;
+      }
+      if (flash) { cx.fillStyle = `rgba(255,255,255,${flash * .6})`; cx.fillRect(0, 0, W, H); }
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 35 Spike Rush (inspired by rhythm auto-runner platformers) ===== */
+DC.register({
+  id: 'spikerush', wide: true, cat: 'action', isNew: true, name: 'Spike Rush', emoji: '🟨', color: '#FFD34D', tag: 'Jump to the beat, dodge spikes',
+  how: 'Your cube runs on its own. Tap, click, Space or ↑ to jump. Hold to keep bouncing. Yellow pads launch you, pink rings give a mid-air jump. Don\'t touch spikes or block sides.',
+  create(api) {
+    const W = 960, H = 540, { cx, cv } = api.canvas(W, H, { bg: '#120a2e' }), P = api.P, S = DC.sfx;
+    const FLOOR = H - 110, SZ = 40, GRAV = 3300, JUMP = -930, PX = 240;
+    let objs, px, y, vy, rot, onGround, hold, speed, state, att = DC.store.get('spikerush_att', 0), best = DC.best('spikerush') || 0, beatT = 0, beat = 0, pulse = 0, hue = 260, genX, trail, deadT, usedOrb;
+    const stars = Array.from({ length: 80 }, () => ({ x: Math.random() * W, y: Math.random() * FLOOR, z: DC.rand(.2, 1) }));
+
+    function reset() {
+      objs = []; px = 0; y = FLOOR - SZ; vy = 0; rot = 0; onGround = true; speed = 430; state = 'ready'; genX = 900; trail = []; deadT = 0; usedOrb = new Set();
+      while (genX < 3000) gen();
+      api.score(0);
+    }
+    // pattern builders: each returns width used
+    const PAT = [
+      x => { spike(x); return 260; },
+      x => { spike(x); spike(x + 40); return 320; },
+      x => { spike(x); spike(x + 40); spike(x + 80); return 380; },
+      x => { block(x, 1, 3); spike(x + 160); return 360; },
+      x => { block(x, 1, 2); block(x + 200, 2, 2); block(x + 400, 3, 2); spike(x + 160, 0); spike(x + 360, 0); return 620; },
+      x => { pad(x); block(x + 230, 4, 3); spike(x + 100); spike(x + 140); return 520; },
+      x => { spike(x); spike(x + 40); orb(x + 130, 3.4); spike(x + 160); spike(x + 200); spike(x + 240); return 480; },
+      x => { block(x, 2, 6); spike(x + 80, 2); spike(x + 200, 2); return 420; },
+      x => { block(x, 1, 1); spike(x + 40); spike(x + 80); block(x + 200, 1, 1); return 380; },
+      x => { pad(x); spike(x + 60); spike(x + 100); spike(x + 140); spike(x + 180); spike(x + 220); return 440; },
+    ];
+    function spike(x, lvl = 0) { objs.push({ k: 's', x, y: FLOOR - lvl * SZ }); }
+    function block(x, h, w) { for (let i = 0; i < w; i++) objs.push({ k: 'b', x: x + i * SZ, y: FLOOR - h * SZ, h: h * SZ, top: i === 0 ? 1 : 0 }); }
+    function pad(x) { objs.push({ k: 'p', x, y: FLOOR }); }
+    function orb(x, lvl) { objs.push({ k: 'o', x, y: FLOOR - lvl * SZ, id: Math.random() }); }
+    function gen() {
+      const diff = Math.min(PAT.length, 3 + Math.floor(genX / 2500));
+      const w = DC.pick(PAT.slice(0, diff))(genX);
+      genX += w + DC.rand(80, 200) * Math.max(.5, 1 - genX / 40000);
+    }
+    function jump(v = JUMP) { vy = v; onGround = false; S.boing(2.2); P.burst(PX, y + SZ, '#FFE58A', 6, 120, { up: 0, life: .3, size: 3 }); }
+    function press(on) {
+      hold = on; if (!on) return;
+      if (state === 'ready') { state = 'run'; att++; DC.store.set('spikerush_att', att); }
+      if (state !== 'run') return;
+      if (onGround) jump();
+      else for (const o of objs) if (o.k === 'o' && !usedOrb.has(o.id) && Math.abs(o.x - (px + PX)) < 50 && Math.abs(o.y - (y + SZ / 2)) < 60) { usedOrb.add(o.id); jump(JUMP * .95); S.zap(2); P.ring(o.x - px, o.y, '#FF6FA3', 16, 180, .4); break; }
+    }
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); press(true); });
+    api.on(window, 'pointerup', () => press(false));
+    api.on(window, 'keydown', e => { if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) { e.preventDefault(); press(true); } });
+    api.on(window, 'keyup', e => { if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') press(false); });
+
+    function die() {
+      state = 'dead'; deadT = 0; S.bigpop(.6); S.buzz(); api.shake(16);
+      P.burst(PX + SZ / 2, y + SZ / 2, ['#FFD34D', '#FF8A4C', '#fff', '#5CC8FF'], 50, 420, { kind: 'sq', size: 7 });
+      const m = Math.floor(px / 50);
+      api.after(900, () => api.end(m, { msg: `Attempt ${att} · ${m >= best && m > 0 ? 'new furthest run!' : 'tap Play again for instant retry'}` }));
+    }
+    reset();
+    api.loop((dt, now) => {
+      pulse = Math.max(0, pulse - dt * 4);
+      if (state === 'run') {
+        speed = Math.min(640, 430 + px / 120);
+        beatT += dt; const spb = 60 / 128 / 2;
+        if (beatT > spb) { beatT -= spb; beat++; if (beat % 2 === 0) { S.thud(.9); pulse = 1; } else S.tick(.8); if (beat % 8 === 4) S.zap(.6); }
+        px += speed * dt; if (Math.floor(px / 50) % 5 === 0) api.score(Math.floor(px / 50));
+        while (genX < px + 2400) gen();
+        objs = objs.filter(o => o.x > px - 200);
+        if (hold && onGround) jump();
+        vy += GRAV * dt; const ny = y + vy * dt; let landed = false;
+        const L = px + PX, R = L + SZ;
+        for (const o of objs) {
+          if (o.x > R + 10 || o.x + SZ < L - 10) continue;
+          if (o.k === 'b') {
+            const top = o.y;
+            if (vy >= 0 && y + SZ <= top + 6 && ny + SZ >= top && R > o.x + 2 && L < o.x + SZ - 2) { landed = true; y = top - SZ; }
+          }
+        }
+        if (!landed) y = ny;
+        if (y + SZ >= FLOOR) { y = FLOOR - SZ; landed = true; }
+        if (landed) { if (!onGround) { P.burst(PX + SZ / 2, y + SZ, '#8C7CFF', 5, 90, { up: 20, life: .25, size: 3 }); } onGround = true; vy = 0; rot = Math.round(rot / (Math.PI / 2)) * (Math.PI / 2); }
+        else { onGround = false; rot += dt * 7.2; }
+        for (const o of objs) {
+          if (o.x > R + 10 || o.x + SZ < L - 10) continue;
+          if (o.k === 's') { if (L + 10 < o.x + SZ - 12 && R - 10 > o.x + 12 && y + SZ - 4 > o.y - SZ + 14 && y < o.y) { die(); break; } }
+          else if (o.k === 'b') { if (L + 4 < o.x + SZ && R - 4 > o.x && y + SZ - 8 > o.y && y + 6 < o.y + o.h) { die(); break; } }
+          else if (o.k === 'p') { if (onGround && R > o.x && L < o.x + SZ && y + SZ >= FLOOR - 2) { jump(-1350); S.boing(1.2); P.ring(o.x - px + 20, FLOOR - 4, '#FFD34D', 10, 200, .4); } }
+        }
+        trail.push({ x: L, y: y + SZ / 2 }); if (trail.length > 14) trail.shift();
+        hue = (hue + dt * 8) % 360;
+      } else if (state === 'dead') deadT += dt;
+      P.update(dt);
+      // ---- draw ----
+      cx.save(); api.applyShake(cx, dt);
+      const bg = cx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, `hsl(${hue},70%,${14 + pulse * 5}%)`); bg.addColorStop(1, `hsl(${(hue + 40) % 360},70%,${24 + pulse * 6}%)`);
+      cx.fillStyle = bg; cx.fillRect(-10, -10, W + 20, H + 20);
+      for (const s of stars) { const x = ((s.x - px * s.z * .2) % W + W) % W; cx.fillStyle = `rgba(255,255,255,${.25 * s.z + pulse * .2})`; cx.fillRect(x, s.y, 2 * s.z + 1, 2 * s.z + 1); }
+      // big background squares
+      cx.fillStyle = `hsla(${hue},80%,70%,.06)`;
+      for (let i = 0; i < 8; i++) { const x = ((i * 180 - px * .35) % (W + 180) + W + 180) % (W + 180) - 90, s = 90 + (i % 3) * 30; cx.save(); cx.translate(x, 170 + (i % 4) * 50); cx.rotate(i + px * .001); cx.fillRect(-s / 2, -s / 2, s, s); cx.restore(); }
+      // floor
+      cx.fillStyle = `hsl(${hue},60%,18%)`; cx.fillRect(0, FLOOR, W, H - FLOOR);
+      cx.fillStyle = '#fff'; cx.fillRect(0, FLOOR, W, 3);
+      cx.strokeStyle = 'rgba(255,255,255,.08)'; cx.lineWidth = 2;
+      for (let x = -(px % 80); x < W; x += 80) { cx.beginPath(); cx.moveTo(x, FLOOR); cx.lineTo(x - 40, H); cx.stroke(); }
+      // objects
+      for (const o of objs) {
+        const x = o.x - px; if (x < -60 || x > W + 60) continue;
+        if (o.k === 's') {
+          cx.fillStyle = '#0d0820'; cx.beginPath(); cx.moveTo(x + 2, o.y); cx.lineTo(x + SZ / 2, o.y - SZ + 2); cx.lineTo(x + SZ - 2, o.y); cx.closePath(); cx.fill();
+          cx.strokeStyle = '#fff'; cx.lineWidth = 2.5; cx.stroke();
+        } else if (o.k === 'b') {
+          cx.fillStyle = '#0d0820'; cx.fillRect(x, o.y, SZ, o.h); cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = 2.5; cx.strokeRect(x + 1, o.y + 1, SZ - 2, o.h - 2);
+          cx.fillStyle = `hsla(${hue},90%,70%,.25)`; cx.fillRect(x + 8, o.y + 8, SZ - 16, Math.min(SZ - 16, o.h - 16));
+        } else if (o.k === 'p') {
+          cx.fillStyle = '#FFD34D'; cx.beginPath(); cx.ellipse(x + SZ / 2, o.y - 3, SZ / 2, 7 + pulse * 2, 0, Math.PI, 0); cx.fill();
+          cx.fillStyle = 'rgba(255,211,77,.25)'; cx.fillRect(x + 4, o.y - 40, SZ - 8, 37);
+        } else if (o.k === 'o') {
+          const used = usedOrb.has(o.id), r = 15 + Math.sin(now * 8) * 2;
+          cx.strokeStyle = used ? 'rgba(255,111,163,.3)' : '#FF6FA3'; cx.lineWidth = 4; cx.beginPath(); cx.arc(x, o.y, r + 8, 0, 7); cx.stroke();
+          cx.fillStyle = used ? 'rgba(255,111,163,.3)' : '#FF6FA3'; cx.beginPath(); cx.arc(x, o.y, r - 4, 0, 7); cx.fill();
+        }
+      }
+      // trail + player
+      if (state !== 'dead') {
+        trail.forEach((t, i) => { cx.fillStyle = `rgba(255,211,77,${i / trail.length * .35})`; const s = 10 + i; cx.fillRect(t.x - px - 10 - (trail.length - i) * 6, t.y - s / 2, s, s); });
+        cx.save(); cx.translate(PX + SZ / 2, y + SZ / 2); cx.rotate(rot);
+        const s = state === 'ready' ? 1 + Math.sin(now * 6) * .04 : 1; cx.scale(s, s);
+        cx.fillStyle = '#FFD34D'; cx.fillRect(-SZ / 2, -SZ / 2, SZ, SZ);
+        cx.fillStyle = '#FF8A4C'; cx.fillRect(-SZ / 2 + 7, -SZ / 2 + 7, SZ - 14, SZ - 14);
+        cx.fillStyle = '#FFD34D'; cx.fillRect(-SZ / 2 + 12, -SZ / 2 + 12, SZ - 24, SZ - 24);
+        cx.fillStyle = '#1a0f30'; cx.fillRect(-9, -6, 5, 7); cx.fillRect(4, -6, 5, 7); cx.fillRect(-7, 6, 14, 3);
+        cx.strokeStyle = '#1a0f30'; cx.lineWidth = 3; cx.strokeRect(-SZ / 2, -SZ / 2, SZ, SZ);
+        cx.restore();
+      }
+      P.draw(cx);
+      // HUD: progress-ish bar = distance vs best
+      const m = Math.floor(px / 50);
+      cx.fillStyle = 'rgba(0,0,0,.35)'; DC.rr(cx, W / 2 - 160, 16, 320, 12, 6); cx.fill();
+      const goal = Math.max(100, best * 1.1); cx.fillStyle = '#5EE07A'; DC.rr(cx, W / 2 - 160, 16, 320 * Math.min(1, m / goal), 12, 6); cx.fill();
+      if (best) { const bx = W / 2 - 160 + 320 * Math.min(1, best / goal); cx.fillStyle = '#FFD34D'; cx.fillRect(bx - 1, 12, 3, 20); }
+      cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#fff'; cx.font = '700 22px Fredoka, system-ui';
+      cx.fillText(`${m}m`, W / 2, 48);
+      cx.textAlign = 'left'; cx.font = '600 16px Fredoka, system-ui'; cx.fillStyle = 'rgba(255,255,255,.7)'; cx.fillText(`Attempt ${att + (state === 'ready' ? 1 : 0)}`, 18, 24);
+      if (state === 'ready') {
+        cx.textAlign = 'center'; cx.font = '700 46px Fredoka, system-ui'; cx.fillStyle = '#FFD34D'; cx.fillText('SPIKE RUSH', W / 2, H / 2 - 80);
+        cx.font = '600 20px Fredoka, system-ui'; cx.fillStyle = '#fff'; cx.globalAlpha = .6 + Math.sin(now * 5) * .4; cx.fillText('Tap / Space to jump · hold to keep jumping', W / 2, H / 2 - 36); cx.globalAlpha = 1;
+      }
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 36 Hop Hop Road (inspired by endless road-crossing hoppers) ===== */
+DC.register({
+  id: 'hophop', cat: 'arcade', isNew: true, name: 'Hop Hop Road', emoji: '🐥', color: '#7BE08A', tag: 'Cross roads, rivers & rails',
+  how: 'Arrow keys / WASD to hop, or swipe. Tap to hop forward. Dodge cars and trains, ride the logs over water, and don\'t dawdle or the hawk gets you.',
+  create(api) {
+    const C = 60, COLS = 9, W = C * COLS, H = 780, { cx, cv, pt } = api.canvas(W, H, { bg: '#7BE08A' }), P = api.P, S = DC.sfx;
+    const rows = new Map(); let topGen = -1;
+    let pc = 4, pr = 0, px = 4 * C + C / 2, hop = null, cam = 0, maxR = 0, dead = false, idle = 0, hawk = null, coins = 0, t = 0, started = false;
+    const CARC = ['#FF5D73', '#5CC8FF', '#FFD34D', '#B98CFF', '#FF8A4C', '#F4F4F4'];
+    function makeRow(r) {
+      let type = 'grass';
+      if (r > 3) { const x = Math.random(), d = Math.min(.25, r / 400); type = x < .34 + d ? 'road' : x < .52 + d ? 'river' : x < .6 + d ? 'rail' : 'grass'; }
+      const prev = rows.get(r - 1); if (type === 'river' && prev && prev.type === 'river' && prev.dir === 1 && Math.random() < .5) {}
+      const row = { type, items: [], trees: new Set(), dir: Math.random() < .5 ? 1 : -1, coin: -1 };
+      if (type === 'grass') { const n = r < 3 ? 0 : DC.randi(1, 4); for (let i = 0; i < n; i++) { const c = DC.randi(0, COLS - 1); if (!(r < 2 && c === 4)) row.trees.add(c); } if (Math.random() < .25) { let c = DC.randi(0, COLS - 1); if (!row.trees.has(c)) row.coin = c; } }
+      if (type === 'road') { row.speed = DC.rand(70, 140 + Math.min(160, r * 1.2)); const big = Math.random() < .3, w = big ? C * 2 : C * 1.2, n = DC.randi(1, big ? 2 : 3), gap = (W + 300) / n; for (let i = 0; i < n; i++) row.items.push({ x: i * gap + DC.rand(0, gap * .4), w, col: DC.pick(CARC), big }); }
+      if (type === 'river') { row.speed = DC.rand(50, 100 + Math.min(80, r * .6)); const n = DC.randi(2, 3), gap = (W + 300) / n; for (let i = 0; i < n; i++) row.items.push({ x: i * gap, w: C * DC.randi(2, 4) }); }
+      if (type === 'rail') { row.train = null; row.timer = DC.rand(1.5, 5); row.warn = 0; }
+      rows.set(r, row);
+    }
+    function ensure() { while (topGen < pr + 16) makeRow(++topGen); for (const k of rows.keys()) if (k < cam - 4) rows.delete(k); }
+    ensure();
+    const sy = r => H - 140 - (r - cam) * C; // screen y of row centre
+    function tryHop(dc, dr) {
+      if (dead || hop) return;
+      if (!started) started = true;
+      if (rows.get(pr)?.type === 'river') pc = DC.clamp(Math.round((px - C / 2) / C), 0, COLS - 1);
+      const nc = pc + dc, nr = pr + dr; if (nc < 0 || nc >= COLS || nr < Math.max(0, maxR - 6)) { S.thud(1.5); return; }
+      const row = rows.get(nr); if (row && row.type === 'grass' && row.trees.has(nc)) { S.thud(1.4); return; }
+      hop = { fx: px, fy: pr, tx: (row && row.type === 'river') ? px + dc * C : nc * C + C / 2, tr: nr, t: 0 };
+      pc = nc; idle = 0; S.click(1.1 + Math.random() * .2);
+    }
+    api.on(window, 'keydown', e => {
+      const m = { ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], Space: [0, 1] }[e.code];
+      if (m) { e.preventDefault(); if (!e.repeat) tryHop(m[0], m[1]); }
+    });
+    let down = null;
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); down = { ...pt(e), t: performance.now() }; });
+    api.on(cv, 'pointerup', e => {
+      if (!down) return; const p = pt(e), dx = p.x - down.x, dy = p.y - down.y; down = null;
+      if (Math.hypot(dx, dy) < 25) tryHop(0, 1);
+      else if (Math.abs(dx) > Math.abs(dy)) tryHop(Math.sign(dx), 0); else tryHop(0, dy < 0 ? 1 : -1);
+    });
+    function die(how) {
+      if (dead) return; dead = true; api.shake(how === 'splash' ? 6 : 14);
+      if (how === 'splash') { S.splash(1); P.burst(px, sy(pr), ['#BDE8FF', '#fff', '#5CC8FF'], 30, 260); }
+      else if (how === 'hawk') { S.buzz(); }
+      else { S.squish(.7); S.thud(.8); P.burst(px, sy(pr), ['#FFE066', '#FF8A4C', '#fff'], 30, 300, { kind: 'blob' }); }
+      api.after(1100, () => api.end(maxR + coins * 5, { title: how === 'splash' ? 'Splash!' : how === 'hawk' ? 'Snatched!' : 'Squished!', msg: `${maxR} hops · ${coins} coins` }));
+    }
+    api.loop((dt, now) => {
+      t += dt;
+      if (!dead) {
+        if (hop) {
+          hop.t += dt / .12; const k = Math.min(1, hop.t);
+          px = DC.lerp(hop.fx, hop.tx, k);
+          if (k >= 1) {
+            pr = hop.tr; hop = null; px = DC.clamp(px, C / 2, W - C / 2);
+            if (pr > maxR) { maxR = pr; api.score(maxR + coins * 5); }
+            const row = rows.get(pr);
+            if (row && row.type === 'grass' && row.coin === pc) { row.coin = -1; coins++; S.coin(1.2); P.text(px, sy(pr) - 30, '+5', '#FFD34D', 22); api.score(maxR + coins * 5); }
+            if (row && row.type !== 'river') { pc = DC.clamp(Math.round((px - C / 2) / C), 0, COLS - 1); px = pc * C + C / 2; }
+            P.burst(px, sy(pr) + 20, '#ffffff', 4, 60, { up: 0, life: .25, size: 3 });
+          }
+        }
+        if (started) idle += dt;
+        ensure();
+        // camera
+        const want = Math.max(cam, pr - 3);
+        cam += (want - cam) * Math.min(1, dt * 4); if (started) cam += dt * Math.min(.5, .12 + maxR * .003);
+        if (sy(pr) > H + 10 || idle > 7) { if (!hawk) { hawk = { y: -120 }; S.whoosh(.6); } }
+      }
+      // rows update
+      for (const [r, row] of rows) {
+        if (row.type === 'road' || row.type === 'river') for (const it of row.items) { it.x += row.speed * row.dir * dt; const span = W + 300; if (row.dir > 0 && it.x > W + 150) it.x -= span + it.w; if (row.dir < 0 && it.x + it.w < -150) it.x += span + it.w; }
+        if (row.type === 'rail') {
+          if (!row.train) { row.timer -= dt; if (row.timer < 1.2 && row.timer > 0) { if (row.warn <= 0 && Math.abs(r - pr) < 8) S.ding(2); row.warn = row.timer; } if (row.timer <= 0) { row.train = { x: row.dir > 0 ? -C * 8 : W }; row.warn = 0; if (Math.abs(r - pr) < 6) S.whoosh(.4); } }
+          else { row.train.x += row.dir * 1100 * dt; if (row.train.x > W + 50 || row.train.x < -C * 8 - 50) { row.train = null; row.timer = DC.rand(3, 7); } }
+        }
+      }
+      // collisions
+      if (!dead && !hop) {
+        const row = rows.get(pr);
+        if (row && row.type === 'road') for (const it of row.items) if (px + 18 > it.x && px - 18 < it.x + it.w) { die('car'); break; }
+        if (row && row.type === 'rail' && row.train && px + 18 > row.train.x && px - 18 < row.train.x + C * 8) die('car');
+        if (row && row.type === 'river') {
+          const log = row.items.find(it => px > it.x + 6 && px < it.x + it.w - 6);
+          if (!log) die('splash'); else { px += row.speed * row.dir * dt; if (px < 8 || px > W - 8) die('splash'); }
+        }
+      }
+      if (hawk) { hawk.y += dt * 900; if (!dead && hawk.y > sy(pr) - 10) die('hawk'); }
+      P.update(dt);
+      // ---- draw ----
+      cx.save(); api.applyShake(cx, dt);
+      cx.fillStyle = '#7BE08A'; cx.fillRect(-10, -10, W + 20, H + 20);
+      const r0 = Math.floor(cam) - 3, r1 = Math.ceil(cam) + 15;
+      for (let r = r0; r <= r1; r++) {
+        const row = rows.get(r); if (!row) continue; const y = sy(r) - C / 2;
+        if (row.type === 'grass') { cx.fillStyle = r % 2 ? '#86E494' : '#7BDB8B'; cx.fillRect(0, y, W, C); }
+        else if (row.type === 'road') { cx.fillStyle = '#4A4560'; cx.fillRect(0, y, W, C); cx.fillStyle = 'rgba(255,255,255,.5)'; for (let x = 10; x < W; x += 60) cx.fillRect(x, y + C / 2 - 2, 30, 4); }
+        else if (row.type === 'river') { cx.fillStyle = '#4FB5F0'; cx.fillRect(0, y, W, C); cx.fillStyle = 'rgba(255,255,255,.25)'; for (let x = (t * 30 * row.dir) % 60 - 60; x < W; x += 60) cx.fillRect(x, y + 14 + (r % 3) * 10, 22, 3); }
+        else { cx.fillStyle = '#6E6A7C'; cx.fillRect(0, y, W, C); cx.fillStyle = '#8B5A3C'; for (let x = 4; x < W; x += 24) cx.fillRect(x, y + 8, 10, C - 16); cx.fillStyle = '#C9C6D6'; cx.fillRect(0, y + 16, W, 5); cx.fillRect(0, y + C - 21, W, 5);
+          if (row.warn > 0) { const on = Math.sin(t * 20) > 0; cx.fillStyle = on ? '#FF3B4E' : '#5a1520'; cx.beginPath(); cx.arc(W - 22, y + 10, 7, 0, 7); cx.fill(); } }
+      }
+      for (let r = r1; r >= r0; r--) {
+        const row = rows.get(r); if (!row) continue; const y = sy(r);
+        if (row.type === 'river') for (const it of row.items) { cx.fillStyle = '#8B5A3C'; DC.rr(cx, it.x, y - 20, it.w, 40, 12); cx.fill(); cx.fillStyle = '#A8714E'; DC.rr(cx, it.x + 6, y - 16, it.w - 12, 10, 5); cx.fill(); }
+        if (row.type === 'grass') {
+          for (const c of row.trees) { const x = c * C + C / 2; cx.fillStyle = 'rgba(0,0,0,.15)'; cx.beginPath(); cx.ellipse(x, y + 20, 22, 7, 0, 0, 7); cx.fill(); cx.fillStyle = '#7A4E2D'; cx.fillRect(x - 5, y + 2, 10, 18); cx.fillStyle = '#2F9E55'; cx.beginPath(); cx.arc(x, y - 10, 22, 0, 7); cx.fill(); cx.fillStyle = '#45C46E'; cx.beginPath(); cx.arc(x - 6, y - 16, 12, 0, 7); cx.fill(); }
+          if (row.coin >= 0) { const x = row.coin * C + C / 2, s = Math.abs(Math.cos(t * 3)); cx.fillStyle = '#E0A82E'; cx.beginPath(); cx.ellipse(x, y - 4, 13 * s + 2, 13, 0, 0, 7); cx.fill(); cx.fillStyle = '#FFD34D'; cx.beginPath(); cx.ellipse(x, y - 6, 11 * s + 1, 11, 0, 0, 7); cx.fill(); }
+        }
+        if (row.type === 'road') for (const it of row.items) {
+          cx.fillStyle = 'rgba(0,0,0,.2)'; DC.rr(cx, it.x + 4, y - 14, it.w, 34, 8); cx.fill();
+          cx.fillStyle = DC.shade(it.col, -.25); DC.rr(cx, it.x, y - 18, it.w, 34, 9); cx.fill();
+          cx.fillStyle = it.col; DC.rr(cx, it.x, y - 22, it.w, 30, 9); cx.fill();
+          cx.fillStyle = 'rgba(200,235,255,.9)'; const cw = it.big ? 30 : 20, fx = row.dir > 0 ? it.x + it.w - cw - 8 : it.x + 8; DC.rr(cx, fx, y - 18, cw, 20, 5); cx.fill();
+          cx.fillStyle = '#FFF6B0'; cx.fillRect(row.dir > 0 ? it.x + it.w - 4 : it.x, y - 16, 4, 6); cx.fillRect(row.dir > 0 ? it.x + it.w - 4 : it.x, y - 2, 4, 6);
+        }
+        if (row.type === 'rail' && row.train) { const x = row.train.x; for (let i = 0; i < 4; i++) { cx.fillStyle = i === (row.dir > 0 ? 3 : 0) ? '#FF5D73' : '#5CC8FF'; DC.rr(cx, x + i * C * 2 + 3, y - 24, C * 2 - 6, 40, 8); cx.fill(); cx.fillStyle = 'rgba(255,255,255,.7)'; for (let w = 0; w < 3; w++) cx.fillRect(x + i * C * 2 + 14 + w * 32, y - 16, 20, 12); } }
+        if (r === pr || (hop && r === hop.tr && r !== pr)) {}
+      }
+      // player
+      if (!dead || hop) {
+        const hk = hop ? Math.min(1, hop.t) : 0, rr = hop ? DC.lerp(hop.fy, hop.tr, hk) : pr, lift = hop ? Math.sin(hk * Math.PI) * 18 : 0, y = H - 140 - (rr - cam) * C;
+        cx.fillStyle = 'rgba(0,0,0,.2)'; cx.beginPath(); cx.ellipse(px, y + 18, 16, 6, 0, 0, 7); cx.fill();
+        const sq = hop ? 1 - Math.sin(hk * Math.PI) * .15 : 1 + Math.sin(t * 6) * .03;
+        cx.save(); cx.translate(px, y + 14 - lift); cx.scale(2 - sq, sq);
+        cx.fillStyle = '#FFE066'; DC.rr(cx, -17, -34, 34, 34, 10); cx.fill();
+        cx.fillStyle = '#FFF3A8'; DC.rr(cx, -12, -30, 14, 8, 4); cx.fill();
+        cx.fillStyle = '#FF8A4C'; cx.beginPath(); cx.moveTo(-5, -16); cx.lineTo(5, -16); cx.lineTo(0, -9); cx.fill();
+        cx.fillStyle = '#FF5D73'; DC.rr(cx, -5, -40, 10, 8, 3); cx.fill();
+        cx.fillStyle = '#2A1630'; cx.beginPath(); cx.arc(-7, -22, 2.6, 0, 7); cx.arc(7, -22, 2.6, 0, 7); cx.fill();
+        cx.restore();
+      }
+      if (hawk) { const y = hawk.y; cx.fillStyle = '#5B3A2A'; cx.beginPath(); cx.moveTo(px, y); cx.lineTo(px - 60, y - 30); cx.lineTo(px - 10, y - 20); cx.lineTo(px, y - 50); cx.lineTo(px + 10, y - 20); cx.lineTo(px + 60, y - 30); cx.closePath(); cx.fill(); cx.fillStyle = '#FFD34D'; cx.beginPath(); cx.moveTo(px - 4, y); cx.lineTo(px + 4, y); cx.lineTo(px, y + 10); cx.fill(); }
+      P.draw(cx);
+      cx.textAlign = 'left'; cx.textBaseline = 'top'; cx.font = '700 40px Fredoka, system-ui'; cx.lineWidth = 6; cx.strokeStyle = 'rgba(0,0,0,.35)';
+      cx.strokeText(maxR, 18, 14); cx.fillStyle = '#fff'; cx.fillText(maxR, 18, 14);
+      cx.textAlign = 'right'; cx.font = '700 22px Fredoka, system-ui'; cx.strokeText(`🪙 ${coins}`, W - 16, 20); cx.fillStyle = '#FFD34D'; cx.fillText(`🪙 ${coins}`, W - 16, 20);
+      if (!started) { cx.textAlign = 'center'; cx.font = '700 24px Fredoka, system-ui'; cx.strokeText('Tap, swipe or arrows to hop', W / 2, H - 70); cx.fillStyle = '#fff'; cx.fillText('Tap, swipe or arrows to hop', W / 2, H - 70); }
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 37 Chomp Maze (inspired by classic maze-chase arcade games) ===== */
+DC.register({
+  id: 'chomp', cat: 'arcade', isNew: true, name: 'Chomp Maze', emoji: '🟡', color: '#FFD34D', tag: 'Eat dots, dodge the blobs',
+  how: 'Arrows / WASD or swipe to steer. Eat every dot to clear the maze. Big dots make the blobs scared, so chomp them for big points. Use the side tunnels to escape.',
+  create(api) {
+    const MAP = [
+      '###################', '#........#........#', '#o##.###.#.###.##o#', '#.................#', '#.##.#.#####.#.##.#', '#....#.......#....#',
+      '####.#### ####.####', '####.#       #.####', '####.# ##-## #.####', '    .  #   #  .    ', '####.# ##### #.####', '####.#       #.####',
+      '####.# ##### #.####', '#........#........#', '#.##.###.#.###.##.#', '#o.#...........#.o#', '##.#.#.#####.#.#.##', '#....#...#...#....#',
+      '#.######.#.######.#', '#.................#', '###################'];
+    const CW = 19, CH = 21, T = 28, TOP = 50, W = CW * T, H = CH * T + TOP + 10, { cx, cv, pt } = api.canvas(W, H, { bg: '#0B0720' }), P = api.P, S = DC.sfx;
+    const DIRS = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] }, REV = { u: 'd', d: 'u', l: 'r', r: 'l' };
+    const wall = (x, y) => { if (y === 9 && (x < 0 || x >= CW)) return false; if (x < 0 || x >= CW || y < 0 || y >= CH) return true; return MAP[y][x] === '#'; };
+    const door = (x, y) => MAP[y] && MAP[y][x] === '-';
+    let dots, level = 1, score = 0, lives = 3, pl, ghosts, fright = 0, frightChain = 0, mode = 'ready', modeT = 0, phaseT = 0, scatter = true, t = 0, want = null, fruit = null, eaten = 0;
+    const GC = [['#FF5D73', 'chase'], ['#FF9ED6', 'ambush'], ['#5CE1FF', 'flank'], ['#FFB347', 'shy']];
+    function resetDots() { dots = new Map(); MAP.forEach((r, y) => [...r].forEach((c, x) => { if (c === '.' || c === 'o') dots.set(x + ',' + y, c); })); eaten = 0; }
+    function resetActors() {
+      pl = { x: 9, y: 15, nx: 9, ny: 15, p: 0, dir: 'l', mouth: 0 }; want = 'l';
+      ghosts = GC.map(([col, ai], i) => ({ col, ai, x: 8 + (i % 3), y: 9, nx: 8 + (i % 3), ny: 9, p: 0, dir: 'u', state: i === 0 ? 'out' : 'home', release: [0, 2, 5, 9][i] / Math.min(2, 1 + level * .15), sx: i < 2 ? CW - 2 : 1, sy: i % 2 ? CH - 2 : 1 }));
+      Object.assign(ghosts[0], { x: 9, nx: 9, y: 7, ny: 7, dir: 'l' });
+      fright = 0; mode = 'ready'; modeT = 0; phaseT = 0; scatter = true;
+    }
+    resetDots(); resetActors();
+    const key = (x, y) => x + ',' + y;
+    const passable = (x, y, g) => { const wx = ((x % CW) + CW) % CW; if (door(wx, y)) return !!g && (g.state === 'exit' || g.state === 'eyes'); return !wall(x, y); };
+    const plSpeed = () => 7.2 + Math.min(2, level * .25);
+    const gSpeed = g => g.state === 'eyes' ? 14 : fright > 0 && g.state === 'out' ? 4.2 : (g.y === 9 && (g.x < 4 || g.x > 14)) ? 4 : 6.6 + Math.min(2.4, level * .35);
+    // input
+    api.on(window, 'keydown', e => { const m = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' }[e.code]; if (m) { e.preventDefault(); want = m; if (mode === 'ready') mode = 'play'; } });
+    let sw = null;
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); sw = pt(e); if (mode === 'ready') mode = 'play'; });
+    api.on(cv, 'pointermove', e => { if (!sw) return; const p = pt(e), dx = p.x - sw.x, dy = p.y - sw.y; if (Math.hypot(dx, dy) > 18) { want = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'); sw = p; } });
+    api.on(window, 'pointerup', () => sw = null);
+
+    function stepPlayer(dt) {
+      // instant reverse
+      if (want === REV[pl.dir] && pl.p > 0) { [pl.x, pl.nx] = [pl.nx, pl.x]; [pl.y, pl.ny] = [pl.ny, pl.y]; pl.p = 1 - pl.p; pl.dir = want; }
+      if (pl.p === 0) {
+        const [wx, wy] = DIRS[want]; if (passable(pl.x + wx, pl.y + wy)) pl.dir = want;
+        const [dx, dy] = DIRS[pl.dir]; if (passable(pl.x + dx, pl.y + dy)) { pl.nx = pl.x + dx; pl.ny = pl.y + dy; } else return;
+      }
+      pl.p += plSpeed() * dt; pl.mouth += dt * 14;
+      if (pl.p >= 1) {
+        pl.x = ((pl.nx % CW) + CW) % CW; pl.y = pl.ny; pl.p = 0; pl.nx = pl.x; pl.ny = pl.y;
+        const k = key(pl.x, pl.y), d = dots.get(k);
+        if (d) {
+          dots.delete(k); eaten++;
+          if (d === 'o') { score += 50; fright = Math.max(2.5, 7 - level * .6); frightChain = 0; S.bigpop(.8); ghosts.forEach(g => { if (g.state === 'out') { g.dir = REV[g.dir]; } }); P.ring(px(pl), py(pl), '#fff', 8, 200, .4); }
+          else { score += 10; S.pop(eaten % 2 ? 1.5 : 1.7); }
+          if (eaten === 70 || eaten === 150) fruit = { t: 9, x: 9, y: 11 };
+          api.score(score);
+          if (!dots.size) { mode = 'clear'; modeT = 0; S.win(); }
+        }
+        if (fruit && pl.x === fruit.x && pl.y === fruit.y) { score += 100 * level; S.coin(1.3); P.text(px(pl), py(pl) - 14, `+${100 * level}`, '#FF6FA3', 20); fruit = null; api.score(score); }
+      }
+    }
+    function target(g) {
+      if (g.state === 'eyes') return [9, 9];
+      if (g.state === 'exit') return [9, 7];
+      if (scatter) return [g.sx, g.sy];
+      const [dx, dy] = DIRS[pl.dir];
+      if (g.ai === 'chase') return [pl.x, pl.y];
+      if (g.ai === 'ambush') return [pl.x + dx * 4, pl.y + dy * 4];
+      if (g.ai === 'flank') { const r = ghosts[0]; return [pl.x + dx * 2 * 2 - r.x, pl.y + dy * 2 * 2 - r.y]; }
+      return Math.hypot(g.x - pl.x, g.y - pl.y) > 8 ? [pl.x, pl.y] : [g.sx, g.sy];
+    }
+    function stepGhost(g, dt) {
+      if (g.state === 'home') { g.release -= dt; g.bob = (g.bob || 0) + dt * 6; if (g.release <= 0) { g.state = 'exit'; g.x = g.nx = 9; g.y = g.ny = 9; } return; }
+      if (g.p === 0) {
+        if (g.state === 'exit' && g.x === 9 && g.y === 7) g.state = 'out';
+        if (g.state === 'eyes' && g.x === 9 && g.y === 9) { g.state = 'exit'; }
+        const opts = Object.keys(DIRS).filter(d => d !== REV[g.dir] && passable(g.x + DIRS[d][0], g.y + DIRS[d][1], g));
+        const list = opts.length ? opts : [REV[g.dir]];
+        let pick;
+        if (fright > 0 && g.state === 'out') pick = DC.pick(list);
+        else { const [tx, ty] = target(g); let bd = 1e9; for (const d of list) { const nx = g.x + DIRS[d][0], ny = g.y + DIRS[d][1], dd = (nx - tx) ** 2 + (ny - ty) ** 2; if (dd < bd) { bd = dd; pick = d; } } }
+        g.dir = pick; g.nx = g.x + DIRS[pick][0]; g.ny = g.y + DIRS[pick][1];
+      }
+      g.p += gSpeed(g) * dt;
+      if (g.p >= 1) { g.x = ((g.nx % CW) + CW) % CW; g.y = g.ny; g.p = 0; g.nx = g.x; g.ny = g.y; }
+    }
+    const px = e => { let x = DC.lerp(e.x, e.nx, e.p); if (Math.abs(e.nx - e.x) > 1) x = e.x; return x * T + T / 2; };
+    const py = e => DC.lerp(e.y, e.ny, e.p) * T + T / 2 + TOP;
+    function caught() {
+      lives--; mode = 'dying'; modeT = 0; S.lose(); api.shake(10);
+      P.burst(px(pl), py(pl), ['#FFD34D', '#fff'], 30, 260);
+    }
+    // pre-render walls
+    const wc = document.createElement('canvas'); wc.width = W * 2; wc.height = H * 2; const wx = wc.getContext('2d'); wx.scale(2, 2);
+    wx.strokeStyle = '#6A5CFF'; wx.lineWidth = 3; wx.lineCap = 'round'; wx.lineJoin = 'round'; wx.shadowColor = '#8C7CFF'; wx.shadowBlur = 8;
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (wall(x, y)) { wx.fillStyle = '#160F3E'; wx.fillRect(x * T - .5, y * T + TOP - .5, T + 1, T + 1); }
+    const isW = (x, y) => x < 0 || x >= CW || y < 0 || y >= CH ? (y === 9 ? false : true) : MAP[y][x] === '#';
+    wx.beginPath();
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (wall(x, y)) {
+      const X = x * T, Y = y * T + TOP, i = 5;
+      if (!isW(x, y - 1)) { wx.moveTo(X, Y + i); wx.lineTo(X + T, Y + i); }
+      if (!isW(x, y + 1)) { wx.moveTo(X, Y + T - i); wx.lineTo(X + T, Y + T - i); }
+      if (!isW(x - 1, y)) { wx.moveTo(X + i, Y); wx.lineTo(X + i, Y + T); }
+      if (!isW(x + 1, y)) { wx.moveTo(X + T - i, Y); wx.lineTo(X + T - i, Y + T); }
+    }
+    wx.stroke();
+    wx.shadowBlur = 0; wx.fillStyle = '#FF9ED6'; wx.fillRect(9 * T + 2, 8 * T + TOP + T / 2 - 2, T - 4, 4);
+
+    api.loop((dt, now) => {
+      t += dt; modeT += dt;
+      if (mode === 'play') {
+        if (fright > 0) fright -= dt; else { phaseT += dt; const len = scatter ? Math.max(3, 7 - level) : 20; if (phaseT > len) { phaseT = 0; scatter = !scatter; ghosts.forEach(g => { if (g.state === 'out') g.dir = REV[g.dir]; }); } }
+        stepPlayer(dt);
+        for (const g of ghosts) {
+          stepGhost(g, dt);
+          if (g.state !== 'out') continue;
+          if (Math.hypot(px(g) - px(pl), py(g) - py(pl)) < T * .7) {
+            if (fright > 0) { g.state = 'eyes'; frightChain++; const pts = 200 * 2 ** (frightChain - 1); score += pts; api.score(score); S.bigpop(1.4); S.coin(1.5); P.text(px(g), py(g), `+${pts}`, '#5CE1FF', 22); P.burst(px(g), py(g), g.col, 20, 240, { kind: 'blob' }); }
+            else { caught(); break; }
+          }
+        }
+        if (fruit) { fruit.t -= dt; if (fruit.t <= 0) fruit = null; }
+      } else if (mode === 'dying' && modeT > 1.6) {
+        if (lives <= 0) { mode = 'over'; api.end(score, { msg: `Reached maze ${level}` }); }
+        else resetActors();
+      } else if (mode === 'clear' && modeT > 2) { level++; resetDots(); resetActors(); S.level(); }
+      P.update(dt);
+      // draw
+      cx.save(); api.applyShake(cx, dt);
+      cx.fillStyle = '#0B0720'; cx.fillRect(-10, -10, W + 20, H + 20);
+      if (mode === 'clear' && Math.sin(modeT * 18) > 0) cx.filter = 'brightness(1.8)';
+      cx.drawImage(wc, 0, 0, W, H); cx.filter = 'none';
+      for (const [k, d] of dots) { const [x, y] = k.split(',').map(Number), X = x * T + T / 2, Y = y * T + T / 2 + TOP; cx.fillStyle = '#FFE2B8'; cx.beginPath(); cx.arc(X, Y, d === 'o' ? 7 + Math.sin(t * 8) * 1.5 : 2.8, 0, 7); cx.fill(); }
+      if (fruit) { cx.font = '22px system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(['🍒', '🍓', '🍊', '🍎', '🍇', '🍉'][(level - 1) % 6], fruit.x * T + T / 2, fruit.y * T + T / 2 + TOP); }
+      for (const g of ghosts) {
+        const X = g.state === 'home' ? (g.x * T + T / 2) : px(g), Y = g.state === 'home' ? 9 * T + T / 2 + TOP + Math.sin(g.bob || 0) * 3 : py(g);
+        const fr = fright > 0 && g.state === 'out', blink = fr && fright < 1.6 && Math.sin(t * 20) > 0;
+        if (g.state !== 'eyes') {
+          cx.fillStyle = fr ? (blink ? '#fff' : '#3B4BFF') : g.col;
+          cx.beginPath(); cx.arc(X, Y - 2, T * .46, Math.PI, 0); cx.lineTo(X + T * .46, Y + T * .42);
+          for (let i = 0; i < 4; i++) { const xx = X + T * .46 - (i + .5) * T * .23; cx.quadraticCurveTo(xx, Y + T * .42 - (i % 2 ? -4 : 6) + Math.sin(t * 14 + i) * 2, X + T * .46 - (i + 1) * T * .23, Y + T * .42); }
+          cx.closePath(); cx.fill();
+        }
+        if (fr && g.state === 'out') { cx.fillStyle = blink ? '#FF5D73' : '#FFE2B8'; cx.fillRect(X - 6, Y - 5, 3, 3); cx.fillRect(X + 3, Y - 5, 3, 3); cx.strokeStyle = cx.fillStyle; cx.lineWidth = 1.5; cx.beginPath(); for (let i = 0; i < 5; i++) cx.lineTo(X - 7 + i * 3.5, Y + 5 + (i % 2) * 2); cx.stroke(); }
+        else { const [dx, dy] = DIRS[g.dir]; cx.fillStyle = '#fff'; cx.beginPath(); cx.ellipse(X - 5, Y - 4, 4, 5, 0, 0, 7); cx.ellipse(X + 5, Y - 4, 4, 5, 0, 0, 7); cx.fill(); cx.fillStyle = '#1A1060'; cx.beginPath(); cx.arc(X - 5 + dx * 2, Y - 4 + dy * 2, 2.2, 0, 7); cx.arc(X + 5 + dx * 2, Y - 4 + dy * 2, 2.2, 0, 7); cx.fill(); }
+      }
+      if (mode !== 'over') {
+        const X = px(pl), Y = py(pl), ang = { r: 0, d: Math.PI / 2, l: Math.PI, u: -Math.PI / 2 }[pl.dir];
+        const dying = mode === 'dying', m = dying ? Math.min(Math.PI, modeT * 2.2) : (Math.abs(Math.sin(pl.mouth)) * .7 + .05);
+        if (!(dying && modeT > 1.4)) {
+          const g = cx.createRadialGradient(X - 4, Y - 5, 2, X, Y, T * .5); g.addColorStop(0, '#FFF2A8'); g.addColorStop(1, '#FFC81F');
+          cx.fillStyle = g; cx.beginPath(); cx.moveTo(X, Y); cx.arc(X, Y, T * .47, ang + m, ang + Math.PI * 2 - m); cx.closePath(); cx.fill();
+          if (!dying) { const ex = Math.cos(ang - 1.1) * 6, ey = Math.sin(ang - 1.1) * 6; cx.fillStyle = '#2A1630'; cx.beginPath(); cx.arc(X + ex, Y + ey, 2, 0, 7); cx.fill(); }
+        }
+      }
+      P.draw(cx);
+      cx.textBaseline = 'middle'; cx.font = '700 22px Fredoka, system-ui'; cx.textAlign = 'left'; cx.fillStyle = '#fff'; cx.fillText(score.toLocaleString(), 12, 26);
+      cx.textAlign = 'center'; cx.fillStyle = '#FFD34D'; cx.fillText(`MAZE ${level}`, W / 2, 26);
+      cx.textAlign = 'right'; cx.fillStyle = '#FFD34D'; cx.fillText('●'.repeat(Math.max(0, lives)), W - 12, 26);
+      if (mode === 'ready') { cx.textAlign = 'center'; cx.fillStyle = '#FFD34D'; cx.font = '700 22px Fredoka, system-ui'; cx.globalAlpha = .6 + Math.sin(t * 5) * .4; cx.fillText('READY? press an arrow / swipe', W / 2, 11 * T + T / 2 + TOP); cx.globalAlpha = 1; }
+      if (mode === 'clear') { cx.textAlign = 'center'; cx.fillStyle = '#5EE07A'; cx.font = '700 30px Fredoka, system-ui'; cx.fillText('MAZE CLEAR!', W / 2, 11 * T + T / 2 + TOP); }
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 38 Sky Siege (inspired by classic fixed-shooter invasion games) ===== */
+DC.register({
+  id: 'skysiege', cat: 'arcade', isNew: true, name: 'Sky Siege', emoji: '👾', color: '#5EE07A', tag: 'Hold the line vs the swarm',
+  how: 'Move with ← → / A D, the mouse or drag your finger. You fire on your own. Shoot the marching swarm before it lands, hide behind the bunkers, and blast the UFO for bonus points.',
+  create(api) {
+    const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#080418' }), P = api.P, S = DC.sfx;
+    const SPR = [
+      ['..X....X..', '...X..X...', '..XXXXXX..', '.XX.XX.XX.', 'XXXXXXXXXX', 'X.XXXXXX.X', 'X.X....X.X', '...XX.XX..'],
+      ['...XXXX...', '.XXXXXXXX.', 'XX.XXXX.XX', 'XXXXXXXXXX', '..XX..XX..', '.XX.XX.XX.', 'X........X', '.X......X.'],
+      ['....XX....', '...XXXX...', '..XXXXXX..', '.XX.XX.XX.', '.XXXXXXXX.', '...X..X...', '..X.XX.X..', '.X.X..X.X.'],
+    ];
+    const ROWC = ['#FF6FA3', '#B98CFF', '#5CC8FF', '#5EE07A', '#FFD34D'];
+    let wave = 0, score = 0, lives = 3, ship = { x: W / 2, tx: W / 2, inv: 0 }, shots = [], bombs = [], aliens, dir, stepT, frame = 0, bunkers, ufo = null, ufoT, fireT = 0, mode = 'play', modeT = 0, keys = { l: 0, r: 0 }, t = 0, pointer = false;
+    const stars = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: DC.rand(.3, 1.4) }));
+    function newWave() {
+      wave++; aliens = []; dir = 1; stepT = 0; ufoT = DC.rand(10, 18); bombs = []; shots = [];
+      const top = 120 + Math.min(5, wave - 1) * 16;
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 9; c++) aliens.push({ x: 50 + c * 44, y: top + r * 40, r, kind: r === 0 ? 2 : r < 3 ? 0 : 1, alive: true });
+      if (wave === 1 || wave % 3 === 1) {
+        bunkers = [];
+        for (let b = 0; b < 4; b++) { const bx = 50 + b * 115; for (let y = 0; y < 6; y++) for (let x = 0; x < 10; x++) { if ((y === 0 && (x < 2 || x > 7)) || (y > 3 && x > 2 && x < 7)) continue; bunkers.push({ x: bx + x * 6, y: H - 175 + y * 6, hp: 2 }); } }
+      }
+      mode = 'intro'; modeT = 0;
+    }
+    newWave();
+    api.on(window, 'keydown', e => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = 1; if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = 1; });
+    api.on(window, 'keyup', e => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = 0; if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = 0; });
+    api.on(cv, 'pointermove', e => { if (e.pointerType === 'mouse' || pointer) ship.tx = pt(e).x; });
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); pointer = true; ship.tx = pt(e).x; });
+    api.on(window, 'pointerup', () => pointer = false);
+    const alive = () => aliens.filter(a => a.alive);
+    function hitBunker(x, y, r) { for (const b of bunkers) if (b.hp > 0 && Math.abs(b.x + 3 - x) < 3 + r && Math.abs(b.y + 3 - y) < 3 + r) { b.hp--; P.burst(b.x + 3, b.y + 3, '#5EE07A', 3, 80, { size: 2, life: .3 }); return true; } return false; }
+    function hurt() {
+      if (ship.inv > 0 || mode !== 'play') return;
+      lives--; ship.inv = 2.2; S.buzz(); S.bigpop(.5); api.shake(12); P.burst(ship.x, H - 70, ['#5CC8FF', '#fff', '#FF6FA3'], 40, 320);
+      bombs = [];
+      if (lives <= 0) { mode = 'over'; modeT = 0; api.after(1100, () => api.end(score, { msg: `Fell on wave ${wave}` })); }
+    }
+    api.loop((dt, now) => {
+      t += dt; modeT += dt; ship.inv = Math.max(0, ship.inv - dt);
+      if (mode !== 'over') {
+        if (keys.l || keys.r) ship.tx = ship.x + (keys.r - keys.l) * 40;
+        ship.x += (DC.clamp(ship.tx, 26, W - 26) - ship.x) * Math.min(1, dt * 14);
+      }
+      if (mode === 'intro' && modeT > 1.4) mode = 'play';
+      if (mode === 'play') {
+        // fire
+        fireT -= dt;
+        if (fireT <= 0 && shots.length < 2) { fireT = .32; shots.push({ x: ship.x, y: H - 92 }); S.zap(2.4); }
+        for (const s of shots) {
+          s.y -= 720 * dt;
+          if (hitBunker(s.x, s.y, 2)) { s.gone = true; continue; }
+          for (const a of aliens) if (a.alive && Math.abs(a.x - s.x) < 17 && Math.abs(a.y - s.y) < 14) {
+            a.alive = false; s.gone = true; const pts = [20, 10, 40][a.kind] * wave; score += pts; api.score(score);
+            S.pop(1.1 + a.r * .1); P.burst(a.x, a.y, ROWC[a.r], 16, 220, { kind: 'sq', size: 4 }); P.text(a.x, a.y - 10, '+' + pts, '#fff', 14); break;
+          }
+          if (ufo && Math.abs(ufo.x - s.x) < 26 && Math.abs(ufo.y - s.y) < 12) { const pts = DC.pick([100, 150, 300]) * wave; score += pts; api.score(score); S.win(); P.burst(ufo.x, ufo.y, DC.PALETTE, 40, 300); P.text(ufo.x, ufo.y + 20, '+' + pts, '#FFD34D', 22); ufo = null; s.gone = true; }
+          if (s.y < 30) s.gone = true;
+        }
+        shots = shots.filter(s => !s.gone);
+        // swarm march
+        const al = alive(), n = al.length;
+        if (!n) { mode = 'clear'; modeT = 0; S.level(); score += 500 * wave; api.score(score); }
+        else {
+          const interval = Math.max(.05, .03 + n / 45 * .75 - wave * .03);
+          stepT += dt;
+          if (stepT > interval) {
+            stepT = 0; frame ^= 1; S.thud(0.6 + (frame ? .15 : 0));
+            const minX = Math.min(...al.map(a => a.x)), maxX = Math.max(...al.map(a => a.x));
+            if ((dir > 0 && maxX > W - 30) || (dir < 0 && minX < 30)) { dir = -dir; al.forEach(a => a.y += 18); }
+            else al.forEach(a => a.x += dir * 9);
+          }
+          // bombs
+          if (Math.random() < dt * (0.9 + wave * .35) && bombs.length < 3 + wave) {
+            const cols = {}; for (const a of al) if (!cols[Math.round(a.x)] || cols[Math.round(a.x)].y < a.y) cols[Math.round(a.x)] = a;
+            const shooters = Object.values(cols); const a = Math.random() < .5 ? shooters.reduce((b, s) => Math.abs(s.x - ship.x) < Math.abs(b.x - ship.x) ? s : b) : DC.pick(shooters);
+            bombs.push({ x: a.x, y: a.y + 14, vy: 230 + wave * 20, w: DC.rand(0, 6) });
+          }
+          for (const a of al) { if (a.y > H - 110 && mode === 'play') { lives = 1; ship.inv = 0; hurt(); break; } for (const b of bunkers) if (b.hp > 0 && Math.abs(b.x - a.x) < 18 && Math.abs(b.y - a.y) < 14) b.hp = 0; }
+        }
+        for (const b of bombs) {
+          b.y += b.vy * dt; b.w += dt * 14;
+          if (hitBunker(b.x, b.y, 3)) b.gone = true;
+          else if (Math.abs(b.x - ship.x) < 20 && Math.abs(b.y - (H - 70)) < 14) { b.gone = true; hurt(); }
+          else if (b.y > H - 40) { b.gone = true; P.burst(b.x, H - 42, '#FF8A4C', 4, 80, { size: 2 }); }
+        }
+        bombs = bombs.filter(b => !b.gone);
+        ufoT -= dt; if (!ufo && ufoT <= 0) { const d = Math.random() < .5 ? 1 : -1; ufo = { x: d > 0 ? -40 : W + 40, y: 86, d }; ufoT = DC.rand(14, 24); }
+        if (ufo) { ufo.x += ufo.d * 130 * dt; if (Math.floor(t * 6) % 2 === 0 && Math.random() < .2) S.tick(2); if (ufo.x < -60 || ufo.x > W + 60) ufo = null; }
+      }
+      if (mode === 'clear' && modeT > 1.6) newWave();
+      P.update(dt);
+      // draw
+      cx.save(); api.applyShake(cx, dt);
+      cx.fillStyle = '#080418'; cx.fillRect(-10, -10, W + 20, H + 20);
+      for (const s of stars) { s.y += s.s * 20 * dt; if (s.y > H) s.y = 0; cx.fillStyle = `rgba(255,255,255,${.25 + s.s * .3})`; cx.fillRect(s.x, s.y, s.s * 1.6, s.s * 1.6); }
+      const pg = cx.createLinearGradient(0, H - 60, 0, H); pg.addColorStop(0, '#2A1A5E'); pg.addColorStop(1, '#130B30'); cx.fillStyle = pg; cx.fillRect(0, H - 40, W, 40);
+      cx.fillStyle = '#5EE07A'; cx.fillRect(0, H - 40, W, 3);
+      for (const b of bunkers) if (b.hp > 0) { cx.fillStyle = b.hp === 2 ? '#5EE07A' : '#2E8F48'; cx.fillRect(b.x, b.y, 6, 6); }
+      for (const a of aliens) {
+        if (!a.alive) continue; const spr = SPR[a.kind], ps = 3.2, w = spr[0].length * ps;
+        cx.fillStyle = ROWC[a.r];
+        const wob = frame ? 1 : 0;
+        for (let y = 0; y < spr.length; y++) for (let x = 0; x < spr[y].length; x++) {
+          let ch = spr[y][x]; if (y >= spr.length - 2 && frame) ch = spr[y][spr[y].length - 1 - x];
+          if (ch === 'X') cx.fillRect(a.x - w / 2 + x * ps, a.y - 13 + y * ps + (y > 5 ? wob : 0), ps + .3, ps + .3);
+        }
+      }
+      if (ufo) { cx.fillStyle = '#FF5D73'; cx.beginPath(); cx.ellipse(ufo.x, ufo.y, 28, 10, 0, 0, 7); cx.fill(); cx.fillStyle = '#BDE8FF'; cx.beginPath(); cx.ellipse(ufo.x, ufo.y - 7, 12, 9, 0, Math.PI, 0); cx.fill(); cx.fillStyle = '#FFD34D'; for (let i = -2; i <= 2; i++) if ((Math.floor(t * 8) + i) % 2) cx.fillRect(ufo.x + i * 10 - 2, ufo.y - 1, 4, 4); }
+      cx.fillStyle = '#fff'; for (const s of shots) { cx.fillRect(s.x - 2, s.y - 10, 4, 14); cx.fillStyle = 'rgba(92,200,255,.5)'; cx.fillRect(s.x - 3, s.y + 4, 6, 10); cx.fillStyle = '#fff'; }
+      cx.strokeStyle = '#FF8A4C'; cx.lineWidth = 3; for (const b of bombs) { cx.beginPath(); for (let i = 0; i < 4; i++) cx.lineTo(b.x + Math.sin(b.w + i * 1.5) * 4, b.y - 12 + i * 5); cx.stroke(); }
+      if (mode !== 'over' && !(ship.inv > 0 && Math.sin(t * 30) > 0)) {
+        const x = ship.x, y = H - 70;
+        cx.fillStyle = 'rgba(92,200,255,.25)'; cx.beginPath(); cx.ellipse(x, y + 22, 18 + Math.sin(t * 30) * 2, 6, 0, 0, 7); cx.fill();
+        cx.fillStyle = '#5CC8FF'; cx.beginPath(); cx.moveTo(x, y - 22); cx.lineTo(x + 24, y + 14); cx.lineTo(x - 24, y + 14); cx.closePath(); cx.fill();
+        cx.fillStyle = '#2B7FD8'; cx.fillRect(x - 26, y + 6, 52, 10);
+        cx.fillStyle = '#FFD34D'; cx.beginPath(); cx.ellipse(x, y - 2, 6, 9, 0, 0, 7); cx.fill();
+      }
+      P.draw(cx);
+      cx.textBaseline = 'middle'; cx.font = '700 22px Fredoka, system-ui';
+      cx.textAlign = 'left'; cx.fillStyle = '#fff'; cx.fillText(score.toLocaleString(), 16, 30);
+      cx.textAlign = 'center'; cx.fillStyle = '#5EE07A'; cx.fillText(`WAVE ${wave}`, W / 2, 30);
+      cx.textAlign = 'right'; cx.fillStyle = '#5CC8FF'; cx.fillText('▲'.repeat(Math.max(0, lives)), W - 16, 30);
+      if (mode === 'intro') { cx.textAlign = 'center'; cx.font = '700 40px Fredoka, system-ui'; cx.fillStyle = '#FFD34D'; cx.globalAlpha = Math.min(1, (1.4 - modeT) * 2); cx.fillText(`WAVE ${wave}`, W / 2, H / 2); cx.globalAlpha = 1; }
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 39 Spring Up (inspired by endless jump-up climbers) ===== */
+DC.register({
+  id: 'springup', cat: 'action', isNew: true, name: 'Spring Up', emoji: '🌱', color: '#5EE07A', tag: 'Bounce up forever',
+  how: 'You bounce on your own. Steer with ← → / A D, the mouse, or hold the left / right side of the screen. Springs launch you, cracked pads crumble, stomp the blobs from above.',
+  create(api) {
+    const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#FFF7E6' }), P = api.P, S = DC.sfx;
+    const GRAV = 1500, BOUNCE = -760;
+    let pl = { x: W / 2, y: H - 120, vx: 0, vy: BOUNCE, face: 1, sq: 0 }, plats = [], mons = [], camY = 0, top = H - 40, maxH = 0, keys = { l: 0, r: 0 }, touch = 0, mouseX = null, dead = false, t = 0, started = false, coins = [], gotC = 0;
+    function addPlat(y) {
+      const h = -y, r = Math.random(), lvl = Math.min(1, h / 12000);
+      let k = 'n';
+      if (h > 1500 && r < .12 + lvl * .18) k = 'm'; else if (h > 800 && r < .25 + lvl * .2) k = 'b'; else if (h > 2500 && r < .32 + lvl * .2) k = 'c';
+      const p = { x: DC.rand(10, W - 80), y, w: 70, k, vx: k === 'm' ? DC.rand(60, 120) * (Math.random() < .5 ? 1 : -1) : 0, spring: k === 'n' && Math.random() < .08, broken: false, fall: 0, used: false };
+      plats.push(p);
+      if (h > 1200 && Math.random() < .045 + lvl * .05) mons.push({ x: DC.rand(40, W - 40), y: y - 90, t: Math.random() * 6, dead: false });
+      if (Math.random() < .12) coins.push({ x: p.x + 35, y: y - 40 });
+    }
+    plats.push({ x: W / 2 - 35, y: H - 40, w: 70, k: 'n', vx: 0 });
+    while (top > -H) { top -= DC.rand(55, 95); addPlat(top); }
+    api.on(window, 'keydown', e => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') { keys.l = 1; started = true; } if (e.code === 'ArrowRight' || e.code === 'KeyD') { keys.r = 1; started = true; } });
+    api.on(window, 'keyup', e => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = 0; if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = 0; });
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); started = true; if (e.pointerType !== 'mouse') touch = pt(e).x < W / 2 ? -1 : 1; });
+    api.on(cv, 'pointermove', e => { if (e.pointerType === 'mouse') { mouseX = pt(e).x; started = true; } else if (touch) touch = pt(e).x < W / 2 ? -1 : 1; });
+    api.on(window, 'pointerup', () => touch = 0);
+    function bounce(v, p) { pl.vy = v; pl.sq = 1; if (v < -1000) { S.boing(.8); P.burst(pl.x, pl.y + 20, '#FFD34D', 12, 200); } else S.boing(1.4 + Math.random() * .3); }
+    function die() { if (dead) return; dead = true; S.lose(); api.after(1300, () => api.end(Math.floor(maxH / 10) + gotC * 25, { msg: `${Math.floor(maxH / 10)}m high · ${gotC} stars` })); }
+    api.loop((dt, now) => {
+      t += dt;
+      if (!dead || pl.y < camY + H + 100) {
+        let ax = (keys.r - keys.l) + touch;
+        if (!ax && mouseX != null) ax = DC.clamp((mouseX - pl.x) / 60, -1, 1);
+        pl.vx = DC.lerp(pl.vx, ax * 380, Math.min(1, dt * 10)); if (Math.abs(pl.vx) > 30) pl.face = Math.sign(pl.vx);
+        pl.x += pl.vx * dt; if (pl.x < -20) pl.x += W + 40; if (pl.x > W + 20) pl.x -= W + 40;
+        pl.vy += GRAV * dt;
+        const py0 = pl.y; pl.y += pl.vy * dt;
+        if (!dead && pl.vy > 0) for (const p of plats) {
+          if (p.broken || p.k === 'gone') continue;
+          if (py0 + 22 <= p.y && pl.y + 22 >= p.y && pl.x > p.x - 14 && pl.x < p.x + p.w + 14) {
+            if (p.k === 'b') { p.broken = true; S.squish(1.6); P.burst(p.x + p.w / 2, p.y, '#B07A4A', 10, 160, { kind: 'sq', size: 5 }); continue; }
+            pl.y = p.y - 22;
+            if (p.spring && pl.x > p.x + 20 && pl.x < p.x + 50) { p.sprung = .3; bounce(BOUNCE * 1.85, p); }
+            else bounce(BOUNCE, p);
+            if (p.k === 'c') { p.k = 'gone'; S.whoosh(1.5); P.burst(p.x + p.w / 2, p.y, '#fff', 14, 140); }
+            break;
+          }
+        }
+        if (!dead) for (const m of mons) {
+          if (m.dead) continue; const mx = m.x + Math.sin(m.t) * 40;
+          if (Math.abs(pl.x - mx) < 34 && Math.abs(pl.y - m.y) < 30) {
+            if (pl.vy > 0 && pl.y < m.y - 6) { m.dead = true; bounce(BOUNCE * 1.2); S.bigpop(1); P.burst(mx, m.y, ['#B98CFF', '#fff'], 24, 260, { kind: 'blob' }); P.text(mx, m.y - 20, 'STOMP!', '#FFD34D', 22); gotC++; }
+            else { die(); pl.vy = 200; S.squish(.5); api.shake(12); }
+          }
+        }
+        for (const c of coins) if (!c.got && Math.hypot(pl.x - c.x, pl.y - c.y) < 30) { c.got = true; gotC++; S.coin(1.3); P.text(c.x, c.y - 16, '+25', '#FFD34D', 18); }
+        const h = (H - 120) - pl.y; if (h > maxH) { maxH = h; api.score(Math.floor(maxH / 10) + gotC * 25); }
+        const want = pl.y - H * .42; if (want < camY) camY = want;
+        if (!dead && pl.y > camY + H + 40) { die(); S.whoosh(.5); }
+      }
+      for (const p of plats) { if (p.vx) { p.x += p.vx * dt; if (p.x < 4 || p.x + p.w > W - 4) p.vx *= -1; } if (p.broken) { p.fall += dt * 600; } if (p.sprung) p.sprung -= dt; }
+      for (const m of mons) m.t += dt * 1.6;
+      while (top > camY - 200) { const gap = DC.rand(55, 95) + Math.min(60, -top / 400); top -= gap; addPlat(top); }
+      plats = plats.filter(p => p.y < camY + H + 60 && p.k !== 'gone_old'); mons = mons.filter(m => m.y < camY + H + 60); coins = coins.filter(c => c.y < camY + H + 60 && !c.got);
+      pl.sq = Math.max(0, pl.sq - dt * 5);
+      P.update(dt);
+      // draw
+      cx.save(); api.applyShake(cx, dt);
+      cx.fillStyle = '#FFF7E6'; cx.fillRect(-10, -10, W + 20, H + 20);
+      cx.strokeStyle = '#E8DDF5'; cx.lineWidth = 1;
+      const off = ((-camY) % 24 + 24) % 24; for (let y = off; y < H; y += 24) { cx.beginPath(); cx.moveTo(0, y); cx.lineTo(W, y); cx.stroke(); } for (let x = 0; x < W; x += 24) { cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, H); cx.stroke(); }
+      cx.translate(0, -camY);
+      for (const p of plats) {
+        if (p.k === 'gone') continue;
+        const y = p.y + (p.fall || 0), col = { n: '#5EE07A', m: '#5CC8FF', b: '#C98A55', c: '#ffffff' }[p.k];
+        cx.fillStyle = 'rgba(0,0,0,.08)'; DC.rr(cx, p.x + 3, y + 4, p.w, 14, 7); cx.fill();
+        cx.fillStyle = DC.shade(col, -.25); DC.rr(cx, p.x, y + 2, p.w, 14, 7); cx.fill();
+        cx.fillStyle = col; DC.rr(cx, p.x, y, p.w, 11, 7); cx.fill();
+        if (p.k === 'c') { cx.strokeStyle = '#CFC4E8'; cx.lineWidth = 2; DC.rr(cx, p.x, y, p.w, 13, 7); cx.stroke(); }
+        if (p.k === 'b') { cx.strokeStyle = '#7A4E2D'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(p.x + 20, y); cx.lineTo(p.x + 30, y + 7); cx.lineTo(p.x + 26, y + 13); cx.moveTo(p.x + 48, y); cx.lineTo(p.x + 42, y + 9); cx.stroke(); }
+        if (p.spring) { const ex = p.sprung > 0 ? 14 : 0; cx.strokeStyle = '#888'; cx.lineWidth = 3; cx.beginPath(); for (let i = 0; i < 4; i++) { cx.lineTo(p.x + 29 + (i % 2) * 12, y - 2 - i * (3 + ex / 4)); } cx.stroke(); cx.fillStyle = '#FF5D73'; DC.rr(cx, p.x + 24, y - 14 - ex, 22, 5, 2); cx.fill(); }
+      }
+      for (const c of coins) { cx.font = '24px system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('⭐', c.x, c.y + Math.sin(t * 4 + c.x) * 4); }
+      for (const m of mons) {
+        if (m.dead) continue; const mx = m.x + Math.sin(m.t) * 40, s = 1 + Math.sin(m.t * 4) * .06;
+        cx.save(); cx.translate(mx, m.y); cx.scale(1 / s, s);
+        cx.fillStyle = '#B98CFF'; cx.beginPath(); cx.arc(0, 0, 24, Math.PI, 0); cx.lineTo(24, 14); for (let i = 0; i < 4; i++) cx.lineTo(24 - (i + .5) * 12, 14 + (i % 2 ? 0 : 7)); cx.lineTo(-24, 14); cx.fill();
+        cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(-8, -4, 7, 0, 7); cx.arc(8, -4, 7, 0, 7); cx.fill();
+        cx.fillStyle = '#2A1630'; cx.beginPath(); cx.arc(-8 + (pl.x - mx) / 80, -3, 3, 0, 7); cx.arc(8 + (pl.x - mx) / 80, -3, 3, 0, 7); cx.fill();
+        cx.fillStyle = '#fff'; cx.beginPath(); cx.moveTo(-8, 8); cx.lineTo(-4, 13); cx.lineTo(0, 8); cx.lineTo(4, 13); cx.lineTo(8, 8); cx.fill();
+        cx.restore();
+      }
+      // player: little sprout bean
+      { const s = pl.sq * .25 - Math.min(.15, Math.max(0, -pl.vy / 5000)); cx.save(); cx.translate(pl.x, pl.y + 22); cx.scale(pl.face * (1 + s), 1 - s);
+        cx.fillStyle = '#7BC96F'; DC.rr(cx, -18, -40, 36, 40, 16); cx.fill();
+        cx.fillStyle = '#A6E39A'; DC.rr(cx, -12, -36, 12, 8, 4); cx.fill();
+        cx.strokeStyle = '#3F8F44'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(0, -40); cx.quadraticCurveTo(2, -52, 8, -54); cx.stroke();
+        cx.fillStyle = '#5EE07A'; cx.beginPath(); cx.ellipse(12, -56, 9, 5, -.5, 0, 7); cx.fill(); cx.beginPath(); cx.ellipse(-2, -54, 7, 4, .6, 0, 7); cx.fill();
+        cx.fillStyle = '#2A1630'; cx.beginPath(); cx.arc(2, -24, 3, 0, 7); cx.arc(11, -24, 3, 0, 7); cx.fill();
+        cx.fillStyle = '#FF8FB8'; cx.beginPath(); cx.arc(15, -17, 3, 0, 7); cx.fill();
+        cx.fillStyle = '#3F8F44'; cx.fillRect(-12, -2, 8, 6); cx.fillRect(4, -2, 8, 6);
+        cx.restore(); }
+      P.draw(cx);
+      cx.restore();
+      cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.font = '700 30px Fredoka, system-ui'; cx.fillStyle = '#3B2A70'; cx.fillText(`${Math.floor(maxH / 10)}m`, 16, 30);
+      cx.textAlign = 'right'; cx.font = '700 22px Fredoka, system-ui'; cx.fillText(`⭐ ${gotC}`, W - 16, 30);
+      if (!started) { cx.textAlign = 'center'; cx.fillStyle = '#3B2A70'; cx.font = '600 20px Fredoka, system-ui'; cx.fillText('Steer with arrows, mouse or hold a side', W / 2, H / 2 + 120); }
+    });
+  }
+});
+
+/* ===== 40 Swarm Night (inspired by auto-attack horde survival games) ===== */
+DC.register({
+  id: 'swarmnight', wide: true, cat: 'action', isNew: true, name: 'Swarm Night', emoji: '🧛', color: '#9B6BFF', tag: 'Survive the horde till dawn',
+  how: 'Move with WASD / arrows, or drag anywhere on a phone. Your weapons fire by themselves. Grab the gems to level up and pick an upgrade. Survive 10 minutes to see the sunrise.',
+  create(api) {
+    const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#1a1230' }), P = api.P, S = DC.sfx;
+    const WIN = 600;
+    const pl = { x: 0, y: 0, hp: 100, max: 100, spd: 160, face: 1, inv: 0, magnet: 70, cdMul: 1, dmgMul: 1, area: 1, regen: 0 };
+    let enemies = [], gems = [], bolts = [], fx = [], time = 0, kills = 0, xp = 0, lvl = 1, need = 6, choosing = null, over = false, spawnT = 0, bossT = 120, keys = {}, joy = null, cam = { x: 0, y: 0 }, chestHint = 0;
+    const W8 = {
+      bolt: { n: 'Spark Bolt', i: '✨', d: 'Fires at the closest monster', lv: 1, cd: 0, t: 0 },
+      orb: { n: 'Moon Orbs', i: '🌙', d: 'Orbs circle around you', lv: 0, t: 0 },
+      aura: { n: 'Garlic Cloud', i: '🧄', d: 'Hurts everything close to you', lv: 0, t: 0 },
+      slash: { n: 'Night Slash', i: '🗡️', d: 'Big slash left and right', lv: 0, t: 0 },
+      zap: { n: 'Storm Call', i: '⚡', d: 'Lightning hits random monsters', lv: 0, t: 0 },
+    };
+    const PASS = [
+      { id: 'spd', n: 'Swift Boots', i: '👟', d: '+12% move speed', f: () => pl.spd *= 1.12 },
+      { id: 'hp', n: 'Big Heart', i: '❤️', d: '+25 max HP and heal', f: () => { pl.max += 25; pl.hp = Math.min(pl.max, pl.hp + 40); } },
+      { id: 'mag', n: 'Gem Magnet', i: '🧲', d: 'Pick up gems from further', f: () => pl.magnet *= 1.4 },
+      { id: 'cd', n: 'Quick Hands', i: '⏩', d: 'Weapons fire 10% faster', f: () => pl.cdMul *= .9 },
+      { id: 'dmg', n: 'Sharp Fangs', i: '🦷', d: '+15% damage', f: () => pl.dmgMul *= 1.15 },
+      { id: 'area', n: 'Wide Reach', i: '🌀', d: '+15% weapon size', f: () => pl.area *= 1.15 },
+      { id: 'regen', n: 'Night Snack', i: '🍖', d: 'Slowly regain HP', f: () => pl.regen += .8 },
+    ];
+    const KEYM = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
+    api.on(window, 'keydown', e => {
+      if (KEYM[e.code]) { e.preventDefault(); keys[KEYM[e.code]] = 1; }
+      if (choosing && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) pick(+e.code.slice(-1) - 1);
+    });
+    api.on(window, 'keyup', e => { if (KEYM[e.code]) keys[KEYM[e.code]] = 0; });
+    api.on(cv, 'pointerdown', e => {
+      e.preventDefault(); const p = pt(e);
+      if (choosing) { choosing.cards.forEach((c, i) => { if (p.x > c.x && p.x < c.x + c.w && p.y > c.y && p.y < c.y + c.h) pick(i); }); return; }
+      joy = { ox: p.x, oy: p.y, x: p.x, y: p.y, id: e.pointerId };
+    });
+    api.on(cv, 'pointermove', e => { if (joy && e.pointerId === joy.id) { const p = pt(e); joy.x = p.x; joy.y = p.y; } });
+    api.on(window, 'pointerup', () => joy = null);
+
+    function spawnEnemy(boss) {
+      const a = Math.random() * 7, d = Math.hypot(W, H) / 2 + 40, m = Math.min(1, time / WIN);
+      const r = Math.random(), type = boss ? 'boss' : r < .55 - m * .2 ? 'bat' : r < .85 ? 'ghoul' : 'brute';
+      const base = { bat: { hp: 6, spd: 105, r: 12, dmg: 6, col: '#7E5BD6', xp: 1 }, ghoul: { hp: 16, spd: 70, r: 16, dmg: 10, col: '#5EB37A', xp: 2 }, brute: { hp: 60, spd: 52, r: 24, dmg: 18, col: '#C9485B', xp: 5 }, boss: { hp: 700, spd: 62, r: 46, dmg: 30, col: '#FF6FA3', xp: 40 } }[type];
+      const hpScale = 1 + time / 70;
+      enemies.push({ ...base, type, x: pl.x + Math.cos(a) * d, y: pl.y + Math.sin(a) * d, hp: base.hp * hpScale, max: base.hp * hpScale, hit: 0, kb: 0, kx: 0, ky: 0, wob: Math.random() * 6 });
+    }
+    function damage(e, d, kx = 0, ky = 0) {
+      d *= pl.dmgMul; e.hp -= d; e.hit = .1; const l = Math.hypot(kx, ky) || 1; e.kx = kx / l * 180; e.ky = ky / l * 180; e.kb = .12;
+      if (Math.random() < .3) S.tick(1.5 + Math.random());
+      if (e.hp <= 0 && !e.dead) {
+        e.dead = true; kills++; api.score(score());
+        gems.push({ x: e.x, y: e.y, v: e.xp, big: e.xp >= 5 });
+        P.burst(e.x - cam.x, e.y - cam.y, [e.col, '#fff'], e.type === 'boss' ? 50 : 8, e.type === 'boss' ? 400 : 160, { kind: 'blob', life: .4 });
+        if (e.type === 'boss') { S.win(); api.shake(14); for (let i = 0; i < 12; i++) gems.push({ x: e.x + DC.rand(-60, 60), y: e.y + DC.rand(-60, 60), v: 5, big: true }); pl.hp = pl.max; }
+        else S.pop(.8 + Math.random() * .4);
+      }
+    }
+    const score = () => kills + Math.floor(time) * 2 + (lvl - 1) * 10;
+    function levelUp() {
+      lvl++; need = Math.floor(6 + lvl * 4.5 + lvl * lvl * .35); S.level();
+      const opts = [];
+      const ws = Object.entries(W8).filter(([k, w]) => w.lv < 6).map(([k, w]) => ({ k, n: w.n, i: w.i, d: w.lv ? `Level ${w.lv + 1}: stronger, bigger, faster` : w.d, f: () => w.lv++ , tag: w.lv ? 'UPGRADE' : 'NEW' }));
+      const pool = [...ws, ...PASS.map(p => ({ ...p, tag: 'BOOST' }))];
+      while (opts.length < 3 && pool.length) opts.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      const cw = 240, gap = 24, x0 = W / 2 - (cw * opts.length + gap * (opts.length - 1)) / 2;
+      choosing = { opts, cards: opts.map((o, i) => ({ x: x0 + i * (cw + gap), y: 170, w: cw, h: 230 })), t: 0 };
+      keys = {}; joy = null;
+    }
+    function pick(i) { const o = choosing && choosing.opts[i]; if (!o || choosing.t < .35) return; o.f(); S.coin(1.2); choosing = null; if (xp >= need) { xp -= need; levelUp(); } }
+    function nearest(x, y, skip) { let b = null, bd = 1e12; for (const e of enemies) { if (e.dead || e === skip) continue; const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < bd) { bd = d; b = e; } } return b; }
+
+    function weapons(dt) {
+      const B = W8.bolt; if (B.lv) { B.t -= dt; if (B.t <= 0) { B.t = (1.1 - B.lv * .1) * pl.cdMul; const n = 1 + Math.floor(B.lv / 2); let last = null; for (let i = 0; i < n; i++) { const e = nearest(pl.x, pl.y, last); if (!e) break; last = e; const a = Math.atan2(e.y - pl.y, e.x - pl.x) + (i ? DC.rand(-.2, .2) : 0); bolts.push({ x: pl.x, y: pl.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, life: 1.2, dmg: 8 + B.lv * 4, pierce: Math.floor(B.lv / 3) }); } if (last) S.zap(2.5); } }
+      const O = W8.orb; if (O.lv) { O.t += dt * (2.4 + O.lv * .3); const n = 1 + O.lv, R = (70 + O.lv * 6) * pl.area; for (let i = 0; i < n; i++) { const a = O.t + i / n * Math.PI * 2, ox = pl.x + Math.cos(a) * R, oy = pl.y + Math.sin(a) * R; for (const e of enemies) if (!e.dead && (e.ox || 0) <= 0 && Math.hypot(e.x - ox, e.y - oy) < e.r + 12 * pl.area) { damage(e, 6 + O.lv * 3, e.x - pl.x, e.y - pl.y); e.ox = .3; } } }
+      const A = W8.aura; if (A.lv) { A.t -= dt; if (A.t <= 0) { A.t = .45 * pl.cdMul; const R = (55 + A.lv * 12) * pl.area; for (const e of enemies) if (!e.dead && Math.hypot(e.x - pl.x, e.y - pl.y) < R + e.r) damage(e, 3 + A.lv * 2, e.x - pl.x, e.y - pl.y); } }
+      const L = W8.slash; if (L.lv) { L.t -= dt; if (L.t <= 0) { L.t = (1.5 - L.lv * .1) * pl.cdMul; const sides = L.lv >= 3 ? [1, -1] : [pl.face]; for (const s of sides) { const w = (150 + L.lv * 20) * pl.area, h = 60 * pl.area; fx.push({ k: 'slash', x: pl.x + s * w / 2, y: pl.y, w, h, s, t: .22 }); for (const e of enemies) if (!e.dead && Math.abs(e.x - (pl.x + s * w / 2)) < w / 2 + e.r && Math.abs(e.y - pl.y) < h / 2 + e.r) damage(e, 14 + L.lv * 7, s, 0); } S.slice(1.2); } }
+      const Z = W8.zap; if (Z.lv) { Z.t -= dt; if (Z.t <= 0) { Z.t = (2.2 - Z.lv * .2) * pl.cdMul; const n = Z.lv + 1; const vis = enemies.filter(e => !e.dead && Math.abs(e.x - pl.x) < W / 2 && Math.abs(e.y - pl.y) < H / 2); for (let i = 0; i < n && vis.length; i++) { const e = vis.splice(Math.floor(Math.random() * vis.length), 1)[0]; fx.push({ k: 'zap', x: e.x, y: e.y, t: .25 }); for (const o of enemies) if (!o.dead && Math.hypot(o.x - e.x, o.y - e.y) < 50 * pl.area) damage(o, 20 + Z.lv * 8); } if (n) { S.zap(.7); api.shake(3); } } }
+    }
+
+    api.loop((dt, now) => {
+      if (choosing) { choosing.t += dt; }
+      else if (!over) {
+        time += dt;
+        // move
+        let mx = (keys.r || 0) - (keys.l || 0), my = (keys.d || 0) - (keys.u || 0);
+        if (joy) { const dx = joy.x - joy.ox, dy = joy.y - joy.oy, l = Math.hypot(dx, dy); if (l > 8) { mx = dx / Math.max(l, 50); my = dy / Math.max(l, 50); } }
+        const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
+        pl.x += mx * pl.spd * dt; pl.y += my * pl.spd * dt; if (mx) pl.face = Math.sign(mx);
+        pl.inv = Math.max(0, pl.inv - dt); pl.hp = Math.min(pl.max, pl.hp + pl.regen * dt);
+        // spawn
+        spawnT -= dt; const rate = .55 - Math.min(.47, time / 900);
+        while (spawnT <= 0) { spawnT += rate; const n = 1 + Math.floor(time / 90); for (let i = 0; i < n; i++) if (enemies.length < 320) spawnEnemy(); }
+        bossT -= dt; if (bossT <= 0) { bossT = 120; spawnEnemy(true); S.buzz(); chestHint = 2.5; }
+        if (time >= WIN) { over = true; S.win(); api.after(2200, () => api.end(score() + 1000, { title: 'You saw the sunrise! 🌅', msg: `${kills} monsters, level ${lvl}` })); }
+        weapons(dt);
+        // enemies
+        for (const e of enemies) {
+          if (e.dead) continue;
+          e.hit = Math.max(0, e.hit - dt); e.ox = (e.ox || 0) - dt; e.wob += dt * 8;
+          if (e.kb > 0) { e.kb -= dt; e.x += e.kx * dt; e.y += e.ky * dt; }
+          else { const a = Math.atan2(pl.y - e.y, pl.x - e.x); e.x += Math.cos(a) * e.spd * dt; e.y += Math.sin(a) * e.spd * dt; }
+          const d = Math.hypot(e.x - pl.x, e.y - pl.y);
+          if (d < e.r + 14 && pl.inv <= 0) { pl.hp -= e.dmg; pl.inv = .5; S.squish(.7); api.shake(6); if (pl.hp <= 0) { over = true; S.lose(); api.after(1200, () => api.end(score(), { title: 'Swarmed', msg: `Survived ${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')} · ${kills} monsters · level ${lvl}` })); } }
+          if (d > 1300) e.dead = true;
+        }
+        enemies = enemies.filter(e => !e.dead);
+        // simple separation
+        for (let i = 0; i < enemies.length; i += 2) { const a = enemies[i], b = enemies[(i + 7) % enemies.length]; if (a === b) continue; const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy), m = a.r + b.r; if (d < m && d > 0) { const k = (m - d) / d * .5; a.x += dx * k; a.y += dy * k; b.x -= dx * k; b.y -= dy * k; } }
+        for (const b of bolts) {
+          b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+          for (const e of enemies) if (!e.dead && Math.hypot(e.x - b.x, e.y - b.y) < e.r + 6) { damage(e, b.dmg, b.vx, b.vy); if (b.pierce-- <= 0) { b.life = 0; break; } }
+        }
+        bolts = bolts.filter(b => b.life > 0);
+        for (const g of gems) {
+          const d = Math.hypot(g.x - pl.x, g.y - pl.y);
+          if (d < pl.magnet || g.pull) { g.pull = true; const a = Math.atan2(pl.y - g.y, pl.x - g.x), sp = 420; g.x += Math.cos(a) * sp * dt; g.y += Math.sin(a) * sp * dt; }
+          if (d < 18) { g.got = true; xp += g.v; S.coin(1.6 + Math.min(.6, xp / need * .6)); if (xp >= need && !choosing) { xp -= need; levelUp(); } }
+        }
+        gems = gems.filter(g => !g.got && Math.hypot(g.x - pl.x, g.y - pl.y) < 1400);
+      }
+      for (const f of fx) f.t -= dt; fx = fx.filter(f => f.t > 0);
+      cam.x += (pl.x - W / 2 - cam.x) * Math.min(1, dt * 8); cam.y += (pl.y - H / 2 - cam.y) * Math.min(1, dt * 8);
+      chestHint = Math.max(0, chestHint - dt);
+      P.update(dt);
+      // ---- draw ----
+      cx.save(); api.applyShake(cx, dt);
+      const dawn = Math.max(0, (time - WIN + 60) / 60);
+      cx.fillStyle = dawn ? `rgb(${26 + dawn * 120},${18 + dawn * 70},${48 + dawn * 40})` : '#1a1230'; cx.fillRect(-10, -10, W + 20, H + 20);
+      // ground tiles
+      const T = 80, ox = -((cam.x % T) + T) % T, oy = -((cam.y % T) + T) % T;
+      for (let x = ox; x < W; x += T) for (let y = oy; y < H; y += T) { const gx = Math.floor((x + cam.x) / T), gy = Math.floor((y + cam.y) / T), h = (gx * 73856093 ^ gy * 19349663) >>> 0; cx.fillStyle = h % 2 ? 'rgba(255,255,255,.025)' : 'rgba(0,0,0,.06)'; cx.fillRect(x, y, T, T); if (h % 11 === 0) { cx.fillStyle = 'rgba(126,91,214,.35)'; cx.font = '18px system-ui'; cx.fillText(h % 3 ? '🌿' : '🪨', x + T / 2, y + T / 2); } }
+      cx.translate(-cam.x, -cam.y);
+      if (W8.aura.lv) { const R = (55 + W8.aura.lv * 12) * pl.area; const g = cx.createRadialGradient(pl.x, pl.y, R * .3, pl.x, pl.y, R); g.addColorStop(0, 'rgba(255,240,200,0)'); g.addColorStop(1, `rgba(255,240,200,${.18 + Math.sin(time * 6) * .05})`); cx.fillStyle = g; cx.beginPath(); cx.arc(pl.x, pl.y, R, 0, 7); cx.fill(); }
+      for (const g of gems) { cx.fillStyle = g.big ? '#FF6FA3' : '#5CC8FF'; const s = g.big ? 8 : 5; cx.beginPath(); cx.moveTo(g.x, g.y - s); cx.lineTo(g.x + s * .7, g.y); cx.lineTo(g.x, g.y + s); cx.lineTo(g.x - s * .7, g.y); cx.fill(); }
+      for (const e of enemies) {
+        const wob = Math.sin(e.wob) * .08;
+        cx.save(); cx.translate(e.x, e.y); cx.scale((e.x < pl.x ? 1 : -1) * (1 + wob), 1 - wob);
+        cx.fillStyle = 'rgba(0,0,0,.25)'; cx.beginPath(); cx.ellipse(0, e.r * .9, e.r * .8, e.r * .25, 0, 0, 7); cx.fill();
+        cx.fillStyle = e.hit > 0 ? '#fff' : e.col;
+        if (e.type === 'bat') { cx.beginPath(); cx.arc(0, 0, e.r * .7, 0, 7); cx.fill(); const f = Math.sin(e.wob * 2) * 6; cx.beginPath(); cx.moveTo(-4, -2); cx.lineTo(-e.r * 1.6, -8 + f); cx.lineTo(-e.r, 4); cx.fill(); cx.beginPath(); cx.moveTo(4, -2); cx.lineTo(e.r * 1.6, -8 + f); cx.lineTo(e.r, 4); cx.fill(); }
+        else { cx.beginPath(); cx.arc(0, 0, e.r, Math.PI, 0); cx.lineTo(e.r, e.r * .7); for (let i = 0; i < 3; i++) cx.lineTo(e.r - (i + .5) * e.r * 2 / 3, e.r * (i % 2 ? .7 : 1)); cx.lineTo(-e.r, e.r * .7); cx.fill(); }
+        cx.fillStyle = e.type === 'boss' ? '#FFD34D' : '#FFE2E2'; cx.beginPath(); cx.arc(e.r * .3, -e.r * .2, Math.max(2, e.r * .14), 0, 7); cx.arc(-e.r * .1, -e.r * .2, Math.max(2, e.r * .14), 0, 7); cx.fill();
+        cx.restore();
+        if (e.type === 'boss') { cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(e.x - 40, e.y - e.r - 16, 80, 6); cx.fillStyle = '#FF6FA3'; cx.fillRect(e.x - 40, e.y - e.r - 16, 80 * e.hp / e.max, 6); }
+      }
+      for (const b of bolts) { cx.fillStyle = '#FFE58A'; cx.beginPath(); cx.arc(b.x, b.y, 6, 0, 7); cx.fill(); cx.fillStyle = 'rgba(255,229,138,.35)'; cx.beginPath(); cx.arc(b.x - b.vx * .02, b.y - b.vy * .02, 5, 0, 7); cx.fill(); }
+      if (W8.orb.lv) { const n = 1 + W8.orb.lv, R = (70 + W8.orb.lv * 6) * pl.area; for (let i = 0; i < n; i++) { const a = W8.orb.t + i / n * Math.PI * 2, x = pl.x + Math.cos(a) * R, y = pl.y + Math.sin(a) * R; cx.fillStyle = '#E8E4FF'; cx.beginPath(); cx.arc(x, y, 11 * pl.area, 0, 7); cx.fill(); cx.fillStyle = '#B9AEFF'; cx.beginPath(); cx.arc(x + 3, y - 2, 8 * pl.area, 0, 7); cx.fill(); } }
+      for (const f of fx) {
+        if (f.k === 'slash') { cx.save(); cx.globalAlpha = f.t / .22; cx.fillStyle = '#fff'; cx.beginPath(); cx.ellipse(f.x, f.y, f.w / 2, f.h / 2 * (f.t / .22), 0, 0, 7); cx.fill(); cx.restore(); }
+        if (f.k === 'zap') { cx.strokeStyle = `rgba(190,230,255,${f.t * 4})`; cx.lineWidth = 4; cx.beginPath(); let x = f.x, y = f.y - 400; cx.moveTo(x, y); while (y < f.y) { y += 40; x = f.x + DC.rand(-18, 18); cx.lineTo(x, y); } cx.stroke(); cx.fillStyle = `rgba(190,230,255,${f.t * 2})`; cx.beginPath(); cx.arc(f.x, f.y, 50 * pl.area, 0, 7); cx.fill(); }
+      }
+      // player
+      if (!(pl.inv > 0 && Math.sin(time * 40) > 0)) {
+        cx.save(); cx.translate(pl.x, pl.y); cx.scale(pl.face, 1);
+        cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.ellipse(0, 16, 14, 5, 0, 0, 7); cx.fill();
+        cx.fillStyle = '#3B1F5E'; cx.beginPath(); cx.moveTo(-15, 14); cx.lineTo(-11, -10); cx.lineTo(11, -10); cx.lineTo(15, 14); cx.fill();
+        cx.fillStyle = '#FF6FA3'; cx.beginPath(); cx.moveTo(-11, -10); cx.lineTo(-6, 12); cx.lineTo(6, 12); cx.lineTo(11, -10); cx.fill();
+        cx.fillStyle = '#FFE0C8'; cx.beginPath(); cx.arc(0, -14, 10, 0, 7); cx.fill();
+        cx.fillStyle = '#1A1030'; cx.beginPath(); cx.arc(0, -18, 11, Math.PI, 0); cx.fill();
+        cx.fillStyle = '#2A1630'; cx.fillRect(2, -15, 3, 4); cx.fillRect(-4, -15, 3, 4);
+        cx.restore();
+      }
+      cx.restore();
+      P.draw(cx);
+      // HUD
+      cx.fillStyle = 'rgba(0,0,0,.45)'; cx.fillRect(0, 0, W, 14); cx.fillStyle = '#5CC8FF'; cx.fillRect(0, 0, W * Math.min(1, xp / need), 14);
+      cx.fillStyle = '#fff'; cx.font = '700 12px Fredoka, system-ui'; cx.textAlign = 'right'; cx.textBaseline = 'middle'; cx.fillText(`LV ${lvl}`, W - 8, 7);
+      cx.textAlign = 'center'; cx.font = '700 26px Fredoka, system-ui'; const left = Math.max(0, WIN - time); cx.fillText(`${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, W / 2, 38);
+      cx.textAlign = 'left'; cx.font = '600 16px Fredoka, system-ui'; cx.fillText(`💀 ${kills}`, 14, 34);
+      cx.fillStyle = 'rgba(0,0,0,.5)'; DC.rr(cx, 14, 48, 160, 12, 6); cx.fill(); cx.fillStyle = pl.hp / pl.max < .3 ? '#FF5D73' : '#5EE07A'; DC.rr(cx, 14, 48, 160 * Math.max(0, pl.hp / pl.max), 12, 6); cx.fill();
+      let wx = 14; for (const w of Object.values(W8)) if (w.lv) { cx.font = '18px system-ui'; cx.fillText(w.i, wx, 80); cx.font = '700 11px Fredoka'; cx.fillStyle = '#FFD34D'; cx.fillText(w.lv, wx + 20, 86); cx.fillStyle = '#fff'; wx += 38; }
+      if (chestHint) { cx.textAlign = 'center'; cx.font = '700 28px Fredoka, system-ui'; cx.fillStyle = '#FF6FA3'; cx.globalAlpha = Math.min(1, chestHint); cx.fillText('A BIG ONE IS COMING', W / 2, 110); cx.globalAlpha = 1; }
+      if (joy) { cx.strokeStyle = 'rgba(255,255,255,.3)'; cx.lineWidth = 3; cx.beginPath(); cx.arc(joy.ox, joy.oy, 50, 0, 7); cx.stroke(); cx.fillStyle = 'rgba(255,255,255,.35)'; const dx = joy.x - joy.ox, dy = joy.y - joy.oy, l = Math.min(50, Math.hypot(dx, dy)), a = Math.atan2(dy, dx); cx.beginPath(); cx.arc(joy.ox + Math.cos(a) * l, joy.oy + Math.sin(a) * l, 20, 0, 7); cx.fill(); }
+      if (time < 4 && !choosing) { cx.textAlign = 'center'; cx.font = '600 20px Fredoka, system-ui'; cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillText('Move: WASD / arrows · drag on phone. Weapons fire by themselves.', W / 2, H - 40); }
+      if (choosing) {
+        cx.fillStyle = 'rgba(10,6,24,.75)'; cx.fillRect(0, 0, W, H);
+        cx.textAlign = 'center'; cx.fillStyle = '#FFD34D'; cx.font = '700 36px Fredoka, system-ui'; cx.fillText(`LEVEL ${lvl}!`, W / 2, 110); cx.fillStyle = '#fff'; cx.font = '500 17px Fredoka, system-ui'; cx.fillText('Pick an upgrade (tap or press 1 / 2 / 3)', W / 2, 142);
+        choosing.opts.forEach((o, i) => {
+          const c = choosing.cards[i], k = Math.min(1, choosing.t * 4 - i * .3), y = c.y + (1 - Math.max(0, k)) * 40;
+          cx.globalAlpha = Math.max(0, k); cx.fillStyle = '#2A1F55'; DC.rr(cx, c.x, y, c.w, c.h, 20); cx.fill(); cx.strokeStyle = o.tag === 'NEW' ? '#5EE07A' : o.tag === 'UPGRADE' ? '#FFD34D' : '#5CC8FF'; cx.lineWidth = 3; DC.rr(cx, c.x, y, c.w, c.h, 20); cx.stroke();
+          cx.font = '56px system-ui'; cx.fillText(o.i, c.x + c.w / 2, y + 66);
+          cx.fillStyle = cx.strokeStyle; cx.font = '700 13px Fredoka, system-ui'; cx.fillText(o.tag, c.x + c.w / 2, y + 116);
+          cx.fillStyle = '#fff'; cx.font = '700 21px Fredoka, system-ui'; cx.fillText(o.n, c.x + c.w / 2, y + 144);
+          cx.fillStyle = '#C9BEF0'; cx.font = '500 15px Fredoka, system-ui'; const words = o.d.split(' '); let line = '', ly = y + 172; for (const w of words) { if (cx.measureText(line + w).width > c.w - 30) { cx.fillText(line, c.x + c.w / 2, ly); ly += 19; line = ''; } line += w + ' '; } cx.fillText(line, c.x + c.w / 2, ly);
+          cx.fillStyle = 'rgba(255,255,255,.4)'; cx.font = '700 14px Fredoka'; cx.fillText(i + 1, c.x + c.w / 2, y + c.h - 14);
+          cx.globalAlpha = 1;
+        });
+      }
+    });
+  }
+});
+
+/* ===== 41 Garden Guard (inspired by lane-defence plant games) ===== */
+DC.register({
+  id: 'gardenguard', wide: true, cat: 'puzzle', isNew: true, name: 'Garden Guard', emoji: '🌻', color: '#8BD45A', tag: 'Plant a defence vs slimes',
+  how: 'Tap a seed card, then tap a tile to plant it. Sunblooms make ☀️ sun, tap the sun to collect it. Shooters, walls and peppers stop the slimes. If a slime reaches your house twice in a lane, game over.',
+  create(api) {
+    const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#4E8F3A' }), P = api.P, S = DC.sfx;
+    const ROWS = 5, COLS = 9, CW = 84, CH = 84, GX = 150, GY = 104;
+    const PL = [
+      { id: 'sun', n: 'Sunbloom', i: '🌻', cost: 50, hp: 60, cd: 6 },
+      { id: 'shoot', n: 'Pea Pod', i: '🌱', cost: 100, hp: 60, cd: 6 },
+      { id: 'wall', n: 'Rock Bud', i: '🪨', cost: 50, hp: 450, cd: 18 },
+      { id: 'frost', n: 'Frost Pod', i: '❄️', cost: 150, hp: 60, cd: 10 },
+      { id: 'twin', n: 'Twin Pod', i: '🌿', cost: 200, hp: 70, cd: 12 },
+      { id: 'pepper', n: 'Pop Pepper', i: '🌶️', cost: 125, hp: 999, cd: 30 },
+    ];
+    let sun = 150, grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null)), slimes = [], peas = [], suns = [], sel = null, shovel = false, cds = {}, wave = 0, waveT = 14, toSpawn = [], spawnT = 0, kills = 0, mowers = Array(ROWS).fill(true), over = false, t = 0, skyT = 6, banner = null;
+    PL.forEach(p => cds[p.id] = 0);
+    const cellAt = (x, y) => { const c = Math.floor((x - GX) / CW), r = Math.floor((y - GY) / CH); return r >= 0 && r < ROWS && c >= 0 && c < COLS ? { r, c } : null; };
+    function startWave() {
+      wave++; const n = 3 + Math.floor(wave * 2.2); toSpawn = [];
+      for (let i = 0; i < n; i++) { const r = Math.random(); toSpawn.push(wave > 5 && r < .12 ? 'big' : wave > 3 && r < .3 ? 'fast' : wave > 1 && r < .55 ? 'cone' : 'basic'); }
+      if (wave % 4 === 0) toSpawn.push('big', 'big');
+      spawnT = 1; banner = { txt: wave % 4 === 0 ? `BIG WAVE ${wave}!` : `Wave ${wave}`, t: 2 }; S.ding(.8);
+    }
+    function spawnSlime(k) {
+      const D = { basic: { hp: 100, spd: 18, col: '#9B6BFF', dmg: 20 }, cone: { hp: 260, spd: 18, col: '#FF8A4C', dmg: 20 }, fast: { hp: 90, spd: 38, col: '#5CC8FF', dmg: 20 }, big: { hp: 900, spd: 12, col: '#FF5D73', dmg: 60 } }[k];
+      const hpS = 1 + wave * .06;
+      slimes.push({ k, ...D, hp: D.hp * hpS, max: D.hp * hpS, r: DC.randi(0, ROWS - 1), x: W + 30, slow: 0, eat: null, hit: 0, wob: Math.random() * 6 });
+    }
+    api.on(cv, 'pointerdown', e => {
+      e.preventDefault(); if (over) return; const p = pt(e);
+      for (const s of suns) if (!s.got && Math.hypot(p.x - s.x, p.y - s.y) < 34) { collect(s); return; }
+      // seed bar
+      if (p.y < 92) {
+        PL.forEach((pl, i) => { const x = 12 + i * 86; if (p.x > x && p.x < x + 80) { if (sun >= pl.cost && cds[pl.id] <= 0) { sel = sel === pl.id ? null : pl.id; shovel = false; S.click(1.2); } else S.buzz(); } });
+        if (p.x > W - 92) { shovel = !shovel; sel = null; S.click(.9); }
+        return;
+      }
+      const c = cellAt(p.x, p.y); if (!c) return;
+      if (shovel) { if (grid[c.r][c.c]) { grid[c.r][c.c] = null; S.squish(1.3); P.burst(GX + c.c * CW + CW / 2, GY + c.r * CH + CH / 2, '#8B5A3C', 10, 160); } shovel = false; return; }
+      if (sel && !grid[c.r][c.c]) {
+        const d = PL.find(x => x.id === sel); sun -= d.cost; cds[sel] = d.cd;
+        grid[c.r][c.c] = { id: sel, hp: d.hp, max: d.hp, t: sel === 'sun' ? 5 : 0, fuse: sel === 'pepper' ? 1 : 0, sq: 1 };
+        S.squish(1.6); S.pop(1.2); P.burst(GX + c.c * CW + CW / 2, GY + c.r * CH + CH * .7, '#6B4A2A', 10, 140, { kind: 'sq', size: 4 });
+        sel = null;
+      }
+    });
+    api.on(window, 'keydown', e => { const n = +e.key; if (n >= 1 && n <= PL.length) { const pl = PL[n - 1]; if (sun >= pl.cost && cds[pl.id] <= 0) { sel = pl.id; shovel = false; S.click(1.2); } } if (e.code === 'KeyS') { shovel = !shovel; sel = null; } if (e.code === 'Escape') { sel = null; shovel = false; } });
+    function collect(s) { s.got = true; sun += s.v; S.coin(1.4); P.text(s.x, s.y, '+' + s.v, '#FFD34D', 20); }
+    function addSun(x, y, v = 25, fall) { suns.push({ x, y, ty: fall ? DC.rand(GY + 20, GY + ROWS * CH - 20) : y + 20, v, t: 0, fall }); }
+    api.loop((dt, now) => {
+      t += dt;
+      if (!over) {
+        for (const k in cds) cds[k] = Math.max(0, cds[k] - dt);
+        skyT -= dt; if (skyT <= 0) { skyT = DC.rand(7, 11); addSun(DC.rand(GX + 30, GX + COLS * CW - 30), -20, 25, true); }
+        if (!toSpawn.length && !slimes.length) { waveT -= dt; if (waveT <= 0) { startWave(); waveT = 8; } }
+        if (toSpawn.length) { spawnT -= dt; if (spawnT <= 0) { spawnSlime(toSpawn.shift()); spawnT = Math.max(1.2, 6 - wave * .35) * DC.rand(.6, 1.3); } }
+        // plants
+        for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+          const p = grid[r][c]; if (!p) continue; p.sq = Math.max(0, p.sq - dt * 3);
+          const x = GX + c * CW + CW / 2, y = GY + r * CH + CH / 2;
+          const ahead = slimes.some(s => s.r === r && s.x > x - 10 && s.x < W);
+          if (p.id === 'sun') { p.t -= dt; if (p.t <= 0) { p.t = 14; addSun(x + 14, y - 10, 25); p.sq = 1; S.ding(1.6); } }
+          if ((p.id === 'shoot' || p.id === 'frost' || p.id === 'twin') && ahead) { p.t -= dt; if (p.t <= 0) { p.t = 1.4; p.sq = .6; peas.push({ r, x: x + 20, y: y - 12, frost: p.id === 'frost' }); if (p.id === 'twin') api.after(180, () => peas.push({ r, x: x + 20, y: y - 12 })); S.pop(2); } }
+          if (p.id === 'pepper') { p.fuse -= dt; if (p.fuse <= 0) { grid[r][c] = null; S.bigpop(.6); S.thud(.7); api.shake(12); P.burst(x, y, ['#FF5D73', '#FF8A4C', '#FFD34D'], 50, 380); for (const s of slimes) if (Math.abs(s.r - r) <= 1 && Math.abs(s.x - x) < CW * 1.6) { s.hp -= 1800; s.hit = .2; } } }
+        }
+        for (const pe of peas) {
+          pe.x += 420 * dt;
+          for (const s of slimes) if (s.r === pe.r && s.hp > 0 && Math.abs(s.x - pe.x) < 22) { s.hp -= 20; s.hit = .1; if (pe.frost) s.slow = 3; pe.gone = true; S.squish(2 + Math.random() * .4); P.burst(pe.x, pe.y, pe.frost ? '#BDE8FF' : '#8BE06A', 5, 100, { size: 3, life: .3 }); break; }
+          if (pe.x > W + 20) pe.gone = true;
+        }
+        peas = peas.filter(p => !p.gone);
+        for (const s of slimes) {
+          s.hit = Math.max(0, s.hit - dt); s.slow = Math.max(0, s.slow - dt); s.wob += dt * (s.slow ? 3 : 6);
+          if (s.hp <= 0) { if (!s.dead) { s.dead = true; kills++; api.score(kills * 10 + (wave - 1) * 50); S.pop(.7); P.burst(s.x, GY + s.r * CH + CH / 2, s.col, 18, 220, { kind: 'blob' }); if (Math.random() < .2) addSun(s.x, GY + s.r * CH + 20, 25); } continue; }
+          const c = Math.floor((s.x - 20 - GX) / CW), pl = c >= 0 && c < COLS ? grid[s.r][c] : null;
+          if (pl && pl.id !== 'pepper' && s.x - 20 < GX + c * CW + CW * .8) { pl.hp -= s.dmg * dt * (s.slow ? .5 : 1); if (Math.random() < dt * 3) S.squish(1.8); if (pl.hp <= 0) { grid[s.r][c] = null; S.thud(1); } }
+          else s.x -= s.spd * (s.slow ? .5 : 1) * dt;
+          if (s.x < GX - 20) {
+            if (mowers[s.r]) { mowers[s.r] = 'go'; S.whoosh(.8); S.zap(.5); for (const o of slimes) if (o.r === s.r) o.hp = 0; mowers[s.r] = { x: GX - 50, r: s.r }; }
+            else if (!over) { over = true; S.lose(); api.shake(14); api.after(1200, () => api.end(kills * 10 + (wave - 1) * 50, { title: 'The slimes got in!', msg: `Held out ${wave} waves · ${kills} slimes popped` })); }
+          }
+        }
+        slimes = slimes.filter(s => !s.dead);
+        for (let r = 0; r < ROWS; r++) { const m = mowers[r]; if (m && typeof m === 'object') { m.x += 600 * dt; if (m.x > W + 60) mowers[r] = false; } }
+        for (const s of suns) { s.t += dt; if (s.fall) s.y = Math.min(s.ty, s.y + 80 * dt); else s.y = DC.lerp(s.y, s.ty, dt * 3); if (s.t > 9 && !s.got) { s.x = DC.lerp(s.x, 60, dt * 4); s.y = DC.lerp(s.y, 46, dt * 4); if (s.t > 10) collect(s); } }
+        suns = suns.filter(s => !s.got);
+      }
+      if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
+      P.update(dt);
+      // ---- draw ----
+      cx.save(); api.applyShake(cx, dt);
+      cx.fillStyle = '#4E8F3A'; cx.fillRect(-10, -10, W + 20, H + 20);
+      // house
+      cx.fillStyle = '#C98A55'; cx.fillRect(0, GY - 10, GX - 60, ROWS * CH + 20); cx.fillStyle = '#A86B3C'; for (let y = GY; y < GY + ROWS * CH; y += 18) cx.fillRect(0, y, GX - 60, 3);
+      cx.fillStyle = '#FF6FA3'; cx.beginPath(); cx.moveTo(-10, GY - 10); cx.lineTo(GX - 50, GY - 10); cx.lineTo(GX - 50, GY + ROWS * CH + 10); cx.lineTo(-10, GY + ROWS * CH + 10); cx.globalAlpha = .0; cx.fill(); cx.globalAlpha = 1;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { cx.fillStyle = (r + c) % 2 ? '#7CC456' : '#8BD45A'; cx.fillRect(GX + c * CW, GY + r * CH, CW, CH); }
+      cx.fillStyle = 'rgba(0,0,0,.08)'; cx.fillRect(GX, GY + ROWS * CH, COLS * CW, 6);
+      // hover target
+      for (let r = 0; r < ROWS; r++) { const m = mowers[r]; const x = typeof m === 'object' && m ? m.x : GX - 44; if (m) { cx.font = '34px system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('🛒', x, GY + r * CH + CH / 2); } }
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const p = grid[r][c]; if (!p) continue; const x = GX + c * CW + CW / 2, y = GY + r * CH + CH / 2, d = PL.find(q => q.id === p.id);
+        cx.fillStyle = 'rgba(0,0,0,.18)'; cx.beginPath(); cx.ellipse(x, y + 28, 26, 7, 0, 0, 7); cx.fill();
+        const s = 1 + p.sq * .15 + (p.id === 'pepper' ? (1 - p.fuse) * .4 + Math.sin(t * 40) * .05 : Math.sin(t * 3 + c) * .03);
+        cx.save(); cx.translate(x, y + 26); cx.scale(s, 2 - s); cx.font = '50px system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'bottom'; cx.fillText(d.i, 0, 6); cx.restore();
+        if (p.hp < p.max && p.id !== 'pepper') { cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(x - 24, y + 34, 48, 5); cx.fillStyle = '#5EE07A'; cx.fillRect(x - 24, y + 34, 48 * p.hp / p.max, 5); }
+      }
+      for (const pe of peas) { cx.fillStyle = pe.frost ? '#BDE8FF' : '#7BD448'; cx.beginPath(); cx.arc(pe.x, pe.y, 9, 0, 7); cx.fill(); cx.fillStyle = 'rgba(255,255,255,.5)'; cx.beginPath(); cx.arc(pe.x - 3, pe.y - 3, 3, 0, 7); cx.fill(); }
+      for (const s of slimes.slice().sort((a, b) => a.r - b.r)) {
+        const y = GY + s.r * CH + CH / 2 + 10, sz = s.k === 'big' ? 38 : s.k === 'fast' ? 22 : 28, w = Math.sin(s.wob) * .1;
+        cx.save(); cx.translate(s.x, y + sz * .6); cx.scale(1 + w, 1 - w);
+        cx.fillStyle = 'rgba(0,0,0,.2)'; cx.beginPath(); cx.ellipse(0, 2, sz, sz * .25, 0, 0, 7); cx.fill();
+        cx.fillStyle = s.hit > 0 ? '#fff' : s.slow ? '#A9D8FF' : s.col; cx.beginPath(); cx.moveTo(-sz, 0); cx.bezierCurveTo(-sz, -sz * 1.6, sz, -sz * 1.6, sz, 0); cx.closePath(); cx.fill();
+        cx.fillStyle = 'rgba(255,255,255,.35)'; cx.beginPath(); cx.ellipse(-sz * .35, -sz * .8, sz * .25, sz * .14, -.6, 0, 7); cx.fill();
+        cx.fillStyle = '#1A1030'; cx.beginPath(); cx.arc(-sz * .38, -sz * .55, sz * .12, 0, 7); cx.arc(sz * .05, -sz * .55, sz * .12, 0, 7); cx.fill();
+        if (s.k === 'cone') { cx.fillStyle = '#FF8A4C'; cx.beginPath(); cx.moveTo(-sz * .5, -sz * 1.05); cx.lineTo(0, -sz * 2); cx.lineTo(sz * .5, -sz * 1.05); cx.fill(); cx.fillStyle = '#fff'; cx.fillRect(-sz * .32, -sz * 1.4, sz * .64, 4); }
+        cx.restore();
+      }
+      for (const s of suns) { const r = 22 + Math.sin(s.t * 4) * 2; cx.fillStyle = 'rgba(255,211,77,.35)'; cx.beginPath(); cx.arc(s.x, s.y, r + 8, 0, 7); cx.fill(); cx.save(); cx.translate(s.x, s.y); cx.rotate(s.t); cx.fillStyle = '#FFB020'; for (let i = 0; i < 8; i++) { cx.rotate(Math.PI / 4); cx.beginPath(); cx.moveTo(0, -r - 4); cx.lineTo(5, -r + 6); cx.lineTo(-5, -r + 6); cx.fill(); } cx.restore(); cx.fillStyle = '#FFD34D'; cx.beginPath(); cx.arc(s.x, s.y, r - 4, 0, 7); cx.fill(); }
+      P.draw(cx);
+      // seed bar
+      cx.fillStyle = 'rgba(40,24,10,.75)'; DC.rr(cx, 4, 4, PL.length * 86 + 14, 86, 14); cx.fill();
+      PL.forEach((pl, i) => {
+        const x = 12 + i * 86, ok = sun >= pl.cost && cds[pl.id] <= 0, on = sel === pl.id;
+        cx.fillStyle = on ? '#FFD34D' : ok ? '#F4E3C1' : '#9C8F7A'; DC.rr(cx, x, 10, 80, 74, 10); cx.fill();
+        cx.font = '34px system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.globalAlpha = ok ? 1 : .45; cx.fillText(pl.i, x + 40, 38); cx.globalAlpha = 1;
+        cx.fillStyle = '#3B2400'; cx.font = '700 14px Fredoka, system-ui'; cx.fillText(`☀ ${pl.cost}`, x + 40, 72);
+        if (cds[pl.id] > 0) { cx.fillStyle = 'rgba(0,0,0,.45)'; DC.rr(cx, x, 10, 80, 74 * cds[pl.id] / pl.cd, 10); cx.fill(); }
+        cx.fillStyle = 'rgba(0,0,0,.35)'; cx.font = '700 11px Fredoka'; cx.fillText(i + 1, x + 9, 20);
+      });
+      cx.fillStyle = 'rgba(40,24,10,.75)'; DC.rr(cx, PL.length * 86 + 26, 4, 120, 86, 14); cx.fill();
+      cx.font = '30px system-ui'; cx.fillText('☀️', PL.length * 86 + 56, 46); cx.fillStyle = '#FFD34D'; cx.font = '700 28px Fredoka, system-ui'; cx.textAlign = 'left'; cx.fillText(sun, PL.length * 86 + 74, 48);
+      cx.textAlign = 'center'; cx.fillStyle = shovel ? '#FFD34D' : 'rgba(40,24,10,.75)'; DC.rr(cx, W - 92, 4, 86, 86, 14); cx.fill(); cx.font = '40px system-ui'; cx.fillText('⛏️', W - 49, 47);
+      cx.fillStyle = '#fff'; cx.font = '700 18px Fredoka, system-ui'; cx.textAlign = 'right'; cx.fillText(wave ? `Wave ${wave}` : `First wave in ${Math.ceil(waveT)}`, W - 104, 26); cx.fillText(`💀 ${kills}`, W - 104, 54);
+      if (banner) { cx.textAlign = 'center'; cx.font = '700 46px Fredoka, system-ui'; cx.lineWidth = 8; cx.strokeStyle = 'rgba(0,0,0,.5)'; cx.globalAlpha = Math.min(1, banner.t * 2); cx.strokeText(banner.txt, W / 2, H / 2); cx.fillStyle = '#FFD34D'; cx.fillText(banner.txt, W / 2, H / 2); cx.globalAlpha = 1; }
+      if (sel || shovel) { cx.textAlign = 'center'; cx.font = '600 16px Fredoka, system-ui'; cx.fillStyle = '#fff'; cx.fillText(shovel ? 'Tap a plant to dig it up' : 'Tap a tile to plant', W / 2, H - 14); }
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 42 Five Letters (inspired by daily five-letter word guessing games) ===== */
+DC.register({
+  id: 'fiveletters', cat: 'puzzle', isNew: true, name: 'Five Letters', emoji: '🟩', color: '#6BCB77', tag: 'Guess the word in 6 tries',
+  how: 'Type a 5-letter word and press Enter. Green = right letter, right spot. Yellow = in the word, wrong spot. Grey = not in it. Solve words in a row to build a streak; fewer guesses = more points.',
+  create(api) {
+    const ANS = 'about above actor adapt admit adult after again agent agree ahead alarm album alert alien alive allow alone along angel anger angle angry apple apply arena argue arise array arrow aside asset audio avoid award aware awful bacon badge baker basic beach beard beast begin being below bench berry birth black blade blame blank blast blaze blend bless blind block bloom blown board boost booth brain brake brand brave bread break brick bride brief bring broad brown brush buddy build bunch burst buyer cabin cable camel candy cargo carry catch cause chain chair chalk charm chart chase cheap check cheek cheer chess chest chief child chill choir chunk civic claim class clean clear clerk click cliff climb clock close cloud coach coast cocoa color comet comic coral couch could count court cover crack craft crane crash crawl crazy cream crisp cross crowd crown crumb crush curve cycle daily dance dealt death debut delay delta dense depth diary dizzy dodge donut doubt dough draft drain drama drawn dream dress dried drift drink drive eager eagle early earth eight elbow elder empty enjoy enter entry equal error event every exact exist extra fable faint fairy faith false fancy feast fence ferry fever fiber field fifth fifty fight final flame flash fleet float flock flood floor flour fluid flute focus force forge forth found frame fresh front frost fruit funny ghost giant given glass globe glory glove grace grade grain grand grant grape grass great green greet grill group guard guess guest guide habit happy harsh heart heavy hedge hello hobby honey honor horse hotel house human humor ideal image index inner input issue ivory jelly jewel joint jolly judge juice knife knock label laser later laugh layer learn lemon level light limit linen liver lodge logic loose lucky lunch magic major maker mango maple march match mayor medal metal meter might minor mixer model money month moral motor mount mouse mouth movie music naval nerve never night ninja noble noise north novel nurse ocean offer often olive onion opera orbit order other otter outer owner paint panda panel paper party pasta patch peace peach pearl penny phone photo piano piece pilot pinch pixel pizza place plain plane plant plate plaza point polar porch pouch power press price pride prime print prize proof proud pulse punch puppy queen quest quick quiet quilt quite radar radio raise rally ranch range rapid raven reach react ready realm relax reply rhyme rider ridge rifle right rival river roast robin robot rocky round route royal rugby ruler rural salad sauce scale scarf scene scone scope score scout sense serve seven shade shake shape share shark sharp sheep sheet shelf shell shift shine shirt shock shore short shout sight silly skate skill skirt skull slate sleep slice slide slope smart smile smoke snack snake solar solid solve sound south space spare spark speak speed spell spend spice spike spine spoon sport spray squad stack staff stage stair stamp stand stare start state steam steel steep stick still stone store storm story stove straw strip study stuff style sugar suite sunny super swamp sweet swift swing sword table taste teach teeth thank theme thick thing think third thumb tiger title toast today token tooth topic torch total touch tough tower toxic track trade trail train treat trend trial tribe trick truck truly trunk trust truth tulip twist ultra uncle under unity until upper upset urban usual valid value vapor video vigor viral visit vital vivid vocal voice waste watch water whale wheat wheel where white whole world worry worth would wrist write yacht young youth zebra'.split(' '), GUESS = 'aaaahaaandaadmiaaltoaamiraaronaartiababaabackabadiabateabayaabbasabbeyabbieabbotabdelabdulabdurabellabhayabhorabideabiesabledabnerabneyabodeabootabortaboutaboveabramabreuabujaabuseabutsabuzzabyssaccelaccesaccoraccraacctsachedachesacidsackeracornacresacridactedactinactivactonactoracuraacuteadageadairadamaadamsadanaadaniadaptaddedadderaddieaddisaddonadelaadeleadeptadieuadinaadiosaditiadlaiadleradminadmitadnanadobeadoboadolfadoptadoraadoreadornadriaadultadvilaedesaegisaegonaeonsaerieaesopaetnaafaikaffixafireafootaforeafoulafrinafteraftonafzalagainagapeagataagateagaveagentagersaggeraggieaggroagileagingaglowagnesagnewagonyagoraagreeagronaguasagungahahaaheadahernahhhhahmadahmedahmetaholdahoraahramahrarahsanaidanaidedaidenaidesaightaiimsaikenailesailsaaimedaimeeaingeaioliaipacairedairesaishaaisleajayiajithajmalajmerakagiakaliakaneakariakashakbarakeemakersakhilakibaakikoakiraakitaakmalakramakronakselakumaalabaalainalamoalanaalansalarmalbanalbeealbiealbinalbumalbusalcanalcoaaldenalderaldonaleckaleksalenaalenealephalertalexaalexialfiealgaealgalalgeraliasalibialicealienalignalikealinaalinealisaalitoalivealiyaalkylallahallanallayallenallerallesalleyallezallieallinallisalloaallotallowalloyallynaloftalohaaloisalolaalonealongaloofaloudalpesalphaalsopaltafaltaialtaralteralthoaltonaltosaltusalumsalvesalvinalwayalwynamadoamanaamaniamanoamaraamareamariamaroamashamassamatoamayaamazeamberambitambleamboyameenameeramellamendameriameryamgenamiciamicoamidaamideamigaamigoaminaamineaminoaminuamiraamiriamishamissamityamjadammanammarammonamongamoreamoryamourampedampleamplyamritamuseamwayanaisanandanayaanbaranderandesandieandorandraandreandroanentangelangerangieangleangloangryangstangusanhuianikaanimaanimeanionaniseanishanitaanjemanjouankerankitankleannanannasannesannexannieannoyannulannumanodeanovaansaranselansonantarantesanticantisantonantsyanttianvilanwaranzacanzioaoifeaortaapaceapartaphexaphidaphisapneaappelappleapplyaprilapronaptlyaqabaarabiarabsarakiarasharborarchyardenardorarealareasarenaarentarganargonargosargueargusarialarianariasaricaarielariesarimaarionariseariusarizaarjenarjunarkinarlenarlesarmanarmasarmedarmesarminarmorarndtarniearomaaroraarosearranarrasarrayarronarrowarrynarsedarsenarsesarsonartemartesarticartieartisartsyarturarubaarunaarvinarwenarxivaryanasadaasahiasamiasanaasanoasaphasariascapasciiascotaseanashbyashenasherashesashokashurasianasicsasideaskedaskewaskinaslamaslanaspcaaspenassadassamassayassedassesassetassisassocasterastinastonastorastraastroasukaasunaasuraaswanasyncatariatholathosatkinatlasatleeatlusatmanatmosatollatomsatoneatriaattarattenatticaubinaubryaudenaudioauditaudraaugeraughtaugieaugurauntsauntyauralaurasaurumautosautreautryauxinavailavantavastavertaveryavianavilaavivaavneravocaavoidavramavrilawacsawaitawakeawamiawardawareawashawaysawfulawokeawwwwaxialaxingaxiomaxlesaxonsayakoayalaayersaymanayresaytonazadiazeriazharaztecazureazusaazzambabakbabarbabbybabelbaberbabesbabysbachebacksbaconbadalbadenbaderbadgebadlybadoobadribaftabaganbagelbaggybaharbahiabaidubaierbailebailsbailybainsbairdbaitsbajajbajwabakarbakedbakerbakesbakribalanbalchbaldybalerbalesballaballsballybalmsbalmybaloobalorbalsabaltobambabambibancabancobandabandebandobandsbandybanffbangabangsbanjobanksbannabannubantabantubarakbaranbaratbarbabarbsbarcabardobardsbaredbaresbargebarksbarmybarnsbaronbarrabarrebarrybarthbartsbartybartzbasalbasedbaselbaserbasesbashabasicbasiebasilbasinbasisbaslebasrabassebassobastabastebastibatchbatedbatesbathebathsbatikbatonbatrabattsbattybatumbauerbaughbawdybayanbayerbayesbaynebayoubazarbballbeachbeadsbeadybeaksbealebeallbealsbeamsbeanebeanobeansbeardbearsbeastbeatabeatsbeatybeatzbeautbeauxbebopbeccabecksbeckybeebebeechbeefsbeefybeensbeepsbeersbeerybeetsbeforbeganbegatbegetbeggsbeginbegumbegunbehanbeharbeigebeingbeirabelaybelchbelenbeliebellabellebellibellobellsbellybelowbeltsbemisbenchbendabendsbendybenesbenetbengtbeninbenjibenjybennybentobenuebenzobereaberetbergeberghberkeberksberleberndbernebernsberraberrybertaberthberylbesetbestebestsbetasbetelbethebetisbetsybettabettebettsbettybevanbevelbevinbexarbeyerbezelbezosbhattbibbybiblebicepbiddybidenbidetbiffybiggsbightbiglybigotbiharbijoubikedbikerbikesbilalbilbobilesbilgebillabillsbillybimbobindibindsbingebingobinksbinkybinnsbiomebiotabirchbirdsbirdybirksbirlabirthbisonbiterbitesbitsybittybixbybjorkbjornblackbladeblainblairblakeblameblancblandblaneblankblareblaseblassblastblattblazebleakblechbleedbleepblendblessblestblickbligeblighblimpblindblingblinkblipsblissblitzbloatblobsblochblockblocsblogsbloisblokeblondbloodbloombloopbloorblotsblownblowsbluedbluerbluesblueybluffblumebluntblurbblursblurtblushbluthblythboardboarsboastboatsbobanbobbibobbyboccebodenbodesbodhibodieboehmboersboeufboganbogeyboggsboggybogieboglebogorboguebogusbogutboholbohunboilsboingboisebojanbokehbokepbolanbolesbolinbolsaboltsbolusbombabombsbonarbondibondsbonedbonerbonesboneybongobongsboninbonnebonnybonusboobsboobybooedbooksboomsbooneboonsbooshboostboothbootsbootyboozeboozyborasboratboraxboredborelborenborerboresborgoboricborisbornebornobornsboronboschboscobosombosonbossabossybotchbothabotoxboughboultboundbourgbournboutsbovisbowedbowelbowenbowerbowesbowiebowlsboxedboxerboxesboyceboyerboyesboyleboynebozakbracebrackbradybraffbragabraggbragsbraidbrainbrakebrandbrannbrantbrashbrassbratsbratzbraunbravabravebravobrawlbrawnbreadbreakbreambreckbredabreedbreenbreesbrentbrestbrettbrewsbrianbriarbribebricebrickbricsbridebriefbrienbrierbrillbrimsbrinebringbrinkbrinybrionbriskbritabritebritobritsbrittbroadbrockbrodybroilbrokebromobronnbronxbronybroodbrookbroombrothbrounbrownbrowsbrucebruinbrulebrunabrunibrunobrunsbruntbrushbrutebryanbrycebrynnbryonbskybbubbabublebuckobucksbuckybuddybudgebuellbuenabuenobuffsbuffybuggybuglebugsybuickbuildbuiltbukitbulbsbulgebulkybullabullibullsbullybulmabumpsbumpybuncebunchbundtbundybungabungebunksbunnybuntybuonabuonobuoysburbsburchburenburgeburghburkaburkeburksburlyburmaburneburnsburntburpsburqaburroburrsburrybursaburstbusanbusbybuschbusesbuseybushybussybustabustsbustybutchbuttebuttsbutylbuxombuyerbuyinbuzzybyersbylawbynesbynumbyrambyrdsbyrnebyronbytesbyungbywaycabalcabincablecaboscabotcacaocachecacticaddocaddycadetcadizcadrecafescaffecagedcagescageycainecairdcairncairocaiuscajoncajuncakedcakescalebcaleycalifcallacallecallscallycalmscalumcalvocalyxcamascamelcameocammycampocampscampycamrycamuscanbycandicandycanedcanescaniocaniscannacannycanoecanoncanstcantocantucapedcapelcapercapescapexcaponcappscappycapracapricapuacaratcarbocarbscardicardscaredcarercarescarewcarexcareycargocaribcariscarlacarlecarlicarlocarlycarnecarolcaroncarpecarrecarrycartacartecarticartscartycarvecarylcasascascacascocasedcasescaseycasiocaskscastecastscasuscatchcatercatescathycatoncattycaulkcausacausecavancavedcavescayceceasececilcedarcededcelebceliacellocellscelsoceltaceltscentocentscerescerrocertscesarcetteceutachacechacochafechaffchaimchainchairchakachalkchamachampchanachandchangchantchaoschapochapscharachardcharlcharmcharschartchasechasmchatschayacheapcheatcheckcheekcheepcheercheezchefschemochengcheolcherichertchesschestchevychewschewychiaochibachibichicachickchicochidechidichiefchienchikachildchilechilichillchimechimpchinachinechingchinnchinochinschioschipschirpchivechiyochloechockchocochoirchokecholacholochompchongchookchoonchopschordchorechosechotachowkchrischromchronchuanchubbchuckchugschukachulachumpchumschungchunkchurnchutechynaciaracidercielocigarcignaciliacillacinchcincocincycindycinnacintacircacirceciscocissycitedcitescitraciviccivilckingclackcladeclaesclaimclairclampclamsclangclankclansclappclapsclaraclareclarkclaroclaryclashclaspclassclaudclausclaveclawsclayscleanclearcleatcleefcleftcleggclerkcleveclickcliffcliftclimbclineclingclinkclintclipsclivecloakclockclogsclonecloseclothclotscloudcloutcloveclownclubscluckcluedcluesclumpclungclunkclunyclwydclydeclynecoachcoadycoalscoastcoatscobbscobolcobracocoacocoscodeccodedcodercodescodexcodoncoeurcoffscogancohancohencoilscoinscokedcokercokescolascolbycoldscolescoleycoliccolincollecolnecoloncolorcoltscolumcomancomascombecombicombocombscomercomescometcomeycomfycomiccomincommacommecommscompacompocompscomteconanconchcondecondicondoconesconeycongacongoconicconnyconorconstconteconticontrconusconvoconwycoochcookecookscoolscoonscoopscoordcoorscootecootscopedcopescoppacopracopsecoptscoralcoramcorbycordscordycoreacoredcorelcorescoreycorfucorgicorincorkscorkycornecornscornycorpocorpscorrecorrycorsacorsecorsicorsocortecorvocosbycosmocostacostscotescottacottocouchcoughcouldcountcoupecoupscourscourtcovencovercovescovetcoveycovidcowancowedcowencowercowescowiecoylecoynecrabbcrabscrackcraftcragscraiccraigcraincrampcranecrankcrapscrashcrasscratecravecrawlcrazecrazycreakcreamcreancreatcredocreedcreekcreelcreepcremacremecrepecreptcresscrestcretecrewecrewscribscrickcriedcriercriescrimecrimpcripscrispcrisscristcroakcroatcrocecrockcrocscroftcroixcrokecronecronkcronycrookcrooncropscrorecrosscroupcrowdcrowecrowncrowscrudecruelcrumbcrumpcrunkcrusecrushcrustcruzecryercryincryptcsirocubancubbycubedcubescubiccuckscuddycuetocuffscullsculpacultscumincunhacuococuomocupidcuppacurbscurdscuredcurescuriacuriecuriocurlscurlycurrycursecurvecurvycuscocushycuspscutchcutercutiecuttscuttycuzcocybercyclecyclocydiacyloncymrucyndicyniccynoncyrilcyruscystsczechdaccadachadaciadacredaddydaegudaeshdaffydafoedafuqdagondaigodailydairydaisydaiwadakardakindalaidalaldalamdalbydalekdalesdaleydaliadalitdalladallydamandamendamesdammedamondanbydancedancydandodandydanesdaniadankedankodannidannydansedanskdantedanzadaouddaraadarbydarcydareddarendaresdariadarindariodarkedarkodarladarpadarthdartsdaryadaryldashadateddatesdattadatukdatumdavaodaveydaviddaviedavindavisdavosdawesdawgsdawnsdayaldayandaynadaynedayumdazeddealsdealtdeanedeansdearsdearydeathdebbydebitdebradebtsdebugdebutdecafdecaldecaydeccadecksdecordecoydecrydeedsdeemsdeenadeepadeepsdeeredeersdeetsdeferdefoedefradegasdeglideigndeiondeismdeitydejandelaydelcodelftdelhideliadelladelledellodellsdelondelosdelphdeltadelvedemardemondemosdenbydenchdenimdenisdenizdennydenondensedentedentsdenysdepaydepotdepthdeptsderbyderekderonderrydesaidesdedesksdeterdetoxdeucedevandevasdeveldevildevindevoedevondevosdevrydewandewardeweydhabidhakadhonidialsdianadianediarydiceddiceydiddydidntdidstdiegodiehldietsdietzdigbydiggsdigitdignedijondikesdildodilipdilladillydilmadimasdimerdimesdimlydimondinahdinardineddinerdinesdingodingsdingydinkadinkydinosdiodediogodionedioufdiplodippydiracdirgedirksdirtydiscodiscsdisksditchditkadittodittyditzydivandivasdiveddiverdivesdivvydivyadiwandixiedixitdixondizzydjingdjinndmingdoanedobbsdobbydobiedobledocksdoddsdodgedodgydoersdoesndoggodoggydogmadoingdolandolbydolcedoleddolladollsdollydolordolphdomeddomesdommedomusdonaldondedonerdongsdonnadonnedonnydonordontedonutdoobydoodydookudoomsdoorsdoozydopeddopeydoraldorandorendoriadoricdorisdorksdorkydormsdornedoseddosesdoteddottydoubtdoucedoughdouladoumadourodousedoverdovesdoveydowdydoweldowerdownedownsdownydowrydoyendoyledozeddozendozerdracodraftdragodragsdraindrakedramadrangdrankdrawldrawndrawsdreaddreamdredddregsdressdrieddrierdriesdriftdrilldrinkdripsdrivedrogodroiddroitdrolldronedrooldroopdropsdrossdrovedrowndrugsdruiddrumsdrunkdrurydruzedryerdrylydslrsdualsduanedubaidubbodubeyducalduceyduchyducksduckyductsduddydudesduelsduetsduffydugandukesdulcedumasdumbodummydumpsdumpyduncedunesdunksdunnedunnodunstdunyaduomoduongdupedduperdupesdupredupuyduqueduraldurandurasdurchdurgadurindurstduskydustsdustydutchduttaduvalduvetdwarfdweebdwelldweltdwyerdyfeddyingdylandysondzekoeadieeaganeagereagleeakineameseamonearedearleearlsearlyearnseartheasedeaseleaseseasoneateneatereatineatoneavesebbedebertebolaebonyebookecchiechosecoleeconoeddieedemaedgaredgededgesedictedinaeditheditsedseledsonedwineerieeeveeeffieeffinefroneggedegretegyptehhhheibareigereighteilateinareinemeineneinereineseisenejectekitiekmanelanaelandelbowelcheeldareldeneldereldonelectelegyelenaelenielfinelgarelgineliaselihuelinaeliotelisaeliseeliteelizaelkinellenellerellieelliselmerelopeelricelroyelseselsieelsoneltoneludeelvenelveselvinelviselwayelwynelyseemacsemailembedemberembryemceeemdenemeliemergemeryemileemilyemitsemmetemmysemojiemoryemoteemptyenactendedenderendorendowenemaenemyengelenginengleenjoyennisennuienochenolaenrolenronensueenterentreentryenuffenuguenverenvoyeonniepcotepicsepochepoxyepsomepsonequalequipequuseraseerbilerectericaericherickerikaerisaernieernsterodeerrederrolerrorersteeruptervinerwineshereshopeskomesperesqueessaiessayessenessieestaresteeesterestesethanetheletherethicethnoethosethyletudeeugeneulereurosevadeevansevenseventeverseverteveryevianevictevilsevitaevokeewaldewartewellewingexactexaltexamsexcelexecsexertexileexistexitsexonsexpatexpelexposextolextraexudeexxoneyingeyriefaberfabiofablefabrefabryfacedfacesfacetfaciefactofactsfadedfaderfadesfafsafaganfaginfahadfaheyfahimfailsfaintfairefairsfairyfaithfakedfakerfakesfakirfalcofallsfalsefalunfamedfamerfancyfangsfannyfanonfantafarahfarajfarcefaredfaresfargofariafaridfarisfarmsfaroefarsifartsfastsfatahfatalfatedfatehfatesfatihfatmafatsofattyfatwafaucifaulkfaultfaunafaurefaustfavesfavorfavrefawadfawnsfaxedfaxesfayedfayrefazedfaziofearsfeastfeatsfecalfecesfederfedexfedorfeedsfeelsfeelyfeetsfeigefeignfeintfeistfelixfelizfellafellsfelonfemmefemurfencefendifenixfentyferalferiafermifernsferriferroferryfestafestsfetalfetchfetedfetidfetusfeudsfeuerfeverfewerffxivfiberfibrefibroficusfidelfidesfiefsfieldfiendfierifieryfifthfiftyfightfiledfilerfilesfiletfilipfillefillsfillyfilmsfilthfinalfinchfindsfinedfinerfinesfinisfinnafinnsfinrafionafiorefiorifiredfiresfirmafirmsfirstfirthfishyfiskefistsfitchfivedfiverfivesfixedfixerfixesfixinfizzyfjordfkingflackflaggflagsflailflairflakeflakyflameflankflapsflareflashflaskflatsflavaflawsfleasfleckfleesfleetfleshfleurflexiflickflierfliesflingflinnflintflipsflirtfloatflockfloesfloodfloorflopsfloraflossflourfloutflownflowsflowyfloydflufffluidflukeflumeflungflunkfluorflushfluteflybyflyerflyinflynnflyntfoalsfoamsfoamyfocalfocusfogelfoggyfoilsfoistfoldsfolesfoleyfolicfoliofolksfollyfondafondsfontefontsfoodsfoolsfootefootsfootyforanforayforcefordefordsforexforgeforgoforksformaformeformsforstforteforthfortsfortyforumforzafossafossefotosfouadfoulsfoundfountfoursfoustfowlefowlsfoxesfoyerfoylefrackfrailframefrancfrankfransfranzfraudfreakfredafredofreedfreerfreesfregefreonfrerefreshfretsfreudfreyafriarfrickfridafriedfrielfriesfrillfriskfristfrithfritofritzfrizzfrockfrodofrogsfromefrommfrondfrontfrootfroshfrostfrothfrownfrozefruitfryerfubarfuchsfudgefuegofuelsfuglyfuguefujiifullyfultzfumedfumesfundsfundyfungifunkefunkofunkyfunnyfuquafurorfurryfurstfurykfuscofusedfusesfussyfutonfuzzygabbagabbygablegabongaborgachagadotgaelsgaetagaetzgaffegagnegailygainsgainzgaiusgalasgalengalesgallegalligallogallsgallygamalgambagamedgamergamesgammagammygamutgandagandygangagangsganjaganongansuganttgantzgaramgaraygarbogardagardegarrygarthgarzagasesgasolgaspsgassygatedgatesgatorgatosgattigattogaudygaugegaulsgaultgauntgaurigaussgauzegauzygavangavelgavingayergaylegazedgazesgazzagcsesgearsgearygeassgeckogeeksgeekygeertgeesegeetagehrygeicogeistgekkogemmagenesgenetgeniegeniigenjigenkigennygenoagenregentegentsgenusgeoffgeorggerdagermsgerrigerrygettygetupgeyerghanaghanighatsghazighentghoseghoshghostghoulgiadagiantgibbsgibbygiddygiftsgiggsgiladgildagilesgillsgillygiltsgimligimmeginnyginzagioiagipsygirlsgirlygirthgitmogivengivergivesgivingizmoglaadglacegladeglandglansglareglassglazegleamgleanglebeglennglensglialglickglideglintglitzgloatglobegloboglockgloomgloryglossgloveglowsgluckgluedgluesgluonglynnglyphgmailgnatsgnomegoalsgoatsgodingodlygodotgoersgoethgoetzgogolgohangoinggoinsgolangoldagoldsgoldygolemgolgigollygombegomergomesgomezgonergongsgonnagonzogoochgoodegoodsgoodygooeygoofsgoofygoonsgoosegopalgoprogorangordagordogordygoredgorengorgegorkagorkygorsegotchgothagothsgottagottigotzegoudagougegoughgouldgourdgovangowangowdygowergownsgoyalgrabsgracegracogradegradogradsgradygraffgraftgrailgraingramagrammgramsgrandgrantgrapegraphgraspgrassgratagrategratzgravegravygraysgrazegreatgrebegrecogreedgreekgreengreergreetgregggreiggretagretegreysgricegridsgriefgrieggriergriffgriftgrigggrillgrimagrimegrimmgrimygrindgrinsgripegripsgristgritsgrizzgroangroddgroffgrohlgroingronkgroomgrootgropegrosegrossgrotegrothgroupgroutgrovegrowlgrowngrowsgrrrrgrubbgrubsgruelgruengruffgrumpgruntgrupoguageguangguanoguapoguardguavagucciguessguestguideguidoguildguileguiltguisegulaggulchgulengulesgullsgullygulpsgumbogumbygummigummygundygunnagunnyguppyguptagurpsgurusgustagustogustsgustygutsyguttaguyergwentgwynngypsygyrosgyrushaasehabenhaberhabibhabithacerhackshackyhadenhaderhadeshadidhadjihadnthafezhafizhaganhagarhagelhagenhagerhagiahaguehahaahahahhaidahaifahaighhaikuhailehailshairshairyhaitihajjihakanhakimhalakhalalhalashalenhalephaleshaleyhalimhallahallehallohallshaloshaltshalvehamadhamanhamashamdihamedhamelhamerhamidhammyhamonhamzahananhandahandihandshandyhaneshaneyhangshanifhankshankyhannahannehanoihansahantshanyuhanzohappyhaqueharamharanhardshardyharemharenharesharisharmsharpoharpsharpyharryharshhartehartshartzharunhasanhasnthastahastehastyhatchhatedhatemhaterhateshathahatinhattahauerhaulshaunthaupthausahautehavashavelhavenhaverhaveshavinhavnthavochavokhavrehaweshawkehawkshayaohayathaydnhayekhayeshaynehazelhazenheadsheadyhealdhealshealyheapsheardhearnhearsheartheathheatsheaveheavyhebdohebeiheberhechtheddahedgeheelsheftyhegelheianheideheidiheiglheineheinzheirsheisthelenhelgahelgeheliohelixhellahellehellohellshelmshelpshemelhemethenanhencehendoheninhennahennehennyhenrihenryheratherbsherdsheresherneherodheronheroshershhertshertzherveherzlhessehettyheuerheungheweshexesheyerhiatthickshideohideshiggshighshighthijabhikedhikerhikeshilalhildahildehillahillshillyhiluxhimymhinchhindihindshinduhineshingehintshipaahippohippyhiraihiramhiredhireshirshhirsihirsthissyhitchhiveshmmmmhmonghoanghoardhoarehoaryhobanhobbshobbyhobiehoboshocushodgehodorhoferhoffahoganhoguehoisthokeyholbyholdsholedholeshollahollyholmeholstholtzhomanhomedhomerhomeshomeyhomiehommehonanhondahondohonedhoneshoneyhonkshonkyhonorhoochhoodshoodyhoofshookehookshookyhoopshootshopedhopeshopinhoppehoppyhoranhordehornehornshornyhorryhorsehorsthortahorushoseahosedhoseshoshihosnihossahostshotchhotelhotlyhoughhoumahoundhourshousehovelhoverhowdyhoweshowiehowlshowtohoyerhoylehsiaohsiehhsienhsinghttpshuanghubbahubbyhubeihuberhuffshuffyhulkshullshulmehulsehumanhumeshumichumidhumorhumphhumpshumushunanhunchhunkshunkyhunnyhuntshurlshuronhurryhursthurtshuskshuskyhussyhutchhwanghyatthyderhydrahydrohyenahyeonhymanhymenhymnshyneshyoidhypedhyperhypnohythehyunghywelibakaibizaibroxibsenicahnicannicbmsiciciicingiconsidahoidealideasidentidgafidinaidiomidiotidleridlibidolsidrisidylliftariftttifyouiglooignisikedaiknowilanaileneilhamilhaniliaciliadiliumillusilonaimageimagoimamsimaniimbueimgurimpelimplyimraninabainaneinbevinboxincanincasincurindahinderindexindiaindicindieindioindraindusineosineptinertinferinforinfosinfraingeringleingotinigoinkedinlayinletinmaninnerinnesinnisinnitinoueinputinsafinsetinspoinstaintelinterintheintraintroinuitioniaionicipadsipodsipsosipsumiqbaliraniiraqiirateirenaireneirfanirinairishirkedironsironyirvinirwinisaacisaakisangishaqishiiisiahisingislamislayislesisletisleyislipisnerisolaissacisseiissueisuzuitaloitalyitchyitemsivanaivoryiwataiwobiizmirizumiizziejabaljabbajaberjabezjacekjackojacksjackyjacobjadedjadenjafarjaffajaffejagerjahanjailsjaimejainajainsjaishjakesjakobjakubjalaljalanjalenjaliljamaljamarjambajamesjameyjamiajamiejamiljammujammyjanesjanetjaneyjangojaniejanisjankojannajannejanosjanusjapanjaredjarodjasonjaunejauntjavadjavedjavidjawadjawedjaynejazzyjeansjebeljeepsjeersjeezyjeffsjehanjellojellyjemmajengajenksjennajennijennyjeongjerezjerksjerkyjerrijerryjerzyjessajessejessijessyjesusjeterjettajettyjeunejeweljewryjiangjibesjiffyjiggyjihadjilinjillyjimbojiminjimmyjinanjinksjinnyjitsujoanajoannjocksjodiejoffejohanjoharjohnsjohnyjohorjoinsjointjoistjokedjokerjokesjokeyjokicjoliejollajollyjoltsjonahjonasjonesjonjojonnyjonzejoolsjoongjoostjorahjordijordyjorgejorisjosefjosepjoseyjoshijosiejosipjoulejoursjoustjovanjoycejozefjstorjuanajubaljudahjudasjudeajudeojudgejudgyjuicejuicyjukesjulepjulesjuliajuliejuliojumbojumpsjumpyjungejuniejunkojunksjunkyjuntajurisjurorjussijustejustojutsujyotikaabakabhikabirkabulkaceykadenkaderkadirkadrikaedekafirkafkakagankahankahlokaijukainekaitokajalkakaokalamkalebkaleykalinkallekamalkamankamarkamelkamenkamilkamlakampfkamuikanankandakandikandykangakanjikannakantakantekantokanyekaorikaorukapilkappakapurkaramkarankaratkarelkarenkarimkarinkarlakarmakarnakarolkarookarstkartskarynkasaikasemkaseykashikasiakasimkateskateykathakathykatiakatiekatjakatsukatyakauaikavyakawaikawhikayakkaylakaynekazankazookazuokeanekeanukeatskebabkedahkeefekeelekeelskeelykeenekeepskegankegelkehoekeikokeirakeitakeithkeliskellikellskellykelsokemalkembakempekenaikenankendokenjikennakennykentakenyakenzokeoghkerenkernskerrikerrykeshaketchkeungkevankevinkeyedkeyeskeziakhadikhadrkhairkhakikhalikhanskhloekhmerkiarakickskiddokiddykielykierakildakileykillakillskilnskiloskiltskimbakimmykindakindskingskinkskinkykioskkiowakirankirbykirinkirkekirovkirtikiryukisankishikissykiteskittskittykiwiskizerklaasklangklaraklassklauskleinklerkklimtklineklingkloppkloseklossklotzkmartknackknappknavekneadkneedkneelkneesknellkneltknickknifeknitsknobsknockknollknopeknopfknorrknotsknottknownknowskoalakochikochskodakkogankohlikohlskolbekomenkondokongokookskookykoonskorankordakoreakorenkorpskorrakostakotorkovackozakkrabikrabskraftkrallkranzkratzkrauskrautkrazykrebskremekresskriegkrillkrisskristkrollkronakronekrooskrosskrsnakrullkrupakruppkrusekualakuangkudoskumarkunalkuniskunstkuntakurdskurskkurtakurtzkutchkuzmakvyatkwamekwangkwarakwongkylerkyliekyokokyotokyriekyunglabanlabellabialaborlacanlacedlaceslaceylackslacmaladenladlelaganlagerlaggylagoslaheylaikalailalainelainglairdlairslaitylakerlakeslakhslalitlallylalorlamarlamaslambolambslamerlamialampslanailancelancslandalandelandilandolandslandylaneslaneylangelankalankylannylanzalapellapislapselarchlargelargolargslarkslarnelarrylaruelarvalaserlasiklaskylasselassolastslatamlatchlaterlateslatexlathelatiflatinlattalattelaudalaudelaudslauerlaughlauralaurelaurilausdlavallavarlavaslaverlavinlaweslawnslaxmilayedlayerlayinlaylalaynelayuplazarlazerlaziolazloleachleadsleafsleafyleahyleakeleaksleakyleannleansleantleapsleaptlearnlearyleaseleashleastleavelebenlecheledgeleducleechleedsleeksleelaleenaleeryleftsleftylegallegerleggeleggylegialegitlegosleicaleighleilaleithlemanlemarlemaylemkelemmalemmelemmylemonlemurlendllendsleninlennylenoxlenselentzleonaleoneleongleonileperleroylesbolestelettslettyleunglevarleveelevellevenleverleveylevinlevislevonleweslewinlewislexielexislexusleylaleyteleyvalgbtilgbtqlhasalianalianeliangliarslibbylibelliberliborlibralibrelibrilibrolibyalichtlickslidarliddylidialiebeliegelienslieutliferlifesliftsligerlightligneliguelikedlikenlikeslikeylikudlilaclilialillelillilillylimanlimbolimbslimeslimitlimonlimoslimpslindalindelindolindtlindylinealinedlinenlinerlineslingolinkelinkslinkylinuslinuxlionslipidlippilippylislelissalistelistslisztliterliteslithelitlelitrelivedlivenliverliveslivialividlivinlivrelizzyllamallanolloydlmaoolmfaoloachloadsloamyloansloathlobbylobedlobesloboslocallochslockelockslocoslocumlocuslodgeloessloeweloewsloftsloftyloganlogarlogiclogieloginlogonlogosloguelohanloinsloirelollylolollomanlomaslomaxlondolonerloneylongolongslonnylonzolookslookyloomsloonaloongloonsloonyloopsloopylooselopeslopezloranloraslorcalordelordslordylorenlorielorinlorislornalornelorrelorryloserloseslosinlossylotsalottalottelottolotusloughlouielouislouselousylouthlovatlovedloverlovesloveylovielovinlowenlowerloweslowlylowryloyalluangluannlubinlucanlucasluccalucciluchalucholucialuciclucidlucielucioluckyluffylugarlugerluigiluisalujanlukaslukeslullslumenlumialumixlumpslumpylunarlunchlundylungelungslupinlupuslurchluredlureslurialuridlurielurkslustslustylutonluxorluzonlyalllycanlycralydialydonlyelllyinglyleslymanlymphlynchlyndalynnelyonslyriclysislysollytlemabelmabrymacanmacaomacaumacawmaceymachamachemachimachomachtmachumaconmacosmacromadammadanmaddymadeamadgemadhumadlymadoxmadremaedamaevemafiamaficmagdamageemagesmaggimagicmagikmagmamagnamagnimagogmagoomagusmahalmahanmahdimahermahonmaidamaidsmaiermailsmainemainsmaintmainzmaiormairemaizemajidmajinmajormakanmakermakesmakinmalakmalammalanmalaymalekmalesmaliamalicmalikmalinmallsmallymalmomaltamaltsmalusmamanmamasmambamambomametmamiemammamammymanasmancemandamandimandomandymanesmanetmangamangemangomaniamanicmanismanjumanlymannamannemannymanoamanojmanonmanormanosmansemantamantimanusmaorimapesmaplemaratmarcamarchmarcimarcomarcymardimareemarekmarenmaresmarfamargamargemargomariamariemarinmariomarismaritmarkemarkomarksmarkymarlamarlomarlymarnemarnimarocmaronmarramarrymarshmartamartemarthmartimartsmartymaryamarysmasaimasaomashamasihmasksmasonmasrimassamassemassymastsmasukmatchmatedmateomatermatesmateymathsmaticmatinmatosmatsumattamattemattimattymatzomaudemauermaulemaunamaungmauramauromaurymauvemavenmavicmavismaxedmaxiemaximmaxismayanmaybemayermayesmaynemayormayramazarmazdamazelmazesmazurmbekimccawmccoymcflymcgeemckaymckeemckimmcnabmcraemcvaymcveymcviemeademeadsmealsmealymeansmeantmeanymearsmeathmeatsmeatymeccamechamechsmedalmedanmedeamedesmediamedicmediomeechmeeksmeenameerameesemeetsmeganmegasmeghamegynmehdimehramehtameiermeigsmeijimeinemejiamelbameldsmeleemelesmeliamellomellymelonmeltsmeltymemesmemosmendemendymenlomenonmensamenusmeowsmerahmercemerchmercimerckmercsmercymergemeritmerlemeronmerrymertzmerwemerylmesasmesonmessemessimessymesutmetalmetedmetermetismetoometrametremetromettamettemeusemeyermezzomiamimiatamicahmichamichimickymicromidasmidgemidstmielemiggymightmigosmikelmikesmikeymikkomilanmilchmilermilesmileymilfsmilksmilkymillamillemillimillsmillymilnemilosmimesmimicminajminasmincemindsmindyminedminerminesmingominhominisminkeminnaminnyminorminosminotminskmintomintsmintymintzminusmiraimiredmirkomirnamirthmirzamisermisesmishamisramissamissymistamistsmistymitchmitermitesmitramitremittsmittymitzimiuramixedmixermixesmixonmixupmmmmmmoanamoansmoatsmobilmochamochimocksmodalmodelmodemmodesmodismodocmodusmogulmohanmohitmoiramoisemoistmolarmoldemoldsmoldymolesmollemollymoltomommamommymomoamonadmondemondomonetmoneymongomonizmonksmonromontamontemonthmontimontymonzamoochmoocsmoodsmoodymoonsmooremoorsmoosemoparmopedmoragmoralmoranmoraymoreemorelmoresmoreymoriamorinmornemoronmorphmorromorsemorsimortemortymosbymoscamosermosesmoseymoshemoshimossymosulmotelmotesmothsmotifmotormottamottemottomouldmoultmoundmountmouramournmousamousemouthmovedmovermovesmoviemovinmowatmowedmowermowrymoxiemoxonmoyermoyesmrnasmsnbcmtdnamuchomuckymucusmuddymudgemudramuffsmuftimugenmuggymujermulanmulchmulesmullamullsmultimumbomummymumpsmunchmuncymundimundomundtmundymungomunirmunnamunozmunromuradmuralmuratmurchmurdomurkymurphmurrymusedmuseemuseomusesmushymusicmusikmuskymustamustymutchmutedmutesmuthamuttsmuzikmyersmylanmylarmylesmyrnamyronmyrrhmysqlmythsmyungnaacpnabilnaboonachonachtnadalnadernadianadirnadphnadyanaeemnaftanagainagarnagasnagelnaglenahumnaidunaijanailsnainanairanairnnaitonaivenajafnajibnakednamannamconamednamesnampanamurnanaknancenancynandanandinandonannanannynaokinaokonaominaotonappanappynarconasalnasimnasirnasrinastynatalnatchnatsunattynaturnaurunavalnavasnavelnavernavinnawabnawalnawaznaxosnayaknazarnazcanbcsnnealenearsnearyneathneavenecksnecroneedsneedyneelynegannegevnegranegrinegronegusnehruneighneillnellanellenellynepalnephinerdsnerdynervenervynessanestanestsneuerneuesneuronevernevesnevinnevisnewbynewernewlynewrynewtsnexusnflpanginxngozinhtsaniallniamhniangnicernichenichtnickinicksnickynicolniecenielsnieminietoniftynigamnigelnigernightnigranihilnihonnikesnikkinikkonikonnikosnilesnillynimmonimoyninerninesninjaninthniobenioshnippyniqabnisarnishanishinismonitinnitronittyniveanivennixednixonnizamnobbynobelnobisnoblenoblynochenodalnoddynodesnoicenoidanoirenoirsnoisenoisynokianolannolennoltenomadnomennoncenonnanoobsnooksnoonanoonenoooonoosanoosenoradnorahnorconorgenormanormsnorsenorsknortenorthnosednosesnoseynosqlnotchnotednotesnotrenottenottsnounsnourinovaknovelnovusnowaknoycenoyesnsaidnsclcnsdapnsyncnubianuckynudesnudgenudienuevanuevonukednukemnukesnumannuncanunesnuneznuovanuovonursenusranuttynyacknycfcnylonnymannymphnyssaoakesoasesoasisoatesoathsobamaobeseobeysocalaoccuroceanochoaochreoctetoddlyodellodeonodileodorsodourofcomoffalofferoftenoftheogataogawaogdenogierogresohanaoharaohhhhoiledoilerokadaokitaokoyeoldenolderoldieoleanoleicolineolivaoliveollieolneyolsenolsonomaghomahaomaniomariombreomegaomensomitsomniaomnisomranoniononsenonsetontheontopoompaoomphoooohoooooooopsoozedoozesopalsopensoperaophiropineopiumoprahoptedopticoptusorangorbanorbisorbitorcasordenorderordreorealoreosorganorhanorielorigiorionorisaorlovormanoromoorrinorsayorsonorthoortizortonosageosakaosamaosamuoscaroshieoskaroslerosmanossieosterostiaosunaotagootakuoterootherotleyotomeotterotwayouestoughtouijaounceoutdooutedouteroutroouttaovalsovaryovateovensoversovertovoidowainowariowensowingowlerownedowneroxbowoxfamoxideoxleyozarkozawaozoneozunaozziepablopabstpacedpacerpacespaceypachapackspactspaddypadmapadmepadrepaduapaeanpaganpagedpagerpagespagetpaigepailspainepainspaintpairspaisapaisepalaupaledpaleopalerpalespaleypalinpallypalmapalmepalmspalospalsypaltzpampapandapanelpanespangspanicpanikpankypannapanospansypantopantspantypanzapaolapaolipaolopapalpapaspaperpappapappupappypapuaparamparaspardoparedparesparisparkaparkeparksparleparmaparraparryparseparsipartepartipartspartyparvapasarpascopaseopashapasigpasokpassepastapastepastspastypatchpatekpatelpaterpathepathspatilpatiopatnapatonpatrapatsypattipattypaulapaulipaulopaulspaulypausepavedpavelpavespaviapavlopawanpawarpawelpawnspayedpayeepayerpayetpayinpaynepaytmpeacepeachpeakepeakspeakypealepearlpearspeartpearypeasepeasypeatypeavypecanpeckspecospedalpedospedropeekspeelepeelspeepspeerspeetapeevepeggypeicepekinpekkapellapellepellypeltspemexpenalpencepennapennepennypentapeonspeonypepinpeppapeppypepsipeptopepysperakperceperchpercyperesperezperilperksperkyperlaperlepermaperonperotperpsperriperryperseperthpervspervypescipeskypesospestopestspetalpetarpetcopeterpetespeteypetitpetrapetrepetripetropetrypettypetyrpewdspffftphagepharmphasephillphilophilpphilsphishphloxphnomphonephongphonophonyphotopianopiceapickspickypicotpictspiecepieropierspietypiezopiggypikespilafpilarpiledpilespillspilotpimpspinalpinchpinespineypingspinkspinkypinotpinoypintopintspinuppinuspiotrpiouspipedpiperpipespippapippipiquepirespiriepirlopiscopissypistepitchpithypittapittspittypivenpivotpixarpixelpixiepizzaplaceplaidplainplaitplaneplankplanoplansplantplataplateplathplatoplatsplattplatzplayaplaysplazapleadpleaspleatplebspleinpliedpliesplinyplonkplotsplowsployspluckplugsplumbplumeplumpplumsplushplutopoachpocuspodgepoemspoetspogbapoguepointpoisepokedpokerpokespokeypolakpolarpolespoliopolispolitpolkapollopollspollypolospolypponcaponcepondspongopontapontepontyponzipoochpoojapoolepoolspoonapoopspoopypopespopovpoppapoppepoppypopupporchporedporesporgyporkyportaporteporthportoportsposedposenposerposesposeypositposixpossepostepostspotropottspottypotuspouchpoundpourspoutypowerpowyspradapradoprahapraiapranaprankpratoprattprawnprayspredspreenpreetpregoprepspresipresspreyspriampriceprickpricypridepriedprimaprimeprimoprintprinzprionpriorpriseprismpritipriusprivypriyaprizeprobeprobsprodsprofspromopromsproneprongproofpropsproseprostprotoproudproutproveprovoprowlproxyprudepruneprycepryorpsalmpssstpsychpubespubicpubispuccipuckspudgepudgypuedepuffspuffypugetpujolpukedpukespulaupulispullspulpypulsepumaspumpspunchpunicpunkspunkypuntapuntopuntspupaepupalpupilpuppypurdypureepurerpurgepurimpurrspursepusanpushapushyputinputraputtsputtypuyolpyaarpygmypylonpyotrpyrexqadirqadriqaedaqaidaqanonqasimqatarqiangquackquadsquaidquailquakequaliquandquangquantquarkquartquashquasiquavoquaysqubitqueenqueerquellqueryquesoquestqueuequickquienquietquillquiltquinequinnquintquipsquirequirkquitequitoquitsquoraquornquotaquotequranrabatrabbirabiarabidrabinracedracerracesracksradarradekraderradharadiiradioradixradonrafahraffirafiqraftsraganragedragerragesraghuraginrahimrahulraidsrailarailsraimirainarainerainnrainsrainyraisaraiseraithraittrajabrajahrajanrajatrajivrajonrajoyrajyarakedrakesrakhirakimrallyralphramahramanramatramboramenrameyraminramisramonramosrampsramziranceranchrandarandirandorandyrangarangeraniaranksrantsraoulrapidraqqararerraresrashiraspyrastarasulratanratedraterratesratioratnaratonrattyrauchravedravelravenraverravesrawatrawlsrayedraynaraynerayonrazakrazedrazerrazorreachreactreadereadsreadyrealmrealsrealyreamsreapsrearmrearsrebarrebberebelrebusrebutrecapreccerecepreconrectorecurreddyredidredmiredoxreduxreecereedsreedyreefsreeksreelsreenareesereevereferrefitregalreganregenregexregiaregisrehabreichreidyreignreikireikoreimsreinareinereinsreissreithreitsreitzrekharelaxrelayrelicremitremixremusrenaerenalrenanreneerenewrenlyrennyrentarentsrenzirenzorepayrepelreplyreposreprorepubrerumrerunresetresinrestorestsretroretryreusereussrevelrevierevisrevuereyesreynarheinrhettrhinerhinorhodarhoderhonarhonerhymericanricciricherichtricinrickiricksrickyricohriderridesridgeridinriffsrifleriftsrigbyrigelriggsrightrigidrigorrikerrikkiriledrilesrileyrilkerimesrindsringoringsrinksrinnerinseriojariotsripenriponrisenriserrisesrishirisksriskyritesritzyrivalrivasrivenriverrivesrivetriyadrizalrizvirizzoroachroadsroaldroamsroaneroarkroarsroastrobborobbyrobedrobesrobierobinrobotrobynroccaroccorocharocherockorocksrockyrodanroddyrodenrodeorodinroganrogenrogerroguerohanrohderohitrojasrokerrolesrolexrolferollarollerollorollsrollyromanromeoromerronanrondaronderondoroninronnyrooderoofsrookerooksroomsroomyrooseroostrootsropedroperropesroquerosasrosenrosesroseyroshirosierosinrossarossirossorotorrouenrougeroughroundrouseroushrouteroverrowanrowdyrowedrowerroxasroxieroyalroyceroyerroylerspcarubenrubesrubinrubiorubleruddyrudgerudinrudrarufusrugbyrugerruinsrukiaruledrulerrulesrumahrumbarumenrumerrummyrumorrunesrungerungsrunicrunnyrupeeruralrusevrusserussorustyryderrymanryongryotaryujiryzensaadasaadisaarcsabahsabansabersabhasabinsablesabrasabresaccosachasachisachssackssacrasacresadatsadhusadiesadiqsadlysaeedsafersafessafrasagansagarsagassagersagessagetsaggysagnasahabsaharsahebsahelsahibsahihsahilsaidasailssaintsainzsairasaithsaitosajidsakaisakessakhosaladsalahsalamsalarsalassalatsalehsalemsalessalihsalimsalixsallesallysalmasalonsalsasaltssaltysaludsalutsalvasalvesalvosamadsamajsamarsambasambosamiasamirsammisammysamoasamossamuisamussanaasandesandisandssandysanersanflsanghsangosaniasanjisanjusannasansasantasantesantisantosanyasanyosapirsapnasappysarahsaraisaransareesargesarinsarissarrisarumsashasassesassysatansataysatedsatinsatyasatyrsaucesaucysaudisauersaultsaunasautesavedsaversavessavinsaviosavorsavoysavvysawedsaxbysaxonsayedsayersayidsayinsayrescabsscadascalascaldscalescalpscalyscampscamsscansscantscapescarescarfscarpscarsscaryscenescentschedschonschurscifiscionscoffscoldsconescoopscootscopescorescornscotsscottscourscoutscowlscramscrapscreescrewscrimscripscrubscrumscubascuffscullsealesealssealyseamssearsseatssebumsectssedansedersedgesedinseedsseedyseeinseeksseelyseemaseemsseepsseerssegalsegelsegersegueseijiseikoseineseitzseiyaseizesekaiselahselbyseligselimsellasellsselmaselvasemensemissencesendssennasenorsensesensusenzaseongseoulsepiaseptaserboserbssercoserfssergesergiseriaserieserifserioserraserumserveserviservosetaesethisetonsetupseungseusssevenseversewedsewersewolshackshadeshadishadyshafishaftshahishakashakeshakyshaleshallshaltshameshamishamsshamushanashandshaneshangshanishankshapesharashardsharesharisharksharmsharpshaulshaunshaveshawlshawnsheafshearshebasheddshedssheedsheensheepsheersheetsheffshehusheikshelfshellshengsheresherishevashhhhshiasshibashiedshifashiftshigashikishillshimashineshingshinnshinoshinsshinyshionshippshipsshirashireshirkshiroshirtshivashoahshoalshockshoesshojishonashoneshookshoopshootshopsshoreshornshortshotashotsshoutshoveshowashownshowsshowyshredshreeshrekshrewshrubshrugshuaishuckshulashunsshuntshurashureshurishushshuteshutsshyamshylysiangsibylsickosidedsidersidessidhusidonsiegesienasietesieursievesigelsighssightsigilsigmasignesignssigursikessikhssilassilkssilkysillasillssillysilossilvasimbasimlasimmssimonsinaisinansincesindhsinewsingesinghsingssinhasinkssinussiouxsippysiredsirensiressirtesisalsiskosissisissysistasitarsitedsitessitkasivansixessixthsixtysizedsizesskankskateskeetskeinskewsskidsskiedskierskiesskiffskillskimpskinkskinsskintskipsskirtskitssklarskodaskoolskullskunkskypeslabsslacksladeslagsslainslamsslangslantslapsslashslateslatsslavaslaveslavsslayssledssleeksleepsleetsleptsliceslickslidesligoslimeslimsslimyslingslinkslipsslitssloanslobssloopslootslopeslossslothslotsslowsslugsslumpslumsslungslurpslursslushslylysmacksmallsmartsmashsmaugsmearsmellsmeltsmilesmirksmitesmithsmoaksmocksmokesmokysmootsmotesmurfsmutssmythsnacksnafusnagssnailsnakesnapesnapssnaresnarksnarlsneadsneaksneedsneersnehasnellsnidesniffsnipesnipssnobssnooksnoopsnoresnortsnoutsnowssnowysnubssnucksnuffsoakssoapssoapysoarssobelsobersobresocalsochisociosockssocomsodassodomsofassofiasofiesoftysoggysoilssokkasokolsolarsolassoledsolersolessolidsolissollysolonsolossolussolvesommesomossonamsonarsongssongzsoniasonicsonjasonnesonnysonossonyasoongsoooosoothsootysopersoppysorelsorensoressoriasorinsorossorrysortasortssottosoulesoulssoundsoupssoupysourssousasouthsouzasowedsowersoyuzspacespadespainspakespallspamsspankspansspanxsparcsparesparksparsspasmspatespatsspawnspeakspearspeckspecsspectspeedspeerspekespellspeltspendspentspermspewsspicespiedspielspiesspikespikyspillspiltspinaspinespinkspinsspinyspirespirospitespitsspitzsplatsplitspockspoilspokespoofspookspoolspoonsporesportspotsspoutsprayspreesprigspudsspunkspurnspursspurtspyrosquadsquatsquawsquibsquidsrslyssrisstaalstabsstacistackstacystadestadtstaffstagestaggstagsstahlstaidstainstairstakestalestalkstallstampstandstangstankstansstaphstarcstarestarkstarrstarsstartstarzstashstasistatestatostatsstavestayssteadsteakstealsteamsteedsteelsteensteepsteersteinstelestemsstenostentstephstepssternstevestewssteynstickstiffstilestillstiltstinestingstinkstintstipestirsstockstoicstokestolestollstomastompstonestonystoodstoolstoopstopsstorestorkstormstorystottstourstoutstovestowestrapstratstrawstraystrepstripstrixstromstropstrumstrutstubsstuckstudistudsstudystuffstumpstungstunkstunsstuntstupasturmsturtstylesuavesubicsubspsuckasuckssuckysucresudansuedesufissugarsuggssuingsuitesuitssulkysullasullysumacsumansumersummasundasunilsunnisunnysuomisupersupplsuprasurahsurajsuratsurersurfssurgesurlysurrysuryasusansushisusiesutersutrasuttasuzansuziesvendsvetaswabsswainswaleswamiswampswamyswankswannswansswapsswarmswartswashswathswatiswaysswearsweatswedesweepsweetswellsweptswiftswillswimsswineswingswipeswireswirlswishswissswizzswoleswoonswoopswopeswordsworeswornswungsybilsykessylarsymessymonsynchsyncssynodsynthsyrahsyriasyrupszabotabbytabertablatabletabootabortacittackstackytacostaelstaffytahirtahoetaigataijitaikotailstainttajiktakaotakeitakentakeotakertakestakintalaltalebtalestaliatalibtalkstallytalontalostaluktalustamantamartamastambotamedtamertamiltamimtamirtammitammytampatamratandytaneytangatangotangytaniatanistanjatankatankstannatansytantetantotanyatapastapedtapertapestapiatapirtarantarastardetardytarektargatariktariqtarottarpstarrytartetartstaruntaryntasedtasertashatashitaskstassotastetastytatartatertattstattytatumtaunttaupetaupotauritavontawnytaxedtaxestaxistaxonteachteamstearstearyteaseteatstebowtechstechyteddyteemuteenateensteenyteethtegantegratejastelcotelextellotellstellytelostelustempetempotempstempttenbytenchtendstenettengotengutenontenortensetenthtentstepcotepidtermetermsternsterpsterraterreterriterrytersetescoteslatesoltessatestateststestytetontetratetsuteveztevintexantexastextetextsthabothaisthamethanathanethangthanhthanithankthanxthatsthawsthefttheintheirtheisthemetheontheratherethesethetatheydthiccthickthiefthielthiemthierthighthinethingthinkthinsthirdthomathomethongthorathornthorpthosethoththotsthreethrewthrobthrowthugsthulethumbthumpthunkthursthymetiagotianatiaratibbstibertibettibiatibortickstidaltidestienetierstigertighetighttigretikkatilaktildatildetiledtilestillstillytiltstimedtimertimestimextimeytimidtimmstimmytimontimortimurtineatinestingetingstinietinnytintotintstiogationstippytipsytiredtirestischtishatitantithetitletittytitustizzytoadstoadytoasttobeytobintodastodaytoddytodostoefltoewstoilstokaitokentokiotokyotolletollstomartomastombstomeitomestomictommytomoetonaltonedtonertonestoneytongatongstoniatonictoniotonkatonkstonnetontotonyatonystooletoolstoonstoothtootstopaztopictoppstopsytorahtorchtoriitorostorretorrytorsotortstorustoscatoshitotaltotemtotestothetottitouchtoughtouretourstoutstovartoveytowedtoweltowertowietownetownstoxictoxintoyedtozertracetracitracktracttracytradetrailtraintraittramptramstranetrangtranstrapptrapstrashtrasktrawltraystreadtreattreestrejotrekstremetrendtrenttresstrevitriadtrialtribetricetricktriedtriertriestriggtriketrilltrimstrinatrinetringtrinhtrinitriostripetripptripstrishtritetrobetroistrolltroontrooptropetrosttrothtrotstrotttrouptrouttrovetrucetrucktrudytruertruextrulytrumptrunktrurotrusstrusttruthtryintrynatryontrysttsangtsarstsengtsingtsukitsungtubaltubbstubbytubertubestuccituckstudortuftstuliptulletullytulsatulsitulumtummytumortunedtunertunestunictunistuohytupactupletupouturanturboturdsturinturkiturksturkuturnsturvytuskstutortutsituttituttotwaintwangtweaktweedtweentweettwerktwicetwigstwilltwinetwinktwinstwirltwisttwitstyagitychotygertyingtylertynantynertypedtypestypostyreetyrestyrodtyroltyrontyrustysontywinuconnudalludderuddinudemyughhhuhhhhuhuruulamaulcerulemaullahulloaulmerulnarulsanultrauluruumamiumassumberumbraumeshummahummmmuncleuncutunderundidundueunfitunfpaungerunhcrunidounifyunionunitauniteunitsunityunlitunmetunrwaunseeunserunsubunteruntieuntilunwedunwinunzipupenduphamuppedupperupsetuptonuralsurbanurgedurgesuriahuribeurielurineursususadausageusagiusaidusainusamauscisusersusherusingusmanusmntusptousualusurpusuryuteroutheruticautleyuttarutteruzbekvadervadimvaguevagusvalarvaletvalidvallavallevallivallsvalorvaluevalvevamosvampsvancevandavandevandyvanekvanesvannavanyavapesvapidvaporvardyvargavariavarmavarnavarrovarunvarusvarysvascovasesvasilvatervaultvedasvedicvedraveenaveeraveersveganvegasveilsveinsvelarvelezvellavelmavenalvenmovenomventaventiventoventsvenuevenusverbsverdeverdivergevermavernaverneversaverseversoverteverveveseyvespavestavestsvetchvetteveuvevexedvialsvibervibesvicarvicesvichyvickivicksvickyvidalvideovidicvidyaviejovieravieuxviewsviggovigilvigorviharvijayvikasvikesvikkivilasvillavillevilmavilnavimeovinayvincevincivinervinesvinnyvinodvinylviolaviperviralviratvirgovirusvisasvisitvisorvistavitaevitalvitisvitorvitrovitusvivekvivesvividvivrevixenviziovlogsvocabvocalvodkavogelvoguevoicevoidsvoigtvoilavolesvolgavolpevoltavoltevoltsvolvovomitvotedvotervotesvotrevottovouchvowedvowelvoxelvriesvroomvulvavyingwaaaywaalswackowackywacomwadedwadeswaferwagedwagerwageswaggawagonwagyuwahabwahidwahoowaifuwailswaistwaitewaitswaivewakenwakerwakeswakeywaldowaleswalidwalkswallawallswallywalshwaltzwandawandswanedwaneswannawantswaqarwardswareswariowarmswarnewarnswarpswarsiwartswashiwashywasimwasntwaspswastewatchwaterwattswaughwavedwaverwaveswaxedwaxeswaynewayyywazirwealdwearewearswearyweavewebbyweberwebglwebmdwedgeweedsweedyweeksweemsweepsweepyweiboweighweillweirdweirsweiseweissweiszweitzwelbywelchweldswellewellswellywelshweltswenchwendiwendtwendywentzwerenwerkewerthwesenwestswhackwhalewharfwhatswheatwheelwhelpwherewhichwhiffwhigswhilewhimswhinewhinywhipswhirlwhiskwhistwhitewhizzwhoahwhoiswholewhooowhoopwhorlwhosewhytewiccawickswidenwiderwidowwidthwiebewieldwierdwiesewifeswifeywiganwightwikiawikiswilcowildewildswileswileywilkswillawilliwillswillywilmawiltswimaxwimpswimpywincewinchwindswindywineswingswinkswinkywipedwiperwipeswiredwireswirthwirtzwiserwishywispswispywitchwittewittywiveswmatawodenwoganwokenwolfewolffwolfswomanwombswomenwonkawonkywoodswoodywooedwoolfwoolywoongwoooowoopswoozywordswordyworksworldwormsworryworseworstworthwotanwouldwoundwovenwowedwrackwrapswrathwreakwreckwrenswrestwringwristwritewritswrongwrotewrungwrylywuhanwulffwurstwushuwyattwydenwyethwyldewylerwyliewymanwynnewythexanaxxcodexeniaxenonxeroxxhakaxhosaxhtmlxiangxiongxviiixxiiixxviixxxvixxxxxxylemyachtyadavyaddayahooyahyayakovyaltayancyyanksyanniyardsyarisyarnsyarrayasinyasiryasuoyatesyatrayawnsyayoiyazooyearnyearsyeastyeatsyeeshyeezyyellsyemenyeongyerbayesssyeungyieldyikesyknowyodelyoderyogicyogisyohanyokaiyokedyolksyongeyorkeyorksyosefyoshiyossiyoullyoungyoureyoursyouseyouthyouveypresyuccayuckyyukioyukonyuliayulinyummyyunusyuriyyusefyusufyuukiyuvalzabelzackszafarzahidzahirzahrazaidizairezakatzakirzamanzandtzappazariazarifzaryazayedzebrazeisszeldazemanzeminzenitzenonzeroszestyzetaszhangzhengzhongziggyzilchzillazineszinkezippozippyzoharzonalzonedzoneszooeyzoomszoranzorrozoumazuluszumbazweigzynga', S = DC.sfx;
+    const valid = w => { let lo = 0, hi = GUESS.length / 5 - 1; while (lo <= hi) { const m = (lo + hi) >> 1, x = GUESS.substr(m * 5, 5); if (x === w) return true; if (x < w) lo = m + 1; else hi = m - 1; } return false; };
+    const st = api.stage; st.style.padding = '6px';
+    const root = document.createElement('div'); root.className = 'fl';
+    root.innerHTML = `<style>
+      .fl{width:min(440px,100%);height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:10px;user-select:none;-webkit-user-select:none}
+      .fl .top{display:flex;gap:10px;align-items:center;font-weight:600;color:var(--muted)}
+      .fl .top b{color:var(--yellow)}
+      .fl .board{display:grid;grid-template-rows:repeat(6,1fr);gap:6px;flex:1;max-height:420px;aspect-ratio:5/6;min-height:0}
+      .fl .row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+      .fl .row.shake{animation:flsh .4s}
+      @keyframes flsh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+      .fl .t{display:grid;place-items:center;border:3px solid var(--line);border-radius:12px;font-size:clamp(22px,6vw,34px);font-weight:700;text-transform:uppercase;background:var(--panel);transition:transform .1s;aspect-ratio:1}
+      .fl .t.f{border-color:#7A6BC4;animation:flpop .12s}
+      @keyframes flpop{50%{transform:scale(1.12)}}
+      .fl .t.g,.fl .t.y,.fl .t.x{border-color:transparent;color:#fff;animation:flflip .5s both;animation-delay:var(--d)}
+      .fl .t.g{background:#4CB050}.fl .t.y{background:#E0A82E}.fl .t.x{background:#3A335C}
+      @keyframes flflip{0%{transform:rotateX(0);background:var(--panel);color:var(--ink)}49%{transform:rotateX(90deg);background:var(--panel);color:var(--ink)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+      .fl .row.win .t{animation:flflip .5s both,flhop .5s both;animation-delay:var(--d),calc(var(--d) + .6s)}
+      @keyframes flhop{40%{transform:translateY(-14px)}}
+      .fl .kb{display:flex;flex-direction:column;gap:6px;width:100%}
+      .fl .kr{display:flex;gap:5px;justify-content:center}
+      .fl .k{flex:1;max-width:42px;height:52px;border:0;border-radius:10px;background:#4A3F86;color:#fff;font-weight:700;font-size:17px;text-transform:uppercase;box-shadow:0 3px 0 #251C52;padding:0}
+      .fl .k.w{max-width:66px;flex:1.5;font-size:13px}
+      .fl .k:active{transform:translateY(2px);box-shadow:0 1px 0 #251C52}
+      .fl .k.g{background:#4CB050}.fl .k.y{background:#E0A82E}.fl .k.x{background:#2A2448;color:#8C83B8}
+      .fl .msg{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#fff;color:#1A1030;font-weight:700;padding:8px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:3;white-space:nowrap}
+      .fl .msg.on{opacity:1}
+    </style><div class="top"><span>Streak <b class="sk">0</b></span><span>·</span><span>Points <b class="pt">0</b></span></div><div class="board"></div><div class="kb"></div><div class="msg"></div>`;
+    st.appendChild(root);
+    const board = root.querySelector('.board'), kb = root.querySelector('.kb'), msgEl = root.querySelector('.msg');
+    const ROWS = ['qwertyuiop', 'asdfghjkl', 'Ezxcvbnm<'];
+    kb.innerHTML = ROWS.map(r => `<div class="kr">${[...r].map(c => c === 'E' ? '<button class="k w" data-k="Enter">Enter</button>' : c === '<' ? '<button class="k w" data-k="Back">⌫</button>' : `<button class="k" data-k="${c}">${c}</button>`).join('')}</div>`).join('');
+    let answer, row, cur, done, streak = 0, points = 0, used = DC.store.get('fl_used', []);
+    function newWord() {
+      let pool = ANS.filter(w => !used.includes(w)); if (!pool.length) { used = []; pool = ANS; }
+      answer = DC.pick(pool); used.push(answer); DC.store.set('fl_used', used.slice(-400));
+      row = 0; cur = ''; done = false;
+      board.innerHTML = Array.from({ length: 6 }, () => `<div class="row">${'<div class="t"></div>'.repeat(5)}</div>`).join('');
+      kb.querySelectorAll('.k').forEach(k => k.classList.remove('g', 'y', 'x'));
+    }
+    function msg(t, ms = 1400) { msgEl.textContent = t; msgEl.classList.add('on'); clearTimeout(msg.t); msg.t = setTimeout(() => msgEl.classList.remove('on'), ms); }
+    function paint() { const tiles = board.children[row].children; for (let i = 0; i < 5; i++) { tiles[i].textContent = cur[i] || ''; tiles[i].classList.toggle('f', !!cur[i]); } }
+    function key(k) {
+      if (done) return;
+      if (k === 'Back') { cur = cur.slice(0, -1); paint(); S.tick(.8); return; }
+      if (k === 'Enter') return submit();
+      if (/^[a-z]$/.test(k) && cur.length < 5) { cur += k; paint(); S.click(1 + cur.length * .08); }
+    }
+    function submit() {
+      const rEl = board.children[row];
+      if (cur.length < 5 || !valid(cur)) { rEl.classList.remove('shake'); void rEl.offsetWidth; rEl.classList.add('shake'); S.buzz(); msg(cur.length < 5 ? 'Not enough letters' : 'Not in word list'); return; }
+      const res = Array(5).fill('x'), left = {};
+      for (let i = 0; i < 5; i++) { if (cur[i] === answer[i]) res[i] = 'g'; else left[answer[i]] = (left[answer[i]] || 0) + 1; }
+      for (let i = 0; i < 5; i++) if (res[i] !== 'g' && left[cur[i]]) { res[i] = 'y'; left[cur[i]]--; }
+      const tiles = rEl.children, guess = cur;
+      for (let i = 0; i < 5; i++) { tiles[i].style.setProperty('--d', i * .25 + 's'); tiles[i].classList.add(res[i]); api.after(i * 250 + 250, () => res[i] === 'g' ? S.pop(1.2 + i * .1) : res[i] === 'y' ? S.pop(.9 + i * .08) : S.thud(1.4)); }
+      api.after(1500, () => {
+        for (let i = 0; i < 5; i++) { const k = kb.querySelector(`[data-k="${guess[i]}"]`), rank = { x: 0, y: 1, g: 2 }; const was = k.classList.contains('g') ? 'g' : k.classList.contains('y') ? 'y' : k.classList.contains('x') ? 'x' : null; if (!was || rank[res[i]] > rank[was]) { k.classList.remove('g', 'y', 'x'); k.classList.add(res[i]); } }
+      });
+      done = true;
+      if (guess === answer) {
+        const pts = (7 - (row + 1)) * 10; streak++; points += pts;
+        api.after(1300, () => { rEl.classList.add('win'); S.win(); msg(['Genius!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Phew!'][row] + ` +${pts}`, 1600); root.querySelector('.sk').textContent = streak; root.querySelector('.pt').textContent = points; api.score(points); api.record(points); });
+        api.after(3300, () => newWord());
+      } else if (row === 5) {
+        api.after(1500, () => { S.lose(); msg(`The word was ${answer.toUpperCase()}`, 3000); });
+        api.after(2600, () => api.end(points, { title: 'Out of guesses', msg: `Word: ${answer.toUpperCase()} · streak ${streak}` }));
+      } else api.after(1350, () => { row++; cur = ''; done = false; });
+    }
+    api.on(kb, 'pointerdown', e => { const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); key(b.dataset.k); });
+    api.on(window, 'keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Enter') { e.preventDefault(); key('Enter'); } else if (e.key === 'Backspace') key('Back'); else if (/^[a-zA-Z]$/.test(e.key)) key(e.key.toLowerCase()); });
+    newWord();
+  }
+});
+
+/* ===== 43 Rock Drift (inspired by vector space-rock shooters) ===== */
+DC.register({
+  id: 'rockdrift', wide: true, cat: 'arcade', isNew: true, name: 'Rock Drift', emoji: '☄️', color: '#5CC8FF', tag: 'Blast space rocks to bits',
+  how: '← → / A D to turn, ↑ / W to thrust, Space to shoot. On a phone use the buttons. Big rocks split into smaller ones. Grab ⚡ for triple shot.',
+  create(api) {
+    const W = 960, H = 540, { cx, cv } = api.canvas(W, H, { bg: '#05030f' }), P = api.P, S = DC.sfx;
+    const ship = { x: W / 2, y: H / 2, a: -Math.PI / 2, vx: 0, vy: 0, inv: 2, thr: 0 };
+    let rocks = [], shots = [], pups = [], lives = 3, score = 0, wave = 0, keys = {}, fireT = 0, triple = 0, over = false, t = 0, nextLife = 10000, clearT = 0;
+    const stars = Array.from({ length: 140 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: Math.random() }));
+    const COLS = ['#FF8A4C', '#B98CFF', '#5EE07A', '#FF6FA3', '#FFD34D'];
+    function rock(x, y, size, v) {
+      const n = 11, pts = Array.from({ length: n }, (_, i) => DC.rand(.72, 1.08));
+      const a = Math.random() * 7, sp = (v || DC.rand(40, 80)) * (4 - size) * .5 * (1 + wave * .06);
+      rocks.push({ x, y, size, r: [0, 16, 32, 56][size], vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: 0, vr: DC.rand(-1.4, 1.4), pts, col: DC.pick(COLS) });
+    }
+    function newWave() { wave++; for (let i = 0; i < 3 + wave; i++) { let x, y; do { x = Math.random() * W; y = Math.random() * H; } while (Math.hypot(x - ship.x, y - ship.y) < 220); rock(x, y, 3); } S.level(); }
+    newWave();
+    const KM = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', Space: 'f', KeyJ: 'f' };
+    api.on(window, 'keydown', e => { const k = KM[e.code]; if (k) { e.preventDefault(); keys[k] = 1; } });
+    api.on(window, 'keyup', e => { const k = KM[e.code]; if (k) keys[k] = 0; });
+    const pad = document.createElement('div'); pad.className = 'gbtns touch-only';
+    pad.innerHTML = '<span style="display:flex;gap:10px"><button data-k="l" aria-label="Turn left">⟲</button><button data-k="r" aria-label="Turn right">⟳</button></span><span style="display:flex;gap:10px"><button data-k="u" aria-label="Thrust">🔥</button><button data-k="f" aria-label="Fire" style="background:#FF6FA3">✦</button></span>';
+    api.stage.appendChild(pad);
+    pad.querySelectorAll('button').forEach(b => {
+      const k = b.dataset.k;
+      api.on(b, 'pointerdown', e => { e.preventDefault(); keys[k] = 1; b.classList.add('down'); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => api.on(b, ev, () => { keys[k] = 0; b.classList.remove('down'); }));
+    });
+    const wrap = o => { if (o.x < -60) o.x += W + 120; if (o.x > W + 60) o.x -= W + 120; if (o.y < -60) o.y += H + 120; if (o.y > H + 60) o.y -= H + 120; };
+    function breakRock(r, i) {
+      rocks.splice(i, 1); const pts = [0, 100, 50, 20][r.size]; score += pts; api.score(score);
+      S.bigpop(1.6 - r.size * .3); api.shake(r.size * 3);
+      P.burst(r.x, r.y, [r.col, '#fff'], 10 + r.size * 8, 120 + r.size * 60, { kind: 'sq', size: 3 + r.size });
+      if (r.size > 1) for (let k = 0; k < 2; k++) { rock(r.x, r.y, r.size - 1); }
+      if (Math.random() < .06) pups.push({ x: r.x, y: r.y, t: 8 });
+      if (score >= nextLife) { nextLife += 10000; lives++; S.win(); P.text(ship.x, ship.y - 30, '+1 SHIP', '#5EE07A', 22); }
+    }
+    function crash() {
+      lives--; S.buzz(); S.bigpop(.5); api.shake(16); P.burst(ship.x, ship.y, ['#5CC8FF', '#fff', '#FFD34D'], 50, 380);
+      if (lives <= 0) { over = true; api.after(1200, () => api.end(score, { msg: `Reached wave ${wave}` })); return; }
+      Object.assign(ship, { x: W / 2, y: H / 2, vx: 0, vy: 0, a: -Math.PI / 2, inv: 2.5 });
+    }
+    api.loop((dt, now) => {
+      t += dt;
+      if (!over) {
+        ship.a += ((keys.r || 0) - (keys.l || 0)) * 4.6 * dt;
+        ship.thr = keys.u ? 1 : 0;
+        if (keys.u) { ship.vx += Math.cos(ship.a) * 380 * dt; ship.vy += Math.sin(ship.a) * 380 * dt; if (Math.random() < dt * 30) P.burst(ship.x - Math.cos(ship.a) * 16, ship.y - Math.sin(ship.a) * 16, ['#FF8A4C', '#FFD34D'], 1, 60, { up: 0, gravity: 0, life: .3, size: 3 }); }
+        const sp = Math.hypot(ship.vx, ship.vy); if (sp > 420) { ship.vx *= 420 / sp; ship.vy *= 420 / sp; }
+        ship.vx *= Math.pow(.55, dt); ship.vy *= Math.pow(.55, dt);
+        ship.x += ship.vx * dt; ship.y += ship.vy * dt; wrap(ship); ship.inv = Math.max(0, ship.inv - dt); triple = Math.max(0, triple - dt);
+        fireT -= dt;
+        if (keys.f && fireT <= 0) {
+          fireT = .17; const spread = triple ? [-.18, 0, .18] : [0];
+          for (const o of spread) { const a = ship.a + o; shots.push({ x: ship.x + Math.cos(a) * 18, y: ship.y + Math.sin(a) * 18, vx: Math.cos(a) * 680 + ship.vx, vy: Math.sin(a) * 680 + ship.vy, life: .9 }); }
+          S.zap(2.2 + Math.random() * .2);
+        }
+      }
+      for (const s of shots) { s.x += s.vx * dt; s.y += s.vy * dt; wrap(s); s.life -= dt; }
+      for (const r of rocks) { r.x += r.vx * dt; r.y += r.vy * dt; r.rot += r.vr * dt; wrap(r); }
+      for (const s of shots) { if (s.life <= 0) continue; for (let i = rocks.length - 1; i >= 0; i--) { const r = rocks[i]; if (Math.hypot(r.x - s.x, r.y - s.y) < r.r * .9) { s.life = 0; breakRock(r, i); break; } } }
+      shots = shots.filter(s => s.life > 0);
+      if (!over && ship.inv <= 0) for (const r of rocks) if (Math.hypot(r.x - ship.x, r.y - ship.y) < r.r * .85 + 10) { crash(); break; }
+      for (const p of pups) { p.t -= dt; if (!over && Math.hypot(p.x - ship.x, p.y - ship.y) < 26) { p.t = 0; triple = 10; S.coin(1.2); S.ding(1.4); P.text(ship.x, ship.y - 30, 'TRIPLE SHOT!', '#FFD34D', 20); } }
+      pups = pups.filter(p => p.t > 0);
+      if (!rocks.length && !over) { clearT += dt; if (clearT > 1.2) { clearT = 0; newWave(); } }
+      P.update(dt);
+      // draw
+      cx.save(); api.applyShake(cx, dt);
+      cx.fillStyle = 'rgba(5,3,15,1)'; cx.fillRect(-10, -10, W + 20, H + 20);
+      for (const s of stars) { cx.fillStyle = `rgba(255,255,255,${.2 + s.s * .5 * (.7 + Math.sin(t * 2 + s.x) * .3)})`; cx.fillRect(s.x, s.y, 1 + s.s * 1.5, 1 + s.s * 1.5); }
+      cx.lineJoin = 'round';
+      for (const r of rocks) {
+        cx.save(); cx.translate(r.x, r.y); cx.rotate(r.rot);
+        cx.beginPath(); r.pts.forEach((k, i) => { const a = i / r.pts.length * Math.PI * 2; cx.lineTo(Math.cos(a) * r.r * k, Math.sin(a) * r.r * k); }); cx.closePath();
+        cx.fillStyle = DC.shade(r.col, -.55); cx.fill(); cx.strokeStyle = r.col; cx.lineWidth = 3; cx.shadowColor = r.col; cx.shadowBlur = 12; cx.stroke(); cx.shadowBlur = 0;
+        cx.fillStyle = DC.shade(r.col, -.35); cx.beginPath(); cx.arc(r.r * .3, -r.r * .2, r.r * .18, 0, 7); cx.arc(-r.r * .3, r.r * .3, r.r * .12, 0, 7); cx.fill();
+        cx.restore();
+      }
+      cx.fillStyle = '#fff'; cx.shadowColor = '#5CC8FF'; cx.shadowBlur = 10; for (const s of shots) { cx.beginPath(); cx.arc(s.x, s.y, 3, 0, 7); cx.fill(); } cx.shadowBlur = 0;
+      for (const p of pups) { cx.font = '26px system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.globalAlpha = p.t < 2 && Math.sin(t * 20) > 0 ? .3 : 1; cx.fillText('⚡', p.x, p.y + Math.sin(t * 4) * 4); cx.globalAlpha = 1; }
+      if (!over && !(ship.inv > 0 && Math.sin(t * 30) > 0)) {
+        cx.save(); cx.translate(ship.x, ship.y); cx.rotate(ship.a);
+        if (ship.thr) { cx.fillStyle = Math.random() < .5 ? '#FFD34D' : '#FF8A4C'; cx.beginPath(); cx.moveTo(-12, -6); cx.lineTo(-24 - Math.random() * 12, 0); cx.lineTo(-12, 6); cx.fill(); }
+        cx.fillStyle = '#16304d'; cx.strokeStyle = triple ? '#FFD34D' : '#5CC8FF'; cx.lineWidth = 3; cx.shadowColor = cx.strokeStyle; cx.shadowBlur = 14;
+        cx.beginPath(); cx.moveTo(20, 0); cx.lineTo(-14, -13); cx.lineTo(-8, 0); cx.lineTo(-14, 13); cx.closePath(); cx.fill(); cx.stroke(); cx.shadowBlur = 0;
+        cx.restore();
+      }
+      P.draw(cx);
+      cx.textBaseline = 'middle'; cx.font = '700 24px Fredoka, system-ui'; cx.textAlign = 'left'; cx.fillStyle = '#fff'; cx.fillText(score.toLocaleString(), 18, 30);
+      cx.textAlign = 'center'; cx.fillStyle = '#5CC8FF'; cx.fillText(`WAVE ${wave}`, W / 2, 30);
+      cx.textAlign = 'right'; cx.fillStyle = '#5CC8FF'; cx.fillText('▲ '.repeat(Math.max(0, lives)), W - 18, 30);
+      if (triple) { cx.textAlign = 'left'; cx.fillStyle = '#FFD34D'; cx.font = '600 16px Fredoka'; cx.fillText(`⚡ ${Math.ceil(triple)}s`, 18, 58); }
+      if (t < 4) { cx.textAlign = 'center'; cx.fillStyle = 'rgba(255,255,255,.8)'; cx.font = '600 18px Fredoka, system-ui'; cx.fillText('← → turn · ↑ thrust · Space shoot', W / 2, H - 30); }
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 44 Tile Tap (inspired by piano tile tapping games; public-domain melodies) ===== */
+DC.register({
+  id: 'tiletap', cat: 'arcade', isNew: true, name: 'Tile Tap', emoji: '🎹', color: '#B98CFF', tag: 'Tap the dark tiles, play the tune',
+  how: 'Tap the dark tile in the lowest row before it slides off. Never tap the white ones. On a keyboard use D F J K for the 4 lanes. It speeds up as you go.',
+  create(api) {
+    const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#fff' }), P = api.P, S = DC.sfx;
+    const LW = W / 4, TH = 170;
+    const F = n => 440 * Math.pow(2, (({ C: -9, 'C#': -8, D: -7, 'D#': -6, E: -5, F: -4, 'F#': -3, G: -2, 'G#': -1, A: 0, 'A#': 1, B: 2 })[n.slice(0, -1)] + (+n.slice(-1) - 4) * 12) / 12);
+    const SONGS = [
+      ['Ode to Joy', 'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4 D4 D4 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4 C4 C4 D4 D4 E4 C4 D4 E4 F4 E4 C4 D4 E4 F4 E4 D4 C4 D4 G3'],
+      ['Für Elise', 'E5 D#5 E5 D#5 E5 B4 D5 C5 A4 C4 E4 A4 B4 E4 G#4 B4 C5 E4 E5 D#5 E5 D#5 E5 B4 D5 C5 A4 C4 E4 A4 B4 E4 C5 B4 A4'],
+      ['Twinkle Twinkle', 'C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4 G4 G4 F4 F4 E4 E4 D4 G4 G4 F4 F4 E4 E4 D4 C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4'],
+      ['Canon', 'F#5 E5 D5 C#5 B4 A4 B4 C#5 D5 C#5 B4 A4 G4 F#4 G4 E4 D4 F#4 A4 G4 F#4 D4 F#4 E4 D4 B3 D4 A4 G4 B4 A4 G4'],
+      ['Morning Mood', 'G4 E4 D4 C4 D4 E4 G4 E4 D4 C4 D4 E4 D4 E4 G4 E4 G4 A4 E4 A4 G4 E4 D4 C4'],
+    ];
+    let notes = [], song = 0, ni = 0, tiles = [], speed = 380, scroll = 0, score = 0, state = 'ready', t = 0, flashMiss = null, nextRow = 0, chord = 0;
+    const lanes = () => DC.randi(0, 3);
+    function loadSong() { notes = SONGS[song % SONGS.length][1].split(' ').map(F); ni = 0; }
+    loadSong();
+    function addRow() { let l; do { l = lanes(); } while (tiles.length && tiles[tiles.length - 1].lane === l && Math.random() < .6); tiles.push({ lane: l, y: nextRow, hit: false, hitT: 0 }); nextRow -= TH; }
+    nextRow = H - TH * 1.1; for (let i = 0; i < 6; i++) addRow();
+    function playNote() {
+      const f = notes[ni % notes.length]; ni++;
+      const a = DC.audio.get(); if (a) { DC.sfx.note(f, .55, .32, 'triangle'); DC.sfx.note(f / 2, .4, .08, 'sine'); }
+      if (ni % notes.length === 0) { song++; loadSong(); P.text(W / 2, 120, `♪ ${SONGS[song % SONGS.length][0]}`, '#B98CFF', 26); }
+    }
+    function tap(lane, py) {
+      if (state === 'over') return;
+      const target = tiles.find(t => !t.hit);
+      if (!target) return;
+      const ty = target.y + scroll;
+      if (lane === target.lane && (py == null || (py > ty - 40 && py < ty + TH + 40))) {
+        target.hit = true; target.hitT = 0; score++; api.score(score); playNote();
+        P.burst(lane * LW + LW / 2, ty + TH / 2, ['#B98CFF', '#5CC8FF', '#FF6FA3'], 8, 180, { size: 4, life: .4 });
+        if (state === 'ready') state = 'play';
+        if (score % 25 === 0) { P.text(W / 2, H / 2, `${score}!`, '#FFD34D', 48); S.level(); }
+      } else if (state === 'play' || state === 'ready') {
+        const ry = py != null ? py : ty;
+        miss(lane, ry);
+      }
+    }
+    function miss(lane, y) {
+      state = 'over'; flashMiss = { lane, y: Math.floor((y - scroll - nextRow) / TH) * TH + nextRow + scroll, t: 0 }; S.buzz(); S.thud(.5); api.shake(8);
+      api.after(1200, () => api.end(score, { msg: `${(speed / 100).toFixed(1)} tiles/sec at the end · song: ${SONGS[song % SONGS.length][0]}` }));
+    }
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); const p = pt(e); tap(Math.floor(p.x / LW), p.y); });
+    const KL = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
+    api.on(window, 'keydown', e => { if (e.code in KL && !e.repeat) { e.preventDefault(); tap(KL[e.code], null); } });
+    api.loop((dt, now) => {
+      t += dt;
+      if (state === 'play') {
+        speed = Math.min(1150, 380 + score * 4.2);
+        scroll += speed * dt;
+        while (nextRow + scroll > -TH * 2) addRow();
+        const low = tiles.find(t => !t.hit);
+        if (low && low.y + scroll > H) { miss(low.lane, low.y + scroll); scroll -= TH * .8; flashMiss.y = low.y + scroll; }
+        tiles = tiles.filter(t => t.y + scroll < H + TH * 2);
+      }
+      for (const tl of tiles) if (tl.hit) tl.hitT += dt;
+      if (flashMiss) flashMiss.t += dt;
+      P.update(dt);
+      cx.save(); api.applyShake(cx, dt);
+      cx.fillStyle = '#FBFAFF'; cx.fillRect(-10, -10, W + 20, H + 20);
+      cx.strokeStyle = '#E2DDF2'; cx.lineWidth = 2; for (let i = 1; i < 4; i++) { cx.beginPath(); cx.moveTo(i * LW, 0); cx.lineTo(i * LW, H); cx.stroke(); }
+      for (const tl of tiles) {
+        const y = tl.y + scroll, x = tl.lane * LW;
+        if (tl.hit) { const k = Math.min(1, tl.hitT * 3); cx.fillStyle = `rgba(185,140,255,${.35 * (1 - k)})`; cx.fillRect(x + 2, y + 2, LW - 4, TH - 4); continue; }
+        const g = cx.createLinearGradient(0, y, 0, y + TH); g.addColorStop(0, '#2C2250'); g.addColorStop(1, '#14102A'); cx.fillStyle = g; DC.rr(cx, x + 3, y + 3, LW - 6, TH - 6, 10); cx.fill();
+        cx.fillStyle = 'rgba(255,255,255,.08)'; DC.rr(cx, x + 10, y + 10, LW - 20, 16, 6); cx.fill();
+        if (state === 'ready' && tl === tiles.find(q => !q.hit)) { cx.fillStyle = '#FFD34D'; cx.font = '700 22px Fredoka, system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.globalAlpha = .6 + Math.sin(t * 6) * .4; cx.fillText('START', x + LW / 2, y + TH / 2); cx.globalAlpha = 1; }
+      }
+      if (flashMiss && Math.sin(flashMiss.t * 18) > 0) { cx.fillStyle = 'rgba(255,93,115,.85)'; cx.fillRect(flashMiss.lane * LW, flashMiss.y, LW, TH); }
+      P.draw(cx);
+      cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.font = '700 54px Fredoka, system-ui'; cx.lineWidth = 6; cx.strokeStyle = '#fff'; cx.strokeText(score, W / 2, 56); cx.fillStyle = '#FF5D73'; cx.fillText(score, W / 2, 56);
+      cx.font = '600 15px Fredoka, system-ui'; cx.fillStyle = '#8C83B8'; cx.fillText(`♪ ${SONGS[song % SONGS.length][0]}`, W / 2, 94);
+      cx.restore();
+    });
+  }
+});
+
+/* ===== 45 Pop Factory (inspired by idle clicker games) ===== */
+DC.register({
+  id: 'popfactory', cat: 'chill', isNew: true, name: 'Pop Factory', emoji: '🏭', color: '#5CC8FF', unit: '', tag: 'Click, build, pop millions',
+  how: 'Tap the giant bubble to pop it. Spend pops on machines that pop for you, even while you\'re away. Your all-time pops go on the leaderboard.',
+  create(api) {
+    const S = DC.sfx, st = api.stage; st.style.padding = '6px';
+    const B = [
+      { id: 'wand', n: 'Bubble Wand', i: '🪄', base: 15, pps: .2 },
+      { id: 'kid', n: 'Bubble Kid', i: '🧒', base: 100, pps: 1.2 },
+      { id: 'bot', n: 'Pop Bot', i: '🤖', base: 1100, pps: 8 },
+      { id: 'farm', n: 'Foam Farm', i: '🧼', base: 12000, pps: 47 },
+      { id: 'factory', n: 'Fizz Factory', i: '🏭', base: 130000, pps: 260 },
+      { id: 'mine', n: 'Soap Mine', i: '⛏️', base: 1.4e6, pps: 1400 },
+      { id: 'lab', n: 'Bubble Lab', i: '🧪', base: 2e7, pps: 7800 },
+      { id: 'portal', n: 'Foam Portal', i: '🌀', base: 3.3e8, pps: 44000 },
+      { id: 'galaxy', n: 'Suds Galaxy', i: '🌌', base: 5.1e9, pps: 260000 },
+    ];
+    const UP = [
+      { id: 'c1', n: 'Pointy Finger', i: '👉', cost: 100, d: 'Clicks pop 2×', f: s => s.click *= 2 },
+      { id: 'c2', n: 'Double Tap', i: '✌️', cost: 5000, d: 'Clicks pop 2×', f: s => s.click *= 2 },
+      { id: 'c3', n: 'Pop Gloves', i: '🧤', cost: 5e5, d: 'Clicks also get 1% of your pops/sec', f: s => s.clickPct += .01 },
+      { id: 'w2', n: 'Long Wands', i: '🪄', cost: 500, d: 'Wands 2×', f: s => s.mul.wand *= 2, need: ['wand', 1] },
+      { id: 'k2', n: 'Juice Boxes', i: '🧃', cost: 2000, d: 'Kids 2×', f: s => s.mul.kid *= 2, need: ['kid', 1] },
+      { id: 'b2', n: 'Turbo Bots', i: '🔋', cost: 25000, d: 'Bots 2×', f: s => s.mul.bot *= 2, need: ['bot', 1] },
+      { id: 'f2', n: 'Rainy Season', i: '🌧️', cost: 3e5, d: 'Farms 2×', f: s => s.mul.farm *= 2, need: ['farm', 1] },
+      { id: 'x2', n: 'Night Shift', i: '🌙', cost: 3e6, d: 'Factories 2×', f: s => s.mul.factory *= 2, need: ['factory', 1] },
+      { id: 'all', n: 'Golden Soap', i: '🧈', cost: 5e7, d: 'Everything 1.5×', f: s => s.all *= 1.5 },
+      { id: 'all2', n: 'Bubble Physics', i: '⚛️', cost: 2e9, d: 'Everything 2×', f: s => s.all *= 2 },
+    ];
+    const def = () => ({ pops: 0, total: 0, own: {}, ups: [], click: 1, clickPct: 0, mul: Object.fromEntries(B.map(b => [b.id, 1])), all: 1, last: Date.now(), clicks: 0 });
+    let s = Object.assign(def(), DC.store.get('popfactory', {}));
+    for (const u of s.ups) { const up = UP.find(x => x.id === u); } // multipliers are stored directly
+    s.mul = Object.assign(Object.fromEntries(B.map(b => [b.id, 1])), s.mul);
+    const cost = b => Math.ceil(b.base * Math.pow(1.15, s.own[b.id] || 0));
+    const pps = () => B.reduce((a, b) => a + (s.own[b.id] || 0) * b.pps * s.mul[b.id], 0) * s.all;
+    const fmt = n => { if (n < 1000) return (Math.round(n * 10) / 10).toLocaleString(); const u = ['K', 'M', 'B', 'T', 'Qa', 'Qi']; let i = -1; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; } return n.toFixed(n < 10 ? 2 : n < 100 ? 1 : 0) + u[i]; };
+    // offline earnings (max 8 hours, half speed)
+    const away = Math.min(8 * 3600, (Date.now() - s.last) / 1000), earned = away > 30 ? pps() * away * .5 : 0;
+    if (earned > 0) { s.pops += earned; s.total += earned; }
+    const root = document.createElement('div'); root.className = 'pf';
+    root.innerHTML = `<style>
+      .pf{width:100%;max-width:980px;height:100%;display:grid;grid-template-columns:1fr 1fr;gap:14px;min-height:0;user-select:none;-webkit-user-select:none}
+      @media (max-width:700px){.pf{grid-template-columns:1fr;grid-template-rows:auto 1fr}}
+      .pf .l{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative;min-height:0}
+      .pf .cnt{font-size:clamp(30px,6vw,48px);font-weight:700;line-height:1}
+      .pf .pps{color:var(--muted);font-weight:600}
+      .pf .bub{width:min(260px,52vw);aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;position:relative;margin:10px 0;
+        background:radial-gradient(circle at 32% 28%,#fff 0 7%,rgba(255,255,255,.5) 8% 14%,transparent 15%),radial-gradient(circle at 50% 50%,rgba(170,225,255,.25),rgba(92,200,255,.55) 70%,rgba(185,140,255,.8));
+        box-shadow:inset 0 0 0 4px rgba(230,248,255,.7),0 20px 50px -10px rgba(92,200,255,.6);transition:transform .08s;animation:pfb 3s ease-in-out infinite}
+      @keyframes pfb{50%{transform:scale(1.03) rotate(2deg)}}
+      .pf .bub:active{transform:scale(.92)!important;animation:none}
+      .pf .fly{position:absolute;pointer-events:none;font-weight:700;color:#FFD34D;font-size:22px;animation:pff .9s forwards;text-shadow:0 2px 0 #3a2a00}
+      @keyframes pff{to{transform:translateY(-80px);opacity:0}}
+      .pf .r{background:var(--panel);border-radius:20px;padding:12px;overflow:auto;min-height:0}
+      .pf h3{margin:4px 4px 8px;font-size:16px;color:var(--yellow)}
+      .pf .ups{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+      .pf .up{width:46px;height:46px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:22px;position:relative}
+      .pf .up:disabled{opacity:.35}
+      .pf .it{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-radius:14px;background:var(--bg);padding:8px 12px 8px 8px;margin-bottom:6px;color:var(--ink)}
+      .pf .it:disabled{opacity:.4}
+      .pf .it:not(:disabled):hover{background:var(--line)}
+      .pf .it .e{font-size:30px;text-align:center}
+      .pf .it b{display:block;font-size:15px}.pf .it small{color:var(--muted);font-size:12px}
+      .pf .it .o{font-size:22px;font-weight:700;color:var(--muted)}
+      .pf .tip{position:fixed;left:50%;top:80px;transform:translateX(-50%);background:var(--yellow);color:#3B2400;font-weight:600;padding:8px 14px;border-radius:12px;z-index:6}
+    </style>
+    <div class="l"><div class="cnt">0</div><div class="pps">0 per second</div><button class="bub" aria-label="Pop the bubble"></button><div class="pps tot"></div></div>
+    <div class="r"><h3>Upgrades</h3><div class="ups"></div><h3>Machines</h3><div class="shop"></div></div>`;
+    st.appendChild(root);
+    const $ = q => root.querySelector(q), bub = $('.bub'), shop = $('.shop'), ups = $('.ups');
+    if (earned > 0) { const tip = document.createElement('div'); tip.className = 'tip'; tip.textContent = `While you were away: +${fmt(earned)} pops`; root.appendChild(tip); api.after(3500, () => tip.remove()); S.coin(1); }
+    shop.innerHTML = B.map(b => `<button class="it" data-b="${b.id}"><span class="e">${b.i}</span><span><b>${b.n}</b><small class="c"></small></span><span class="o">0</span></button>`).join('');
+    function render() {
+      $('.cnt').textContent = fmt(Math.floor(s.pops)); $('.pps').textContent = `${fmt(pps())} per second`; $('.tot').textContent = `All-time: ${fmt(s.total)} pops`;
+      B.forEach((b, i) => {
+        const el = shop.querySelector(`[data-b=${b.id}]`), c = cost(b), seen = i === 0 || (s.own[B[i - 1].id] || 0) > 0 || s.total >= b.base * .5;
+        el.hidden = !seen; el.disabled = s.pops < c;
+        el.querySelector('.c').textContent = `🫧 ${fmt(c)} · +${fmt(b.pps * s.mul[b.id] * s.all)}/s`; el.querySelector('.o').textContent = s.own[b.id] || 0;
+      });
+      const avail = UP.filter(u => !s.ups.includes(u.id) && (!u.need || (s.own[u.need[0]] || 0) >= u.need[1]) && s.total >= u.cost * .3);
+      const key = avail.map(u => u.id).join();
+      if (ups.dataset.k !== key) { ups.dataset.k = key; ups.innerHTML = avail.map(u => `<button class="up" data-u="${u.id}" title="${u.n}: ${u.d} (🫧 ${fmt(u.cost)})">${u.i}</button>`).join('') || '<small style="color:var(--muted)">Keep popping to unlock upgrades</small>'; }
+      ups.querySelectorAll('[data-u]').forEach(b => b.disabled = s.pops < UP.find(u => u.id === b.dataset.u).cost);
+    }
+    function save() { s.last = Date.now(); DC.store.set('popfactory', s); }
+    let lastRec = 0;
+    function rec() { const v = Math.floor(s.total); if (v > lastRec * 1.05 + 10) { lastRec = v; api.record(v); } api.score(Math.floor(s.total)); }
+    api.on(bub, 'pointerdown', e => {
+      e.preventDefault(); const v = s.click + pps() * s.clickPct; s.pops += v; s.total += v; s.clicks++;
+      S.pop(.9 + Math.random() * .5); if (s.clicks % 25 === 0) S.bigpop(1.2);
+      const r = root.getBoundingClientRect(), f = document.createElement('div'); f.className = 'fly'; f.textContent = '+' + fmt(v);
+      f.style.left = (e.clientX - r.left - 20) + 'px'; f.style.top = (e.clientY - r.top - 30) + 'px'; root.appendChild(f); setTimeout(() => f.remove(), 900);
+      render();
+    });
+    api.on(shop, 'click', e => { const el = e.target.closest('[data-b]'); if (!el || el.disabled) return; const b = B.find(x => x.id === el.dataset.b), c = cost(b); if (s.pops < c) return; s.pops -= c; s.own[b.id] = (s.own[b.id] || 0) + 1; S.coin(1 + (s.own[b.id] % 10) * .05); el.animate([{ transform: 'scale(.95)' }, { transform: 'scale(1)' }], 200); render(); save(); });
+    api.on(ups, 'click', e => { const el = e.target.closest('[data-u]'); if (!el || el.disabled) return; const u = UP.find(x => x.id === el.dataset.u); if (s.pops < u.cost) return; s.pops -= u.cost; s.ups.push(u.id); u.f(s); S.win(); render(); save(); });
+    api.every(100, () => { const g = pps() / 10; s.pops += g; s.total += g; render(); });
+    api.every(5000, () => { save(); rec(); });
+    api.on(window, 'pagehide', save);
+    const oldStop = api.stop; api.stop = () => { save(); rec(); oldStop(); };
+    api.info('Your factory saves on this device and keeps popping (at half speed) while you\'re away.');
+    render(); rec();
+  }
+});
+
+/* ===== 46 Gulp (inspired by grow-by-eating cell arena games) ===== */
+DC.register({
+  id: 'gulp', wide: true, cat: 'arcade', isNew: true, name: 'Gulp', emoji: '🟢', color: '#5EE07A', tag: 'Eat smaller blobs, grow huge',
+  how: 'Your blob follows the mouse or your finger (WASD / arrows work too). Eat dots and anything smaller than you. Run from bigger blobs. Space for a speed dash (costs a bit of size).',
+  create(api) {
+    const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#F4F1FB' }), P = api.P, S = DC.sfx;
+    const WORLD = 3000;
+    const NAMES = ['Squishy', 'Blorp', 'Gloop', 'Mochi', 'Bean', 'Noodle', 'Pickle', 'Jelly', 'Dumpling', 'Tofu', 'Sprout', 'Wobble', 'Bubbles', 'Nugget', 'Pudding', 'Zippy', 'Marsh', 'Goo', 'Pebble', 'Muffin'];
+    const me = { x: WORLD / 2, y: WORLD / 2, m: 20, col: '#FF6FA3', name: 'You', vx: 0, vy: 0 };
+    let food = [], bots = [], cam = { x: me.x, y: me.y, z: 1 }, aim = null, keys = {}, dead = false, peak = 20, t = 0, dash = 0, eatenBots = 0;
+    const R = m => Math.sqrt(m) * 4.2;
+    for (let i = 0; i < 700; i++) food.push({ x: Math.random() * WORLD, y: Math.random() * WORLD, c: DC.pick(DC.PALETTE) });
+    function bot() { const m = DC.rand(10, 60) * (Math.random() < .15 ? 4 : 1); let x, y; do { x = Math.random() * WORLD; y = Math.random() * WORLD; } while (Math.hypot(x - me.x, y - me.y) < 500); bots.push({ x, y, m, col: DC.pick(['#5CC8FF', '#B98CFF', '#FFD34D', '#FF8A4C', '#5EE07A', '#4FD1C5', '#FF5D73']), name: DC.pick(NAMES), tx: x, ty: y, think: 0 }); }
+    for (let i = 0; i < 24; i++) bot();
+    api.on(cv, 'pointermove', e => { aim = pt(e); });
+    api.on(cv, 'pointerdown', e => { e.preventDefault(); aim = pt(e); });
+    const KM = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
+    api.on(window, 'keydown', e => { if (KM[e.code]) { e.preventDefault(); keys[KM[e.code]] = 1; aim = null; } if (e.code === 'Space') { e.preventDefault(); doDash(); } });
+    api.on(window, 'keyup', e => { if (KM[e.code]) keys[KM[e.code]] = 0; });
+    api.on(cv, 'dblclick', doDash);
+    function doDash() { if (dead || dash > 0 || me.m < 30) return; dash = .35; me.m *= .93; S.whoosh(1.3); }
+    const speed = m => 230 * Math.pow(m, -.22) * 2.2;
+    function eat(a, b) { a.m += b.m * .85; }
+    api.loop((dt, now) => {
+      t += dt; dash = Math.max(0, dash - dt);
+      if (!dead) {
+        let dx = 0, dy = 0;
+        if (aim) { dx = (aim.x - W / 2) / 120; dy = (aim.y - H / 2) / 120; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } if (l < .08) { dx = dy = 0; } }
+        else { dx = (keys.r || 0) - (keys.l || 0); dy = (keys.d || 0) - (keys.u || 0); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } }
+        const sp = speed(me.m) * (dash ? 2.6 : 1);
+        me.x = DC.clamp(me.x + dx * sp * dt, 0, WORLD); me.y = DC.clamp(me.y + dy * sp * dt, 0, WORLD);
+        me.m = Math.max(20, me.m - me.m * .0025 * dt * (me.m > 200 ? 2 : 1));
+        const r = R(me.m);
+        for (const f of food) if (!f.e && Math.abs(f.x - me.x) < r && Math.abs(f.y - me.y) < r && Math.hypot(f.x - me.x, f.y - me.y) < r) { f.e = true; me.m += 1; if (Math.random() < .5) S.pop(1.6 + Math.random() * .5); }
+      }
+      for (const b of bots) {
+        b.think -= dt;
+        if (b.think <= 0) {
+          b.think = DC.rand(.3, .8);
+          let threat = null, prey = null, bd = 1e9, pd = 1e9;
+          for (const o of [me, ...bots]) { if (o === b || (o === me && dead)) continue; const d = Math.hypot(o.x - b.x, o.y - b.y); if (d > 600) continue; if (o.m > b.m * 1.15 && d < bd) { bd = d; threat = o; } if (o.m * 1.15 < b.m && d < pd) { pd = d; prey = o; } }
+          if (threat && bd < 300) { b.tx = b.x - (threat.x - b.x); b.ty = b.y - (threat.y - b.y); }
+          else if (prey) { b.tx = prey.x; b.ty = prey.y; }
+          else { let best = null, fd = 1e9; for (let i = 0; i < 30; i++) { const f = food[Math.floor(Math.random() * food.length)]; const d = Math.hypot(f.x - b.x, f.y - b.y); if (!f.e && d < fd) { fd = d; best = f; } } if (best) { b.tx = best.x; b.ty = best.y; } }
+        }
+        const a = Math.atan2(b.ty - b.y, b.tx - b.x), sp = speed(b.m) * .9;
+        b.x = DC.clamp(b.x + Math.cos(a) * sp * dt, 0, WORLD); b.y = DC.clamp(b.y + Math.sin(a) * sp * dt, 0, WORLD);
+        b.m = Math.max(10, b.m - b.m * .002 * dt);
+        const r = R(b.m); for (const f of food) if (!f.e && Math.abs(f.x - b.x) < r && Math.abs(f.y - b.y) < r) { f.e = true; b.m += 1; }
+      }
+      // blob vs blob
+      const all = dead ? bots : [me, ...bots];
+      for (let i = 0; i < all.length; i++) for (let j = 0; j < all.length; j++) {
+        const a = all[i], b = all[j]; if (a === b || a.gone || b.gone) continue;
+        if (a.m > b.m * 1.15 && Math.hypot(a.x - b.x, a.y - b.y) < R(a.m) - R(b.m) * .4) {
+          eat(a, b); b.gone = true;
+          if (a === me) { eatenBots++; S.bigpop(1); S.coin(1.2); api.shake(4); P.text(W / 2, H / 2 - R(me.m) * cam.z - 20, `Gulped ${b.name}!`, '#FF6FA3', 22); }
+          if (b === me) { dead = true; S.squish(.5); S.lose(); api.shake(14); api.after(1500, () => api.end(Math.round(peak), { title: `${a.name} gulped you`, msg: `Peak size ${Math.round(peak)} · ate ${eatenBots} blobs` })); }
+        }
+      }
+      bots = bots.filter(b => !b.gone); while (bots.length < 24) bot();
+      food = food.filter(f => !f.e); while (food.length < 700) food.push({ x: Math.random() * WORLD, y: Math.random() * WORLD, c: DC.pick(DC.PALETTE) });
+      if (me.m > peak) { peak = me.m; api.score(Math.round(peak)); }
+      // camera
+      const tz = DC.clamp(1.25 / Math.pow(me.m / 20, .28), .35, 1.25);
+      cam.z = DC.lerp(cam.z, tz, dt * 2); cam.x = DC.lerp(cam.x, me.x, dt * 8); cam.y = DC.lerp(cam.y, me.y, dt * 8);
+      P.update(dt);
+      // draw
+      cx.save(); api.applyShake(cx, dt);
+      cx.fillStyle = '#F4F1FB'; cx.fillRect(-10, -10, W + 20, H + 20);
+      cx.translate(W / 2, H / 2); cx.scale(cam.z, cam.z); cx.translate(-cam.x, -cam.y);
+      const vw = W / 2 / cam.z + 60, vh = H / 2 / cam.z + 60;
+      cx.strokeStyle = '#E3DDF2'; cx.lineWidth = 1 / cam.z; const g = 50;
+      for (let x = Math.floor((cam.x - vw) / g) * g; x < cam.x + vw; x += g) { cx.beginPath(); cx.moveTo(x, cam.y - vh); cx.lineTo(x, cam.y + vh); cx.stroke(); }
+      for (let y = Math.floor((cam.y - vh) / g) * g; y < cam.y + vh; y += g) { cx.beginPath(); cx.moveTo(cam.x - vw, y); cx.lineTo(cam.x + vw, y); cx.stroke(); }
+      cx.strokeStyle = '#FF6FA3'; cx.lineWidth = 8; cx.strokeRect(0, 0, WORLD, WORLD);
+      for (const f of food) { if (Math.abs(f.x - cam.x) > vw || Math.abs(f.y - cam.y) > vh) continue; cx.fillStyle = f.c; cx.beginPath(); cx.arc(f.x, f.y, 5, 0, 7); cx.fill(); }
+      const list = (dead ? bots : [me, ...bots]).slice().sort((a, b) => a.m - b.m);
+      for (const b of list) {
+        const r = R(b.m); if (Math.abs(b.x - cam.x) > vw + r || Math.abs(b.y - cam.y) > vh + r) continue;
+        const wob = Math.sin(t * 5 + b.x * .01) * .03;
+        cx.save(); cx.translate(b.x, b.y); cx.scale(1 + wob, 1 - wob);
+        cx.fillStyle = DC.shade(b.col, -.2); cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fill();
+        cx.fillStyle = b.col; cx.beginPath(); cx.arc(0, 0, r - Math.max(3, r * .08), 0, 7); cx.fill();
+        cx.fillStyle = 'rgba(255,255,255,.4)'; cx.beginPath(); cx.ellipse(-r * .35, -r * .4, r * .25, r * .14, -.6, 0, 7); cx.fill();
+        cx.fillStyle = '#2A1630'; const ex = b === me && aim ? DC.clamp((aim.x - W / 2) / 200, -1, 1) * r * .08 : 0; cx.beginPath(); cx.arc(-r * .22 + ex, -r * .05, r * .09, 0, 7); cx.arc(r * .22 + ex, -r * .05, r * .09, 0, 7); cx.fill();
+        cx.restore();
+        cx.fillStyle = '#fff'; cx.strokeStyle = 'rgba(42,22,48,.6)'; cx.lineWidth = 4 / cam.z; cx.font = `700 ${Math.max(12, r * .32)}px Fredoka, system-ui`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        cx.strokeText(b.name, b.x, b.y + r * .38); cx.fillText(b.name, b.x, b.y + r * .38);
+      }
+      cx.restore();
+      P.draw(cx);
+      // HUD + mini leaderboard
+      cx.fillStyle = '#3B2A70'; cx.font = '700 22px Fredoka, system-ui'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(`Size ${Math.round(me.m)}`, 16, 28);
+      if (dash === 0 && me.m >= 30) { cx.font = '600 14px Fredoka'; cx.fillStyle = '#8C83B8'; cx.fillText('Space / double-tap: dash', 16, 52); }
+      const top = (dead ? bots : [me, ...bots]).slice().sort((a, b) => b.m - a.m).slice(0, 6);
+      cx.fillStyle = 'rgba(59,42,112,.75)'; DC.rr(cx, W - 190, 12, 178, 30 + top.length * 22, 12); cx.fill();
+      cx.fillStyle = '#FFD34D'; cx.font = '700 15px Fredoka'; cx.fillText('Biggest blobs', W - 176, 30);
+      top.forEach((b, i) => { cx.fillStyle = b === me ? '#FF8FB8' : '#fff'; cx.font = '600 14px Fredoka'; cx.textAlign = 'left'; cx.fillText(`${i + 1}. ${b.name}`, W - 176, 54 + i * 22); cx.textAlign = 'right'; cx.fillText(Math.round(b.m), W - 24, 54 + i * 22); });
+      // minimap
+      cx.fillStyle = 'rgba(59,42,112,.25)'; cx.fillRect(W - 110, H - 110, 96, 96); if (!dead) { cx.fillStyle = '#FF6FA3'; cx.beginPath(); cx.arc(W - 110 + me.x / WORLD * 96, H - 110 + me.y / WORLD * 96, 4, 0, 7); cx.fill(); }
+    });
+  }
 });
 
 

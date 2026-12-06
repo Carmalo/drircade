@@ -1,6 +1,6 @@
 /* ===== 30 Vaultbreaker (mission: stealth heist) ===== */
 DC.register({
-  id: 'vaultbreaker', wide: true, cat: 'action', isNew: true, name: 'Vaultbreaker', emoji: '💎', color: '#5CC8FF', tag: 'Stealth heist, 4 missions',
+  id: 'vaultbreaker', wide: true, cat: 'action', name: 'Vaultbreaker', emoji: '💎', color: '#5CC8FF', tag: 'Stealth heist, 4 missions',
   how: 'Steal the diamond and reach the exit without being seen. Stay out of flashlight cones and cameras, time the lasers, throw coins (F or the coin button) to distract guards. WASD / arrows or drag to move.',
   create(api) {
     const LEVELS = [

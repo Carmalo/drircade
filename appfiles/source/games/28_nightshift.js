@@ -1,6 +1,6 @@
 /* ===== 28 Night Shift (horror: cameras, doors, power) ===== */
 DC.register({
-  id: 'nightshift', wide: true, cat: 'horror', isNew: true, name: 'Night Shift', emoji: '📹', color: '#7A8CA8', tag: 'Survive till 6 AM on the cameras',
+  id: 'nightshift', wide: true, cat: 'horror', name: 'Night Shift', emoji: '📹', color: '#7A8CA8', tag: 'Survive till 6 AM on the cameras',
   how: 'Watch the cameras, shut the doors when something is there, and do not run out of power. Q/E doors, A/D lights, Space cameras, 1-6 switch cam.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#050407' }), S = DC.sfx;

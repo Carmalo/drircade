@@ -1,6 +1,6 @@
 /* ===== 32 Gravity Well (sci-fi: slingshot a probe through planets) ===== */
 DC.register({
-  id: 'gravitywell', wide: true, cat: 'puzzle', isNew: true, name: 'Gravity Well', emoji: '🪐', color: '#FF8A4C', tag: 'Bend your shot around planets',
+  id: 'gravitywell', wide: true, cat: 'puzzle', name: 'Gravity Well', emoji: '🪐', color: '#FF8A4C', tag: 'Bend your shot around planets',
   how: 'Drag back from your ship and let go to launch the probe. Planets pull it. Hit the beacon to warp to the next system. 3 probes per system, grab stars for bonus.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#05040d' }), P = api.P, S = DC.sfx;

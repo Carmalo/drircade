@@ -1,6 +1,6 @@
 /* ===== 29 Echo (horror: blind sonar maze) ===== */
 DC.register({
-  id: 'echo', wide: true, cat: 'horror', isNew: true, name: 'Echo', emoji: '🦇', color: '#4FD1C5', tag: 'Blind maze. It hunts by sound.',
+  id: 'echo', wide: true, cat: 'horror', name: 'Echo', emoji: '🦇', color: '#4FD1C5', tag: 'Blind maze. It hunts by sound.',
   how: 'You cannot see. Ping (Space / click / right side of screen) to light up the walls, but the thing in the dark hears every ping. Grab the key, find the exit. Move with WASD / arrows or drag on the left.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#020306' }), S = DC.sfx;

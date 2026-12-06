@@ -1,6 +1,6 @@
 /* ===== 31 Loopback (sci-fi: time-loop co-op with your past selves) ===== */
 DC.register({
-  id: 'loopback', wide: true, cat: 'puzzle', isNew: true, name: 'Loopback', emoji: '⏳', color: '#9B7BFF', tag: 'Team up with your past selves',
+  id: 'loopback', wide: true, cat: 'puzzle', name: 'Loopback', emoji: '⏳', color: '#9B7BFF', tag: 'Team up with your past selves',
   how: 'Every loop rewinds time and your past self replays your exact moves. Plates open doors only while someone stands on them. Arrows / WASD to move, R to start a new loop, Z to erase the last echo.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#0d0a1c' }), P = api.P, S = DC.sfx;
