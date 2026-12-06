@@ -1,6 +1,6 @@
 /* ===== 38 Sky Siege (inspired by classic fixed-shooter invasion games) ===== */
 DC.register({
-  id: 'skysiege', cat: 'arcade', isNew: true, name: 'Sky Siege', emoji: '👾', color: '#5EE07A', tag: 'Hold the line vs the swarm',
+  id: 'skysiege', cat: 'arcade', name: 'Sky Siege', emoji: '👾', color: '#5EE07A', tag: 'Hold the line vs the swarm',
   how: 'Move with ← → / A D, the mouse or drag your finger. You fire on your own. Shoot the marching swarm before it lands, hide behind the bunkers, and blast the UFO for bonus points.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#080418' }), P = api.P, S = DC.sfx;

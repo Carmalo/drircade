@@ -1,6 +1,6 @@
 /* ===== 35 Spike Rush (inspired by rhythm auto-runner platformers) ===== */
 DC.register({
-  id: 'spikerush', wide: true, cat: 'action', isNew: true, name: 'Spike Rush', emoji: '🟨', color: '#FFD34D', tag: 'Jump to the beat, dodge spikes',
+  id: 'spikerush', wide: true, cat: 'action', name: 'Spike Rush', emoji: '🟨', color: '#FFD34D', tag: 'Jump to the beat, dodge spikes',
   how: 'Your cube runs on its own. Tap, click, Space or ↑ to jump. Hold to keep bouncing. Yellow pads launch you, pink rings give a mid-air jump. Don\'t touch spikes or block sides.',
   create(api) {
     const W = 960, H = 540, { cx, cv } = api.canvas(W, H, { bg: '#120a2e' }), P = api.P, S = DC.sfx;

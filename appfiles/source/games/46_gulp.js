@@ -1,6 +1,6 @@
 /* ===== 46 Gulp (inspired by grow-by-eating cell arena games) ===== */
 DC.register({
-  id: 'gulp', wide: true, cat: 'arcade', isNew: true, name: 'Gulp', emoji: '🟢', color: '#5EE07A', tag: 'Eat smaller blobs, grow huge',
+  id: 'gulp', wide: true, cat: 'arcade', name: 'Gulp', emoji: '🟢', color: '#5EE07A', tag: 'Eat smaller blobs, grow huge',
   how: 'Live online: real players share the arena with bots. Your blob follows the mouse or your finger (WASD / arrows work too). Eat dots and anything smaller than you. Run from bigger blobs. Space for a speed dash (costs a bit of size).',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#F4F1FB' }), P = api.P, S = DC.sfx;

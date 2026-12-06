@@ -1,6 +1,6 @@
 /* ===== 44 Tile Tap (inspired by piano tile tapping games; public-domain melodies) ===== */
 DC.register({
-  id: 'tiletap', cat: 'arcade', isNew: true, name: 'Tile Tap', emoji: '🎹', color: '#B98CFF', tag: 'Tap the dark tiles, play the tune',
+  id: 'tiletap', cat: 'arcade', name: 'Tile Tap', emoji: '🎹', color: '#B98CFF', tag: 'Tap the dark tiles, play the tune',
   how: 'Tap the dark tile in the lowest row before it slides off. Never tap the white ones. On a keyboard use D F J K for the 4 lanes. It speeds up as you go.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#fff' }), P = api.P, S = DC.sfx;

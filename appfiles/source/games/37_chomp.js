@@ -1,6 +1,6 @@
 /* ===== 37 Chomp Maze (inspired by classic maze-chase arcade games) ===== */
 DC.register({
-  id: 'chomp', cat: 'arcade', isNew: true, name: 'Chomp Maze', emoji: '🟡', color: '#FFD34D', tag: 'Eat dots, dodge the blobs',
+  id: 'chomp', cat: 'arcade', name: 'Chomp Maze', emoji: '🟡', color: '#FFD34D', tag: 'Eat dots, dodge the blobs',
   how: 'Arrows / WASD or swipe to steer. Eat every dot to clear the maze. Big dots make the blobs scared, so chomp them for big points. Use the side tunnels to escape.',
   create(api) {
     const MAP = [

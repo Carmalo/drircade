@@ -1,6 +1,6 @@
 /* ===== 36 Hop Hop Road (inspired by endless road-crossing hoppers) ===== */
 DC.register({
-  id: 'hophop', cat: 'arcade', isNew: true, name: 'Hop Hop Road', emoji: '🐥', color: '#7BE08A', tag: 'Cross roads, rivers & rails',
+  id: 'hophop', cat: 'arcade', name: 'Hop Hop Road', emoji: '🐥', color: '#7BE08A', tag: 'Cross roads, rivers & rails',
   how: 'Arrow keys / WASD to hop, or swipe. Tap to hop forward. Dodge cars and trains, ride the logs over water, and don\'t dawdle or the hawk gets you.',
   create(api) {
     const C = 60, COLS = 9, W = C * COLS, H = 780, { cx, cv, pt } = api.canvas(W, H, { bg: '#7BE08A' }), P = api.P, S = DC.sfx;

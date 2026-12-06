@@ -1,6 +1,6 @@
 /* ===== 39 Spring Up (inspired by endless jump-up climbers) ===== */
 DC.register({
-  id: 'springup', cat: 'action', isNew: true, name: 'Spring Up', emoji: '🌱', color: '#5EE07A', tag: 'Bounce up forever',
+  id: 'springup', cat: 'action', name: 'Spring Up', emoji: '🌱', color: '#5EE07A', tag: 'Bounce up forever',
   how: 'You bounce on your own. Steer with ← → / A D, the mouse, or hold the left / right side of the screen. Springs launch you, cracked pads crumble, stomp the blobs from above.',
   create(api) {
     const W = 480, H = 720, { cx, cv, pt } = api.canvas(W, H, { bg: '#FFF7E6' }), P = api.P, S = DC.sfx;

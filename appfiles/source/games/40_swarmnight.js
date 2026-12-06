@@ -1,6 +1,6 @@
 /* ===== 40 Swarm Night (inspired by auto-attack horde survival games) ===== */
 DC.register({
-  id: 'swarmnight', wide: true, cat: 'action', isNew: true, name: 'Swarm Night', emoji: '🧛', color: '#9B6BFF', tag: 'Survive the horde till dawn',
+  id: 'swarmnight', wide: true, cat: 'action', name: 'Swarm Night', emoji: '🧛', color: '#9B6BFF', tag: 'Survive the horde till dawn',
   how: 'Move with WASD / arrows, or drag anywhere on a phone. Your weapons fire by themselves. Grab the gems to level up and pick an upgrade. Survive 10 minutes to see the sunrise.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#1a1230' }), P = api.P, S = DC.sfx;

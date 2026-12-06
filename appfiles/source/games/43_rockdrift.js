@@ -1,6 +1,6 @@
 /* ===== 43 Rock Drift (inspired by vector space-rock shooters) ===== */
 DC.register({
-  id: 'rockdrift', wide: true, cat: 'arcade', isNew: true, name: 'Rock Drift', emoji: '☄️', color: '#5CC8FF', tag: 'Blast space rocks to bits',
+  id: 'rockdrift', wide: true, cat: 'arcade', name: 'Rock Drift', emoji: '☄️', color: '#5CC8FF', tag: 'Blast space rocks to bits',
   how: '← → / A D to turn, ↑ / W to thrust, Space to shoot. On a phone use the buttons. Big rocks split into smaller ones. Grab ⚡ for triple shot.',
   create(api) {
     const W = 960, H = 540, { cx, cv } = api.canvas(W, H, { bg: '#05030f' }), P = api.P, S = DC.sfx;

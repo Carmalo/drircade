@@ -1,6 +1,6 @@
 /* ===== 34 Flap Jelly (inspired by one-tap flappy games) ===== */
 DC.register({
-  id: 'flapjelly', cat: 'arcade', isNew: true, name: 'Flap Jelly', emoji: '🪼', color: '#FF8FD0', tag: 'One tap. So many walls.',
+  id: 'flapjelly', cat: 'arcade', name: 'Flap Jelly', emoji: '🪼', color: '#FF8FD0', tag: 'One tap. So many walls.',
   how: 'Tap, click or press Space to flap. Squeeze through the gummy pillars. Grab bubbles for bonus points.',
   create(api) {
     const W = 480, H = 720, { cx, cv } = api.canvas(W, H, { bg: '#2A1B5C' }), P = api.P, S = DC.sfx;

@@ -1,6 +1,6 @@
 /* ===== 45 Pop Factory (inspired by idle clicker games) ===== */
 DC.register({
-  id: 'popfactory', cat: 'chill', isNew: true, name: 'Pop Factory', emoji: '🏭', color: '#5CC8FF', unit: '', tag: 'Click, build, pop millions',
+  id: 'popfactory', cat: 'chill', name: 'Pop Factory', emoji: '🏭', color: '#5CC8FF', unit: '', tag: 'Click, build, pop millions',
   how: 'Tap the giant bubble to pop it. Spend pops on machines that pop for you, even while you\'re away. Your all-time pops go on the leaderboard.',
   create(api) {
     const S = DC.sfx, st = api.stage; st.style.padding = '6px';

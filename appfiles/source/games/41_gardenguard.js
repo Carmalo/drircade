@@ -1,6 +1,6 @@
 /* ===== 41 Garden Guard (inspired by lane-defence plant games) ===== */
 DC.register({
-  id: 'gardenguard', wide: true, cat: 'puzzle', isNew: true, name: 'Garden Guard', emoji: '🌻', color: '#8BD45A', tag: 'Plant a defence vs slimes',
+  id: 'gardenguard', wide: true, cat: 'puzzle', name: 'Garden Guard', emoji: '🌻', color: '#8BD45A', tag: 'Plant a defence vs slimes',
   how: 'Tap a seed card, then tap a tile to plant it. Sunblooms make ☀️ sun, tap the sun to collect it. Shooters, walls and peppers stop the slimes. If a slime reaches your house twice in a lane, game over.',
   create(api) {
     const W = 960, H = 540, { cx, cv, pt } = api.canvas(W, H, { bg: '#4E8F3A' }), P = api.P, S = DC.sfx;
