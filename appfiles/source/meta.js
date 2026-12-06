@@ -228,6 +228,28 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) cloudPush(true); });
   addEventListener('pagehide', () => cloudPush(true));
 
+  /* ---------- skins (unlocked by level) ---------- */
+  const SKINS = [
+    { id: 'pink', n: 'Bubblegum', col: '#FF6FA3', hat: '', lvl: 1 },
+    { id: 'mint', n: 'Mint', col: '#5EE07A', hat: '', lvl: 2 },
+    { id: 'sky', n: 'Sky', col: '#5CC8FF', hat: '', lvl: 3 },
+    { id: 'cap', n: 'Cap', col: '#FF8A4C', hat: '🧢', lvl: 4 },
+    { id: 'grape', n: 'Grape', col: '#B98CFF', hat: '', lvl: 5 },
+    { id: 'party', n: 'Party', col: '#FFD34D', hat: '🥳', lvl: 6 },
+    { id: 'bow', n: 'Bow', col: '#FF8FD0', hat: '🎀', lvl: 7 },
+    { id: 'chef', n: 'Chef', col: '#F4F4F4', hat: '👨‍🍳', lvl: 8 },
+    { id: 'cowboy', n: 'Cowboy', col: '#C98A55', hat: '🤠', lvl: 10 },
+    { id: 'wizard', n: 'Wizard', col: '#6B4BD6', hat: '🧙', lvl: 12 },
+    { id: 'crown', n: 'Royal', col: '#FFC81F', hat: '👑', lvl: 15 },
+    { id: 'halo', n: 'Angel', col: '#FFFFFF', hat: '😇', lvl: 18 },
+    { id: 'devil', n: 'Menace', col: '#E8524A', hat: '😈', lvl: 20 },
+    { id: 'alien', n: 'Alien', col: '#7BE08A', hat: '👽', lvl: 25 },
+    { id: 'gold', n: 'Arcade God', col: '#FFD34D', hat: '💎', lvl: 30 },
+  ];
+  const skin = () => { const L = levelOf(P.xp).L, s = SKINS.find(k => k.id === P.skin); return s && L >= s.lvl ? s : SKINS[0]; };
+  // draw a hat emoji above a blob of radius r at (x,y) on a canvas
+  function drawHat(cx, x, y, r) { const s = skin(); if (!s.hat) return; cx.save(); cx.font = `${Math.max(14, r * 1.1)}px system-ui`; cx.textAlign = 'center'; cx.textBaseline = 'bottom'; cx.fillText(s.hat, x, y - r * .55); cx.restore(); }
+
   /* ---------- modals ---------- */
   function modal(html, cls = '') {
     closeModal();
@@ -268,10 +290,14 @@
         <div><b>${P.topRank ? '#' + P.topRank : '–'}</b><small>best rank</small></div>
       </div>
       ${mg ? `<p class="muted pfav">Most played: <b>${mg.emoji} ${esc(mg.name)}</b> (${most[1]}×)</p>` : ''}
+      <h3 class="ah">Skins <span>unlock by levelling up</span></h3>
+      <div class="skins">${SKINS.map(k => { const ok = lv.L >= k.lvl; return `<button class="sk${skin().id === k.id ? ' on' : ''}" data-sk="${k.id}" ${ok ? '' : 'disabled'} title="${esc(k.n)}${ok ? '' : ' · level ' + k.lvl}"><i style="background:${k.col}">${k.hat}</i><small>${ok ? esc(k.n) : '🔒 Lv ' + k.lvl}</small></button>`; }).join('')}</div>
+      <p class="muted" style="font-size:12.5px;margin:6px 0 0">Your skin shows up in Gulp and Flap Jelly.</p>
       <div class="cloud"></div>
       <h3 class="ah">Achievements <span>${got}/${A.length}</span></h3>
       <div class="achs">${A.map(a => `<div class="ach ${P.ach[a[0]] ? 'got' : ''}" title="${esc(a[3])}"><span>${P.ach[a[0]] ? a[1] : '🔒'}</span><b>${esc(a[2])}</b><small>${esc(a[3])}</small></div>`).join('')}</div>
     `, 'wide');
+    w.querySelector('.skins').onclick = e => { const b = e.target.closest('[data-sk]'); if (!b || b.disabled) return; P.skin = b.dataset.sk; save(); DC.sfx?.pop(1.3); w.querySelectorAll('[data-sk]').forEach(x => x.classList.toggle('on', x === b)); };
     const cbox = w.querySelector('.cloud');
     function drawCloud(msg = '') {
       const c = cloudGet();
@@ -323,7 +349,7 @@
     onLaunch, onStop, onEnd, onRank, drainQueue,
     isFav, toggleFav, toast: queueToast, confetti,
     loadRecords, get records() { return records; },
-    openProfile, openRecords, cloudPush, cloudGet, closeModal, onChange: f => listeners.add(f),
+    openProfile, openRecords, cloudPush, cloudGet, SKINS, skin, drawHat, closeModal, onChange: f => listeners.add(f),
     init(o) { if (o.catOf) catOf = o.catOf; drainQueue(); checkAch(); },
   };
 })();

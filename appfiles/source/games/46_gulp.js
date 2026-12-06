@@ -7,7 +7,7 @@ DC.register({
     const WORLD = 3000;
     const NAMES = ['Squishy', 'Blorp', 'Gloop', 'Mochi', 'Bean', 'Noodle', 'Pickle', 'Jelly', 'Dumpling', 'Tofu', 'Sprout', 'Wobble', 'Bubbles', 'Nugget', 'Pudding', 'Zippy', 'Marsh', 'Goo', 'Pebble', 'Muffin'];
     const myName = window.DRLB ? DRLB.name : 'You';
-    const me = { x: DC.rand(400, WORLD - 400), y: DC.rand(400, WORLD - 400), m: 20, col: DC.pick(['#FF6FA3', '#FF8FD0', '#FFB347']), name: myName, vx: 0, vy: 0, id: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()), me: true };
+    const me = { x: DC.rand(400, WORLD - 400), y: DC.rand(400, WORLD - 400), m: 20, col: window.META ? META.skin().col : '#FF6FA3', name: myName, vx: 0, vy: 0, id: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()), me: true };
     /* ---- online: Supabase Realtime broadcast ---- */
     const remotes = new Map(); let ch = null, sbc = null, online = 'connecting', sendT = 0, killedBy = null;
     (async () => {
@@ -127,6 +127,7 @@ DC.register({
         cx.fillStyle = 'rgba(255,255,255,.4)'; cx.beginPath(); cx.ellipse(-r * .35, -r * .4, r * .25, r * .14, -.6, 0, 7); cx.fill();
         cx.fillStyle = '#2A1630'; const ex = b === me && aim ? DC.clamp((aim.x - W / 2) / 200, -1, 1) * r * .08 : 0; cx.beginPath(); cx.arc(-r * .22 + ex, -r * .05, r * .09, 0, 7); cx.arc(r * .22 + ex, -r * .05, r * .09, 0, 7); cx.fill();
         cx.restore();
+        if (b === me && window.META) META.drawHat(cx, b.x, b.y, r);
         cx.fillStyle = '#fff'; cx.strokeStyle = 'rgba(42,22,48,.6)'; cx.lineWidth = 4 / cam.z; cx.font = `700 ${Math.max(12, r * .32)}px Fredoka, system-ui`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
         const lab = b.remote ? '🌐 ' + b.name : b.name;
         cx.strokeText(lab, b.x, b.y + r * .38); cx.fillText(lab, b.x, b.y + r * .38);

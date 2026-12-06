@@ -188,7 +188,16 @@ input[type=range]{accent-color:var(--pink);width:160px}
 .plv{font-size:15px;margin-bottom:6px}.plv b{color:var(--yellow)}
 .xpbar{height:12px;border-radius:99px;background:var(--bg);overflow:hidden;margin-bottom:4px}
 .xpbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--pink),var(--yellow));transition:width .9s cubic-bezier(.3,1.2,.5,1)}
+.skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+.sk{border:2px solid var(--line);background:var(--bg);border-radius:14px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.sk i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:18px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.sk small{font-size:11px;color:var(--muted);white-space:nowrap}
+.sk.on{border-color:var(--pink)}.sk:disabled{opacity:.45}
 .cloud .cl{font-size:13.5px;margin:0 0 8px}
+#chal{margin:0 auto 12px;max-width:360px;border-radius:14px;padding:8px 12px;font-weight:600;font-size:15px}
+#chal:empty{display:none}
+#chal.win{background:rgba(94,224,122,.15);color:#5EE07A}#chal.lose{background:rgba(255,93,115,.15);color:#FF8A8A}
+.chalbar{background:var(--yellow);color:#3B2400;font-weight:700;border-radius:12px;padding:6px 12px;display:inline-block}
 .cloud .ok{color:#5EE07A!important}
 .cloud .code{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
 .cloud .code b{font-size:26px;letter-spacing:.14em;color:var(--yellow);background:var(--bg);border-radius:12px;padding:6px 12px;font-variant-numeric:tabular-nums}
@@ -304,10 +313,11 @@ body.modal-open{overflow:hidden}
       <p id="overScore">0</p>
       <p id="overBest"></p>
       <p id="overMsg"></p>
+      <div id="chal"></div>
       <div id="overXp"></div>
       <div id="overLb"></div>
       <button class="big" id="again" data-ui="again">Play again</button>
-      <div class="orow"><button class="pill" data-ui="back">All games</button><button class="pill" data-ui="share">📤 Share</button></div>
+      <div class="orow"><button class="pill" data-ui="back">All games</button><button class="pill" data-ui="share">⚔️ Challenge</button></div>
     </div>
   </div>
 </section>
@@ -3748,13 +3758,14 @@ DC.register({
     }
     function drawJelly(x, y) {
       const s = sq * .22; cx.save(); cx.translate(x, y); cx.rotate(rot); cx.scale(1 + s, 1 - s);
-      const g = cx.createRadialGradient(-6, -10, 2, 0, 0, 26); g.addColorStop(0, '#FFE1F3'); g.addColorStop(1, '#FF6FBF');
+      const g = cx.createRadialGradient(-6, -10, 2, 0, 0, 26); const sc = window.META ? META.skin().col : '#FF6FBF'; g.addColorStop(0, DC.shade(sc, .75)); g.addColorStop(1, sc);
       cx.fillStyle = g; cx.beginPath(); cx.arc(0, 0, 22, Math.PI, 0); cx.bezierCurveTo(22, 12, 14, 14, 8, 10); cx.bezierCurveTo(4, 16, -4, 16, -8, 10); cx.bezierCurveTo(-14, 14, -22, 12, -22, 0); cx.fill();
-      cx.strokeStyle = '#FF9ED6'; cx.lineWidth = 3; cx.lineCap = 'round';
+      cx.strokeStyle = DC.shade(sc, .35); cx.lineWidth = 3; cx.lineCap = 'round';
       for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.moveTo(i * 9, 12); cx.quadraticCurveTo(i * 9 + Math.sin(t * 12 + i) * 6, 22, i * 9 - 2, 30 + sq * 4); cx.stroke(); }
       cx.fillStyle = '#2A1630'; cx.beginPath(); cx.ellipse(-7, -4, 3, 4.5, 0, 0, 7); cx.ellipse(7, -4, 3, 4.5, 0, 0, 7); cx.fill();
       cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(-6, -6, 1.2, 0, 7); cx.arc(8, -6, 1.2, 0, 7); cx.fill();
       cx.fillStyle = 'rgba(255,255,255,.6)'; cx.beginPath(); cx.ellipse(-10, -12, 6, 3, -.5, 0, 7); cx.fill();
+      if (window.META) META.drawHat(cx, 0, 4, 22);
       cx.restore();
     }
     function drawPipe(p) {
@@ -5268,7 +5279,7 @@ DC.register({
     const WORLD = 3000;
     const NAMES = ['Squishy', 'Blorp', 'Gloop', 'Mochi', 'Bean', 'Noodle', 'Pickle', 'Jelly', 'Dumpling', 'Tofu', 'Sprout', 'Wobble', 'Bubbles', 'Nugget', 'Pudding', 'Zippy', 'Marsh', 'Goo', 'Pebble', 'Muffin'];
     const myName = window.DRLB ? DRLB.name : 'You';
-    const me = { x: DC.rand(400, WORLD - 400), y: DC.rand(400, WORLD - 400), m: 20, col: DC.pick(['#FF6FA3', '#FF8FD0', '#FFB347']), name: myName, vx: 0, vy: 0, id: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()), me: true };
+    const me = { x: DC.rand(400, WORLD - 400), y: DC.rand(400, WORLD - 400), m: 20, col: window.META ? META.skin().col : '#FF6FA3', name: myName, vx: 0, vy: 0, id: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()), me: true };
     /* ---- online: Supabase Realtime broadcast ---- */
     const remotes = new Map(); let ch = null, sbc = null, online = 'connecting', sendT = 0, killedBy = null;
     (async () => {
@@ -5388,6 +5399,7 @@ DC.register({
         cx.fillStyle = 'rgba(255,255,255,.4)'; cx.beginPath(); cx.ellipse(-r * .35, -r * .4, r * .25, r * .14, -.6, 0, 7); cx.fill();
         cx.fillStyle = '#2A1630'; const ex = b === me && aim ? DC.clamp((aim.x - W / 2) / 200, -1, 1) * r * .08 : 0; cx.beginPath(); cx.arc(-r * .22 + ex, -r * .05, r * .09, 0, 7); cx.arc(r * .22 + ex, -r * .05, r * .09, 0, 7); cx.fill();
         cx.restore();
+        if (b === me && window.META) META.drawHat(cx, b.x, b.y, r);
         cx.fillStyle = '#fff'; cx.strokeStyle = 'rgba(42,22,48,.6)'; cx.lineWidth = 4 / cam.z; cx.font = `700 ${Math.max(12, r * .32)}px Fredoka, system-ui`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
         const lab = b.remote ? '🌐 ' + b.name : b.name;
         cx.strokeText(lab, b.x, b.y + r * .38); cx.fillText(lab, b.x, b.y + r * .38);
@@ -5647,6 +5659,28 @@ DC.register({
   document.addEventListener('visibilitychange', () => { if (document.hidden) cloudPush(true); });
   addEventListener('pagehide', () => cloudPush(true));
 
+  /* ---------- skins (unlocked by level) ---------- */
+  const SKINS = [
+    { id: 'pink', n: 'Bubblegum', col: '#FF6FA3', hat: '', lvl: 1 },
+    { id: 'mint', n: 'Mint', col: '#5EE07A', hat: '', lvl: 2 },
+    { id: 'sky', n: 'Sky', col: '#5CC8FF', hat: '', lvl: 3 },
+    { id: 'cap', n: 'Cap', col: '#FF8A4C', hat: '🧢', lvl: 4 },
+    { id: 'grape', n: 'Grape', col: '#B98CFF', hat: '', lvl: 5 },
+    { id: 'party', n: 'Party', col: '#FFD34D', hat: '🥳', lvl: 6 },
+    { id: 'bow', n: 'Bow', col: '#FF8FD0', hat: '🎀', lvl: 7 },
+    { id: 'chef', n: 'Chef', col: '#F4F4F4', hat: '👨‍🍳', lvl: 8 },
+    { id: 'cowboy', n: 'Cowboy', col: '#C98A55', hat: '🤠', lvl: 10 },
+    { id: 'wizard', n: 'Wizard', col: '#6B4BD6', hat: '🧙', lvl: 12 },
+    { id: 'crown', n: 'Royal', col: '#FFC81F', hat: '👑', lvl: 15 },
+    { id: 'halo', n: 'Angel', col: '#FFFFFF', hat: '😇', lvl: 18 },
+    { id: 'devil', n: 'Menace', col: '#E8524A', hat: '😈', lvl: 20 },
+    { id: 'alien', n: 'Alien', col: '#7BE08A', hat: '👽', lvl: 25 },
+    { id: 'gold', n: 'Arcade God', col: '#FFD34D', hat: '💎', lvl: 30 },
+  ];
+  const skin = () => { const L = levelOf(P.xp).L, s = SKINS.find(k => k.id === P.skin); return s && L >= s.lvl ? s : SKINS[0]; };
+  // draw a hat emoji above a blob of radius r at (x,y) on a canvas
+  function drawHat(cx, x, y, r) { const s = skin(); if (!s.hat) return; cx.save(); cx.font = `${Math.max(14, r * 1.1)}px system-ui`; cx.textAlign = 'center'; cx.textBaseline = 'bottom'; cx.fillText(s.hat, x, y - r * .55); cx.restore(); }
+
   /* ---------- modals ---------- */
   function modal(html, cls = '') {
     closeModal();
@@ -5687,10 +5721,14 @@ DC.register({
         <div><b>${P.topRank ? '#' + P.topRank : '–'}</b><small>best rank</small></div>
       </div>
       ${mg ? `<p class="muted pfav">Most played: <b>${mg.emoji} ${esc(mg.name)}</b> (${most[1]}×)</p>` : ''}
+      <h3 class="ah">Skins <span>unlock by levelling up</span></h3>
+      <div class="skins">${SKINS.map(k => { const ok = lv.L >= k.lvl; return `<button class="sk${skin().id === k.id ? ' on' : ''}" data-sk="${k.id}" ${ok ? '' : 'disabled'} title="${esc(k.n)}${ok ? '' : ' · level ' + k.lvl}"><i style="background:${k.col}">${k.hat}</i><small>${ok ? esc(k.n) : '🔒 Lv ' + k.lvl}</small></button>`; }).join('')}</div>
+      <p class="muted" style="font-size:12.5px;margin:6px 0 0">Your skin shows up in Gulp and Flap Jelly.</p>
       <div class="cloud"></div>
       <h3 class="ah">Achievements <span>${got}/${A.length}</span></h3>
       <div class="achs">${A.map(a => `<div class="ach ${P.ach[a[0]] ? 'got' : ''}" title="${esc(a[3])}"><span>${P.ach[a[0]] ? a[1] : '🔒'}</span><b>${esc(a[2])}</b><small>${esc(a[3])}</small></div>`).join('')}</div>
     `, 'wide');
+    w.querySelector('.skins').onclick = e => { const b = e.target.closest('[data-sk]'); if (!b || b.disabled) return; P.skin = b.dataset.sk; save(); DC.sfx?.pop(1.3); w.querySelectorAll('[data-sk]').forEach(x => x.classList.toggle('on', x === b)); };
     const cbox = w.querySelector('.cloud');
     function drawCloud(msg = '') {
       const c = cloudGet();
@@ -5742,7 +5780,7 @@ DC.register({
     onLaunch, onStop, onEnd, onRank, drainQueue,
     isFav, toggleFav, toast: queueToast, confetti,
     loadRecords, get records() { return records; },
-    openProfile, openRecords, cloudPush, cloudGet, closeModal, onChange: f => listeners.add(f),
+    openProfile, openRecords, cloudPush, cloudGet, SKINS, skin, drawHat, closeModal, onChange: f => listeners.add(f),
     init(o) { if (o.catOf) catOf = o.catOf; drainQueue(); checkAch(); },
   };
 })();
@@ -5751,7 +5789,8 @@ DC.register({
 (() => {
   const $ = s => document.querySelector(s);
   const hub = $('#hub'), play = $('#play'), stage = $('#stage'), over = $('#over');
-  let current = null, currentGame = null, overLb = null, lastResult = null;
+  let current = null, currentGame = null, overLb = null, lastResult = null, challenge = null;
+  const isLow = id => ['blobpop', 'minepop'].includes(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const fmt = (v, unit) => v == null ? '–' : (unit === 's' ? v.toFixed(2) + 's' : unit === '%' ? v.toFixed(1) + '%' : Math.round(v).toLocaleString());
@@ -5925,7 +5964,11 @@ DC.register({
       $('#overScore').textContent = fmt(score, unit);
       $('#overBest').textContent = isBest ? (prev == null ? 'First score saved' : `Old best ${fmt(prev, unit)}`) : `Best ${fmt(prev, unit)}`;
       $('#overMsg').textContent = msg || '';
-      lastResult = { score, unit, game: currentGame };
+      lastResult = { score, unit, game: currentGame, rank: null }; const lr = lastResult;
+      lb?.then(r => { if (r) lr.rank = r.rank; });
+      const ch = challenge && challenge.id === currentGame.id ? challenge : null, chEl = $('#chal');
+      chEl.className = ''; chEl.textContent = '';
+      if (ch && score > 0) { const won = isLow(ch.id) ? score < ch.score : score > ch.score; chEl.className = won ? 'win' : 'lose'; chEl.textContent = won ? `🏆 You beat ${ch.name}'s ${fmt(ch.score, unit)}!` : `😤 ${ch.name}'s ${fmt(ch.score, unit)} still stands. Again!`; if (won) { challenge = null; } }
       // XP
       const xp = META.onEnd(currentGame, { score, isBest });
       const b = xp.before, a = xp.after, levelled = a.L > b.L;
@@ -5956,10 +5999,13 @@ DC.register({
     stage.innerHTML = '';
     current = DC.makeAPI(g, stage, ui);
     g.create(current);
+    if (challenge && challenge.id === g.id) current.info(`<span class="chalbar">⚔️ Challenge: beat ${esc(challenge.name)}'s ${fmt(challenge.score, g.unit)}</span>`);
   }
   function route() {
     const m = location.hash.match(/^#\/play\/([\w-]+)/);
     const g = m && byId(m[1]);
+    const q = new URLSearchParams(location.hash.split('?')[1] || '');
+    if (g && q.has('c')) { const sc = parseFloat(q.get('c')); if (isFinite(sc) && sc > 0) challenge = { id: g.id, score: sc, name: (q.get('n') || 'A mate').replace(/[^\p{L}\p{N} _.!?-]/gu, '').slice(0, 16) || 'A mate' }; history.replaceState(null, '', '#/play/' + g.id); }
     META.closeModal();
     if (g && g.href) { META.onLaunch(g); location.replace(g.href); return; }
     if (g) { hub.hidden = true; play.hidden = false; document.body.classList.add('in-game'); scrollTo(0, 0); start(g); }
@@ -5973,13 +6019,34 @@ DC.register({
   }
   addEventListener('scroll', () => { if (!hub.hidden) DC.store.set('scroll', scrollY); }, { passive: true });
 
+  function shareCard(r, name) {
+    const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), g = r.game;
+    const bg = x.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#140E28'); bg.addColorStop(1, '#2A1B5C'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < W; i += 40) for (let j = 0; j < H; j += 40) { x.beginPath(); x.arc(i, j, 3, 0, 7); x.fill(); }
+    x.fillStyle = g.color; x.beginPath(); x.roundRect(90, 200, W - 180, 760, 60); x.fill();
+    x.fillStyle = 'rgba(0,0,0,.22)'; x.beginPath(); x.roundRect(90, 930, W - 180, 30, [0, 0, 60, 60]); x.fill();
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = '700 110px Fredoka, system-ui'; { const w1 = x.measureText('dri').width, w2 = x.measureText('rcade').width, x0 = W / 2 - (w1 + w2) / 2; x.textAlign = 'left'; x.fillStyle = '#FFD34D'; x.fillText('dri', x0, 110); x.fillStyle = '#FF6FA3'; x.fillText('rcade', x0 + w1, 110); x.textAlign = 'center'; }
+    x.font = '230px system-ui'; x.fillText(g.emoji, W / 2, 400);
+    x.fillStyle = '#1A1030'; x.font = '700 76px Fredoka, system-ui'; x.fillText(g.name, W / 2, 590);
+    x.font = '700 170px Fredoka, system-ui'; x.fillText(fmt(r.score, r.unit), W / 2, 740);
+    x.font = '600 50px Fredoka, system-ui'; x.fillStyle = 'rgba(26,16,48,.75)'; x.fillText(r.rank ? `#${r.rank} in the world` : `by ${name}`, W / 2, 870);
+    x.fillStyle = '#fff'; x.font = '700 64px Fredoka, system-ui'; x.fillText('Can you beat me?', W / 2, 1090);
+    x.fillStyle = '#A99CD6'; x.font = '500 40px Fredoka, system-ui'; x.fillText(location.host || 'drircade.netlify.app', W / 2, 1180);
+    return new Promise(res => c.toBlob(res, 'image/png'));
+  }
   async function share() {
     const r = lastResult; if (!r) return;
-    const url = `${location.origin}${location.pathname}#/play/${r.game.id}`;
-    const text = `I scored ${fmt(r.score, r.unit)} in ${r.game.name} on drircade. Can you beat it?`;
+    const name = window.DRLB ? DRLB.name : 'A mate';
+    const url = `${location.origin}${location.pathname}#/play/${r.game.id}${r.score > 0 ? `?c=${encodeURIComponent(r.score)}&n=${encodeURIComponent(name)}` : ''}`;
+    const text = `I got ${fmt(r.score, r.unit)} in ${r.game.name} on drircade. Beat me 👉`;
     try {
-      if (navigator.share) await navigator.share({ title: 'drircade', text, url });
-      else { await navigator.clipboard.writeText(`${text} ${url}`); META.toast('📋', 'Copied', 'Paste it to your mates'); }
+      const blob = await shareCard(r, name), file = blob && new File([blob], `drircade-${r.game.id}.png`, { type: 'image/png' });
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: `${text} ${url}` }); return; }
+      if (navigator.share) { await navigator.share({ title: 'drircade', text, url }); return; }
+      await navigator.clipboard.writeText(`${text} ${url}`).catch(() => {});
+      if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `drircade-${r.game.id}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+      META.toast('📋', 'Challenge link copied', 'Card image downloaded too');
     } catch {}
   }
 

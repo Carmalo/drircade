@@ -31,13 +31,14 @@ DC.register({
     }
     function drawJelly(x, y) {
       const s = sq * .22; cx.save(); cx.translate(x, y); cx.rotate(rot); cx.scale(1 + s, 1 - s);
-      const g = cx.createRadialGradient(-6, -10, 2, 0, 0, 26); g.addColorStop(0, '#FFE1F3'); g.addColorStop(1, '#FF6FBF');
+      const g = cx.createRadialGradient(-6, -10, 2, 0, 0, 26); const sc = window.META ? META.skin().col : '#FF6FBF'; g.addColorStop(0, DC.shade(sc, .75)); g.addColorStop(1, sc);
       cx.fillStyle = g; cx.beginPath(); cx.arc(0, 0, 22, Math.PI, 0); cx.bezierCurveTo(22, 12, 14, 14, 8, 10); cx.bezierCurveTo(4, 16, -4, 16, -8, 10); cx.bezierCurveTo(-14, 14, -22, 12, -22, 0); cx.fill();
-      cx.strokeStyle = '#FF9ED6'; cx.lineWidth = 3; cx.lineCap = 'round';
+      cx.strokeStyle = DC.shade(sc, .35); cx.lineWidth = 3; cx.lineCap = 'round';
       for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.moveTo(i * 9, 12); cx.quadraticCurveTo(i * 9 + Math.sin(t * 12 + i) * 6, 22, i * 9 - 2, 30 + sq * 4); cx.stroke(); }
       cx.fillStyle = '#2A1630'; cx.beginPath(); cx.ellipse(-7, -4, 3, 4.5, 0, 0, 7); cx.ellipse(7, -4, 3, 4.5, 0, 0, 7); cx.fill();
       cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(-6, -6, 1.2, 0, 7); cx.arc(8, -6, 1.2, 0, 7); cx.fill();
       cx.fillStyle = 'rgba(255,255,255,.6)'; cx.beginPath(); cx.ellipse(-10, -12, 6, 3, -.5, 0, 7); cx.fill();
+      if (window.META) META.drawHat(cx, 0, 4, 22);
       cx.restore();
     }
     function drawPipe(p) {

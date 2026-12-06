@@ -2,7 +2,8 @@
 (() => {
   const $ = s => document.querySelector(s);
   const hub = $('#hub'), play = $('#play'), stage = $('#stage'), over = $('#over');
-  let current = null, currentGame = null, overLb = null, lastResult = null;
+  let current = null, currentGame = null, overLb = null, lastResult = null, challenge = null;
+  const isLow = id => ['blobpop', 'minepop'].includes(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const fmt = (v, unit) => v == null ? '–' : (unit === 's' ? v.toFixed(2) + 's' : unit === '%' ? v.toFixed(1) + '%' : Math.round(v).toLocaleString());
@@ -176,7 +177,11 @@
       $('#overScore').textContent = fmt(score, unit);
       $('#overBest').textContent = isBest ? (prev == null ? 'First score saved' : `Old best ${fmt(prev, unit)}`) : `Best ${fmt(prev, unit)}`;
       $('#overMsg').textContent = msg || '';
-      lastResult = { score, unit, game: currentGame };
+      lastResult = { score, unit, game: currentGame, rank: null }; const lr = lastResult;
+      lb?.then(r => { if (r) lr.rank = r.rank; });
+      const ch = challenge && challenge.id === currentGame.id ? challenge : null, chEl = $('#chal');
+      chEl.className = ''; chEl.textContent = '';
+      if (ch && score > 0) { const won = isLow(ch.id) ? score < ch.score : score > ch.score; chEl.className = won ? 'win' : 'lose'; chEl.textContent = won ? `🏆 You beat ${ch.name}'s ${fmt(ch.score, unit)}!` : `😤 ${ch.name}'s ${fmt(ch.score, unit)} still stands. Again!`; if (won) { challenge = null; } }
       // XP
       const xp = META.onEnd(currentGame, { score, isBest });
       const b = xp.before, a = xp.after, levelled = a.L > b.L;
@@ -207,10 +212,13 @@
     stage.innerHTML = '';
     current = DC.makeAPI(g, stage, ui);
     g.create(current);
+    if (challenge && challenge.id === g.id) current.info(`<span class="chalbar">⚔️ Challenge: beat ${esc(challenge.name)}'s ${fmt(challenge.score, g.unit)}</span>`);
   }
   function route() {
     const m = location.hash.match(/^#\/play\/([\w-]+)/);
     const g = m && byId(m[1]);
+    const q = new URLSearchParams(location.hash.split('?')[1] || '');
+    if (g && q.has('c')) { const sc = parseFloat(q.get('c')); if (isFinite(sc) && sc > 0) challenge = { id: g.id, score: sc, name: (q.get('n') || 'A mate').replace(/[^\p{L}\p{N} _.!?-]/gu, '').slice(0, 16) || 'A mate' }; history.replaceState(null, '', '#/play/' + g.id); }
     META.closeModal();
     if (g && g.href) { META.onLaunch(g); location.replace(g.href); return; }
     if (g) { hub.hidden = true; play.hidden = false; document.body.classList.add('in-game'); scrollTo(0, 0); start(g); }
@@ -224,13 +232,34 @@
   }
   addEventListener('scroll', () => { if (!hub.hidden) DC.store.set('scroll', scrollY); }, { passive: true });
 
+  function shareCard(r, name) {
+    const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), g = r.game;
+    const bg = x.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#140E28'); bg.addColorStop(1, '#2A1B5C'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < W; i += 40) for (let j = 0; j < H; j += 40) { x.beginPath(); x.arc(i, j, 3, 0, 7); x.fill(); }
+    x.fillStyle = g.color; x.beginPath(); x.roundRect(90, 200, W - 180, 760, 60); x.fill();
+    x.fillStyle = 'rgba(0,0,0,.22)'; x.beginPath(); x.roundRect(90, 930, W - 180, 30, [0, 0, 60, 60]); x.fill();
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = '700 110px Fredoka, system-ui'; { const w1 = x.measureText('dri').width, w2 = x.measureText('rcade').width, x0 = W / 2 - (w1 + w2) / 2; x.textAlign = 'left'; x.fillStyle = '#FFD34D'; x.fillText('dri', x0, 110); x.fillStyle = '#FF6FA3'; x.fillText('rcade', x0 + w1, 110); x.textAlign = 'center'; }
+    x.font = '230px system-ui'; x.fillText(g.emoji, W / 2, 400);
+    x.fillStyle = '#1A1030'; x.font = '700 76px Fredoka, system-ui'; x.fillText(g.name, W / 2, 590);
+    x.font = '700 170px Fredoka, system-ui'; x.fillText(fmt(r.score, r.unit), W / 2, 740);
+    x.font = '600 50px Fredoka, system-ui'; x.fillStyle = 'rgba(26,16,48,.75)'; x.fillText(r.rank ? `#${r.rank} in the world` : `by ${name}`, W / 2, 870);
+    x.fillStyle = '#fff'; x.font = '700 64px Fredoka, system-ui'; x.fillText('Can you beat me?', W / 2, 1090);
+    x.fillStyle = '#A99CD6'; x.font = '500 40px Fredoka, system-ui'; x.fillText(location.host || 'drircade.netlify.app', W / 2, 1180);
+    return new Promise(res => c.toBlob(res, 'image/png'));
+  }
   async function share() {
     const r = lastResult; if (!r) return;
-    const url = `${location.origin}${location.pathname}#/play/${r.game.id}`;
-    const text = `I scored ${fmt(r.score, r.unit)} in ${r.game.name} on drircade. Can you beat it?`;
+    const name = window.DRLB ? DRLB.name : 'A mate';
+    const url = `${location.origin}${location.pathname}#/play/${r.game.id}${r.score > 0 ? `?c=${encodeURIComponent(r.score)}&n=${encodeURIComponent(name)}` : ''}`;
+    const text = `I got ${fmt(r.score, r.unit)} in ${r.game.name} on drircade. Beat me 👉`;
     try {
-      if (navigator.share) await navigator.share({ title: 'drircade', text, url });
-      else { await navigator.clipboard.writeText(`${text} ${url}`); META.toast('📋', 'Copied', 'Paste it to your mates'); }
+      const blob = await shareCard(r, name), file = blob && new File([blob], `drircade-${r.game.id}.png`, { type: 'image/png' });
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: `${text} ${url}` }); return; }
+      if (navigator.share) { await navigator.share({ title: 'drircade', text, url }); return; }
+      await navigator.clipboard.writeText(`${text} ${url}`).catch(() => {});
+      if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `drircade-${r.game.id}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+      META.toast('📋', 'Challenge link copied', 'Card image downloaded too');
     } catch {}
   }
 

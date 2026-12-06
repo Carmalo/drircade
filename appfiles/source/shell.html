@@ -188,7 +188,16 @@ input[type=range]{accent-color:var(--pink);width:160px}
 .plv{font-size:15px;margin-bottom:6px}.plv b{color:var(--yellow)}
 .xpbar{height:12px;border-radius:99px;background:var(--bg);overflow:hidden;margin-bottom:4px}
 .xpbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--pink),var(--yellow));transition:width .9s cubic-bezier(.3,1.2,.5,1)}
+.skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+.sk{border:2px solid var(--line);background:var(--bg);border-radius:14px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.sk i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:18px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.sk small{font-size:11px;color:var(--muted);white-space:nowrap}
+.sk.on{border-color:var(--pink)}.sk:disabled{opacity:.45}
 .cloud .cl{font-size:13.5px;margin:0 0 8px}
+#chal{margin:0 auto 12px;max-width:360px;border-radius:14px;padding:8px 12px;font-weight:600;font-size:15px}
+#chal:empty{display:none}
+#chal.win{background:rgba(94,224,122,.15);color:#5EE07A}#chal.lose{background:rgba(255,93,115,.15);color:#FF8A8A}
+.chalbar{background:var(--yellow);color:#3B2400;font-weight:700;border-radius:12px;padding:6px 12px;display:inline-block}
 .cloud .ok{color:#5EE07A!important}
 .cloud .code{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
 .cloud .code b{font-size:26px;letter-spacing:.14em;color:var(--yellow);background:var(--bg);border-radius:12px;padding:6px 12px;font-variant-numeric:tabular-nums}
@@ -304,10 +313,11 @@ body.modal-open{overflow:hidden}
       <p id="overScore">0</p>
       <p id="overBest"></p>
       <p id="overMsg"></p>
+      <div id="chal"></div>
       <div id="overXp"></div>
       <div id="overLb"></div>
       <button class="big" id="again" data-ui="again">Play again</button>
-      <div class="orow"><button class="pill" data-ui="back">All games</button><button class="pill" data-ui="share">📤 Share</button></div>
+      <div class="orow"><button class="pill" data-ui="back">All games</button><button class="pill" data-ui="share">⚔️ Challenge</button></div>
     </div>
   </div>
 </section>
