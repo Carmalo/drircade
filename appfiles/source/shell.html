@@ -369,9 +369,7 @@ body.adm .logo::after{content:'ADMIN';align-self:flex-start;margin:6px 0 0 10px;
 @keyframes cs-in{from{transform:translateY(14px) scale(.9);opacity:0}}
 @keyframes cs-hit{40%{transform:scale(1.04);border-color:var(--yellow)}}
 .cs-note{color:var(--muted);font-size:12.5px;margin:12px 0 0}
-body.cs-rainbow{animation:cs-hue 8s linear infinite}
-@keyframes cs-hue{to{filter:hue-rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.cs-chest,.cs-chest.open .cs-rays,body.cs-rainbow{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.cs-chest,.cs-chest.open .cs-rays{animation:none!important}}
 </style>
 </head>
 <body>

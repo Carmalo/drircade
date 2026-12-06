@@ -12,9 +12,10 @@
   let dirty = false;
   const refresh = () => { META.save(); META.checkAch(); dirty = true; };
 
-  /* ---------- looks: rainbow + party mode (persist on this device) ---------- */
-  const fx = S.get('cs_fx', { rainbow: false, party: false });
-  const applyFx = () => document.body.classList.toggle('cs-rainbow', !!fx.rainbow);
+  /* ---------- looks: party mode (persist on this device) ---------- */
+  const fx = S.get('cs_fx', { party: false });
+  delete fx.rainbow; S.set('cs_fx', fx); // rainbow mode was removed
+  const applyFx = () => document.body.classList.remove('cs-rainbow');
   addEventListener('pointerdown', e => { if (fx.party && !e.target.closest('.cs-wrap')) META.confetti(14, e.clientX, e.clientY); }, true);
   applyFx();
 
@@ -28,10 +29,9 @@
       return n ? `${n} achievements unlocked` : 'You already have them all'; } },
     { id: 'spin', icon: '🎡', name: 'Spin Again', desc: 'Resets today’s daily spin', run() {
       backup(); P.spinDay = ''; return 'Daily spin is back'; } },
-    { id: 'rainbow', icon: '🌈', name: 'Rainbow Mode', desc: 'The whole arcade shifts colours', toggle: 'rainbow' },
     { id: 'party', icon: '🎉', name: 'Party Mode', desc: 'Confetti on every tap', toggle: 'party' },
     { id: 'undo', icon: '↩️', name: 'Undo Cheats', desc: 'Back to how you were before your first cheat', run() {
-      const b = S.get('cs_backup', null); fx.rainbow = fx.party = false; S.set('cs_fx', fx); applyFx();
+      const b = S.get('cs_backup', null); fx.party = false; S.set('cs_fx', fx); applyFx();
       if (!b) return 'Nothing to undo';
       for (const k of Object.keys(P)) delete P[k]; Object.assign(P, b); S.set('cs_backup', null);
       return 'Profile restored'; } },
