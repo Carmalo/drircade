@@ -2,7 +2,8 @@
 (() => {
   const $ = s => document.querySelector(s);
   const hub = $('#hub'), play = $('#play'), stage = $('#stage'), over = $('#over');
-  let current = null, currentGame = null, overLb = null;
+  let current = null, currentGame = null, overLb = null, lastResult = null;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const fmt = (v, unit) => v == null ? '–' : (unit === 's' ? v.toFixed(2) + 's' : unit === '%' ? v.toFixed(1) + '%' : Math.round(v).toLocaleString());
 
@@ -23,41 +24,147 @@
     sandbox: 'chill', fidget: 'chill', void: 'chill',
   };
   const catOf = g => g.cat || CAT_OF[g.id] || 'arcade';
-  let filter = DC.store.get('filter', 'all');
-  if (filter !== 'all' && filter !== 'new' && !CATS.some(c => c.id === filter)) filter = 'all';
+  const byId = id => DC.games.find(g => g.id === id);
+  META.init({ catOf });
 
+  let filter = DC.store.get('filter', 'all'), query = '';
+  if (!['all', 'new', 'fav'].includes(filter) && !CATS.some(c => c.id === filter)) filter = 'all';
+
+  /* ---------- hub rendering ---------- */
+  const recBoard = g => g.id === 'hush' ? 'hush:normal' : g.id;
+  function wrLine(g) {
+    const r = META.records[recBoard(g)]; if (!r || g.toy) return '';
+    const u = g.id === 'hush' ? 'time' : g.id === 'palm-heat' ? '$' : g.id === 'last-words' ? 'm' : /abattoir/.test(g.id) ? 'floor' : g.unit;
+    return `<span class="wr">👑 ${window.DRLB ? DRLB.fmt(r.score, u) : fmt(r.score, u)} · ${esc(r.name)}</span>`;
+  }
+  const daily = () => META.dailyGame();
   const card = (g, i) => {
-    const b = DC.best(g.id);
-    return `<a class="card" href="${g.href||'#/play/'+g.id}" style="--c:${g.color};--d:${Math.min(i, 16) * 25}ms" data-id="${g.id}">
-        ${g.isNew ? '<span class="newtag">NEW</span>' : ''}
+    const b = DC.best(g.id), fav = META.isFav(g.id), isDaily = daily()?.id === g.id;
+    return `<a class="card" href="${g.href || '#/play/' + g.id}" style="--c:${g.color};--d:${Math.min(i, 16) * 25}ms" data-id="${g.id}">
+        ${isDaily ? '<span class="dailytag">DAILY</span>' : g.isNew ? '<span class="newtag">NEW</span>' : ''}
         <span class="art" aria-hidden="true">${g.emoji}</span>
-        <span class="meta"><b>${g.name}</b><small>${g.tag}</small></span>
-        <span class="best">${g.href ? (g.badge||'Open') : g.toy ? 'Toy' : b == null ? 'New' : '★ ' + fmt(b, g.unit)}</span>
+        <span class="meta"><b>${esc(g.name)}</b><small>${esc(g.tag)}</small>${wrLine(g)}</span>
+        <span class="best">${g.href ? (g.badge || 'Open') : g.toy ? 'Toy' : b == null ? '▶ Play' : '★ ' + fmt(b, g.unit)}</span>
+        <span class="fav${fav ? ' on' : ''}" role="button" tabindex="0" data-fav="${g.id}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from' : 'Add to'} favourites">💖</span>
       </a>`;
   };
   const section = (title, icon, blurb, list) => list.length ? `<section class="cat">
       <div class="cathead"><h2><span aria-hidden="true">${icon}</span> ${title}</h2><span class="catn">${list.length}</span>${blurb ? `<p>${blurb}</p>` : ''}</div>
       <div class="grid">${list.map(card).join('')}</div></section>` : '';
 
+  function renderProfilePill() {
+    const P = META.P, lv = META.levelOf(P.xp);
+    $('#pAv').textContent = P.avatar;
+    $('#pName').textContent = window.DRLB ? DRLB.name : 'Player';
+    $('#pLv').textContent = `Lv ${lv.L}`;
+    $('#pXp').style.width = (lv.pct * 100).toFixed(1) + '%';
+    const got = META.A.filter(a => P.ach[a[0]]).length;
+    $('#statsline').innerHTML = `<span>⚡ <b>Level ${lv.L}</b> ${META.titleOf(lv.L)}</span><span>🎮 <b>${P.runs}</b> runs</span><span>🏅 <b>${got}</b>/${META.A.length} achievements</span>${META.streak() ? `<span>🔥 <b>${META.streak()}</b> day streak</span>` : ''}`;
+  }
+  function renderDaily() {
+    const g = daily(), el = $('#daily'); if (!g) { el.hidden = true; return; }
+    const done = META.dailyDone(), st = META.streak();
+    const now = new Date(), mid = new Date(now); mid.setHours(24, 0, 0, 0);
+    const left = mid - now, hh = Math.floor(left / 36e5), mm = Math.floor(left % 36e5 / 6e4);
+    el.href = '#/play/' + g.id; el.style.setProperty('--c', g.color); el.classList.toggle('done', done);
+    el.innerHTML = `<span class="dk">📅 DAILY CHALLENGE</span>
+      <h3>${esc(g.name)}</h3><p>${done ? 'Done for today. Come back tomorrow to keep your streak.' : 'Set any score today for bonus XP and keep your streak going.'}</p>
+      <div class="drow"><span class="dchip">+${100 + Math.min(100, st * 20)} XP</span><span class="dchip">🔥 ${st} day${st === 1 ? '' : 's'}</span><span class="dchip">⏳ ${hh}h ${mm}m left</span></div>
+      <span class="dgo">${done ? '✓ Completed · play again' : '▶ Play now'}</span>
+      <span class="dart" aria-hidden="true">${g.emoji}</span>`;
+  }
+  function renderRecent() {
+    const list = META.P.recent.map(byId).filter(Boolean).slice(0, 8), el = $('#recent');
+    el.hidden = !list.length || !!query;
+    if (!list.length) return;
+    el.innerHTML = `<h2>⏪ Continue playing</h2><div class="rrowx">${list.map(g => {
+      const b = DC.best(g.id);
+      return `<a class="mini" href="${g.href || '#/play/' + g.id}" data-id="${g.id}" style="--c:${g.color}"><span class="me">${g.emoji}</span><span><b>${esc(g.name)}</b><small>${g.href ? (g.badge || 'Open') : g.toy ? 'Toy' : b == null ? 'Not played' : '★ ' + fmt(b, g.unit)}</small></span></a>`;
+    }).join('')}</div>`;
+  }
   function renderHub() {
-    const fresh = DC.games.filter(g => g.isNew);
-    const chips = [{ id: 'all', name: 'All', n: DC.games.length }, ...(fresh.length ? [{ id: 'new', name: 'New', n: fresh.length }] : []),
+    const fresh = DC.games.filter(g => g.isNew), favs = DC.games.filter(g => META.isFav(g.id));
+    if (filter === 'fav' && !favs.length) filter = 'all';
+    const chips = [{ id: 'all', name: 'All', n: DC.games.length }, ...(favs.length ? [{ id: 'fav', name: '💖 Favourites', n: favs.length }] : []),
+      ...(fresh.length ? [{ id: 'new', name: 'New', n: fresh.length }] : []),
       ...CATS.map(c => ({ id: c.id, name: c.name, n: DC.games.filter(g => catOf(g) === c.id).length }))];
     $('#chips').innerHTML = chips.map(c => `<button class="chip${c.id === filter ? ' on' : ''}" data-f="${c.id}" aria-pressed="${c.id === filter}">${c.name}<i>${c.n}</i></button>`).join('');
     let html = '';
-    if (filter === 'all') {
+    const q = query.trim().toLowerCase();
+    if (q) {
+      const hits = DC.games.filter(g => (g.name + ' ' + g.tag + ' ' + catOf(g) + ' ' + (CATS.find(c => c.id === catOf(g))?.name || '')).toLowerCase().includes(q));
+      html = hits.length ? section(`Results for “${esc(query.trim())}”`, '🔎', '', hits) : `<p class="empty">No games match “${esc(query.trim())}”. Try “horror”, “vr” or “pop”.</p>`;
+    } else if (filter === 'all') {
+      if (favs.length) html += section('Favourites', '💖', '', favs);
       html += section('New drops', '✨', 'Just added to the arcade.', fresh);
       for (const c of CATS) html += section(c.name, c.icon, c.blurb, DC.games.filter(g => catOf(g) === c.id));
     } else if (filter === 'new') html = section('New drops', '✨', 'Just added to the arcade.', fresh);
+    else if (filter === 'fav') html = section('Favourites', '💖', 'Your picks.', favs);
     else { const c = CATS.find(x => x.id === filter); html = section(c.name, c.icon, c.blurb, DC.games.filter(g => catOf(g) === c.id)); }
     $('#grid').innerHTML = html;
     $('#count').textContent = DC.games.length;
+    $('#q').placeholder = `Search ${DC.games.length} games`;
+    renderProfilePill(); renderDaily(); renderRecent();
   }
+  META.onChange(() => { if (!hub.hidden) renderProfilePill(); });
+  document.querySelectorAll('.logo .lw').forEach((l, i) => l.style.setProperty('--i', i));
+
   $('#chips').addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b) return;
-    DC.audio.get(); DC.sfx.click(1.1); filter = b.dataset.f; DC.store.set('filter', filter); renderHub();
+    DC.audio.get(); DC.sfx.click(1.1); filter = b.dataset.f; DC.store.set('filter', filter);
+    if (query) { query = ''; $('#q').value = ''; }
+    renderHub();
+  });
+  $('#q').addEventListener('input', e => { query = e.target.value; renderHub(); if (DC.audio.ctx) DC.sfx.tick(1 + Math.random() * .3); });
+  $('#q').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { query = ''; e.target.value = ''; renderHub(); e.target.blur(); }
+    if (e.key === 'Enter') { const c = $('#grid .card'); if (c) c.click(); }
   });
 
+  // favourites, launching standalone games, card tilt
+  $('#hub').addEventListener('click', e => {
+    const f = e.target.closest('[data-fav]');
+    if (f) {
+      e.preventDefault(); e.stopPropagation(); DC.audio.get();
+      const on = META.toggleFav(f.dataset.fav); on ? DC.sfx.pop(1.3) : DC.sfx.squish(1.2);
+      if (on) { const r = f.getBoundingClientRect(); META.confetti(18, r.left + r.width / 2, r.top); }
+      renderHub(); return;
+    }
+    const c = e.target.closest('a[data-id]');
+    if (c) { DC.audio.get(); DC.sfx.pop(); const g = byId(c.dataset.id); if (g && g.href) META.onLaunch(g); }
+  }, true);
+  $('#hub').addEventListener('keydown', e => { const f = e.target.closest?.('[data-fav]'); if (f && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); f.click(); } });
+  if (matchMedia('(pointer:fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let tilted = null;
+    $('#grid').addEventListener('pointermove', e => {
+      const c = e.target.closest('.card'); if (tilted && tilted !== c) { tilted.classList.remove('tilt'); tilted = null; }
+      if (!c) return; const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      c.style.setProperty('--rx', (-y * 14).toFixed(1) + 'deg'); c.style.setProperty('--ry', (x * 16).toFixed(1) + 'deg'); c.classList.add('tilt'); tilted = c;
+    });
+    $('#grid').addEventListener('pointerleave', () => { tilted?.classList.remove('tilt'); tilted = null; });
+  }
+  $('#grid').addEventListener('pointerover', e => { const c = e.target.closest('.card'); if (c && c !== $('#grid').last) { $('#grid').last = c; if (DC.audio.ctx) DC.sfx.hover(); } });
+
+  /* ---------- surprise me ---------- */
+  function surprise() {
+    const pool = DC.games.filter(g => !g.toy), pickG = DC.pick(pool), box = $('#spin'), reel = $('#spinreel'), nm = $('#spinname');
+    META.P.surprise++; META.save(); META.checkAch();
+    box.hidden = false; let n = 0; const steps = 22;
+    const tick = () => {
+      const g = n >= steps ? pickG : DC.pick(pool);
+      reel.textContent = g.emoji; reel.style.setProperty('--c', g.color); nm.textContent = g.name;
+      DC.sfx.tick(1 + n / steps);
+      if (n >= steps) {
+        reel.classList.remove('land'); void reel.offsetWidth; reel.classList.add('land'); DC.sfx.win(); META.confetti(80);
+        setTimeout(() => { box.hidden = true; if (pickG.href) { META.onLaunch(pickG); location.href = pickG.href; } else location.hash = '#/play/' + pickG.id; }, 900);
+        return;
+      }
+      n++; setTimeout(tick, 40 + Math.pow(n / steps, 3) * 260);
+    };
+    tick();
+  }
+
+  /* ---------- game screen ---------- */
   const ui = {
     score(n) { $('#score').textContent = typeof n === 'number' ? fmt(n, currentGame?.unit) : n; },
     info(html) { $('#info').innerHTML = html; },
@@ -69,17 +176,25 @@
       $('#overScore').textContent = fmt(score, unit);
       $('#overBest').textContent = isBest ? (prev == null ? 'First score saved' : `Old best ${fmt(prev, unit)}`) : `Best ${fmt(prev, unit)}`;
       $('#overMsg').textContent = msg || '';
+      lastResult = { score, unit, game: currentGame };
+      // XP
+      const xp = META.onEnd(currentGame, { score, isBest });
+      const b = xp.before, a = xp.after, levelled = a.L > b.L;
+      $('#overXp').innerHTML = `<div class="xpbox">${xp.parts.map(p => `<div class="xr"><span>${esc(p[0])}</span><b>+${p[1]}</b></div>`).join('')}
+        <div class="xt"><span>${levelled ? `⬆️ Level ${a.L}!` : `Level ${a.L}`}</span><b>+${xp.total} XP</b></div><div class="xpbar"><i style="width:${levelled ? 0 : (b.pct * 100).toFixed(1)}%"></i></div></div>`;
+      requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('#overXp .xpbar i'); if (i) i.style.width = (a.pct * 100).toFixed(1) + '%'; }));
       over.classList.add('on'); over.classList.toggle('best', !!isBest);
-      if (isBest) DC.sfx.win();
+      if (isBest) { DC.sfx.win(); META.confetti(140); }
       setTimeout(() => $('#again').focus(), 50);
     }
   };
 
   function start(g) {
-    if (current) current.stop();
+    if (current) { current.stop(); META.onStop(); }
     over.classList.remove('on'); overLb?.stop(); overLb = null;
     $('#lbBtn').hidden = !!g.toy || !window.DRLB;
     currentGame = g;
+    META.onLaunch(g);
     document.body.classList.toggle('wide-game', !!g.wide);
     document.title = `${g.name} · drircade`;
     $('#gname').textContent = `${g.emoji} ${g.name}`;
@@ -95,16 +210,35 @@
   }
   function route() {
     const m = location.hash.match(/^#\/play\/([\w-]+)/);
-    const g = m && DC.games.find(x => x.id === m[1]);
-    if (g && g.href) { location.replace(g.href); return; }
-    if (g) { hub.hidden = true; play.hidden = false; document.body.classList.add('in-game'); start(g); }
+    const g = m && byId(m[1]);
+    META.closeModal();
+    if (g && g.href) { META.onLaunch(g); location.replace(g.href); return; }
+    if (g) { hub.hidden = true; play.hidden = false; document.body.classList.add('in-game'); scrollTo(0, 0); start(g); }
     else {
-      if (current) { current.stop(); current = null; }
+      if (current) { current.stop(); current = null; META.onStop(); }
       overLb?.stop(); overLb = null; window.DRLB?.close();
       hub.hidden = false; play.hidden = true; document.body.classList.remove('in-game', 'wide-game'); document.title = 'drircade';
       renderHub();
+      const y = DC.store.get('scroll', 0); if (y) requestAnimationFrame(() => scrollTo(0, y));
     }
   }
+  addEventListener('scroll', () => { if (!hub.hidden) DC.store.set('scroll', scrollY); }, { passive: true });
+
+  async function share() {
+    const r = lastResult; if (!r) return;
+    const url = `${location.origin}${location.pathname}#/play/${r.game.id}`;
+    const text = `I scored ${fmt(r.score, r.unit)} in ${r.game.name} on drircade. Can you beat it?`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'drircade', text, url });
+      else { await navigator.clipboard.writeText(`${text} ${url}`); META.toast('📋', 'Copied', 'Paste it to your mates'); }
+    } catch {}
+  }
+
+  /* ---------- PWA install ---------- */
+  let deferred = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#installBtn').hidden = false; $('#installBtn2').hidden = false; });
+  addEventListener('appinstalled', () => { $('#installBtn').hidden = true; $('#installBtn2').hidden = true; META.toast('📲', 'Installed', 'drircade is on your home screen'); });
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
   document.addEventListener('pointerdown', () => DC.audio.get(), { once: true });
   document.addEventListener('click', e => {
@@ -113,14 +247,18 @@
     const a = b.dataset.ui;
     if (a === 'restart' || a === 'again') start(currentGame);
     if (a === 'back') location.hash = '#/';
-    if (a === 'lb' && window.DRLB) DRLB.open(currentGame.id, { game: `${currentGame.emoji} ${currentGame.name}`, unit: currentGame.unit });
     if (a === 'how') { $('#howbox').classList.toggle('on'); }
     if (a === 'sound') { DC.opts.sound = !DC.opts.sound; DC.saveOpts(); syncOpts(); }
     if (a === 'shake') { DC.opts.shake = !DC.opts.shake; DC.saveOpts(); syncOpts(); }
     if (a === 'settings') $('#settings').classList.toggle('on');
+    if (a === 'lb' && window.DRLB) DRLB.open(currentGame.id, { game: `${currentGame.emoji} ${currentGame.name}`, unit: currentGame.unit });
+    if (a === 'profile') META.openProfile();
+    if (a === 'records') META.openRecords((v, u) => window.DRLB ? DRLB.fmt(v, u) : fmt(v, u));
+    if (a === 'surprise') surprise();
+    if (a === 'share') share();
+    if (a === 'fullscreen') { const d = document; if (d.fullscreenElement) d.exitFullscreen?.(); else d.documentElement.requestFullscreen?.().catch(() => {}); }
+    if (a === 'install' && deferred) { deferred.prompt(); deferred = null; }
   });
-  $('#grid').addEventListener('pointerover', e => { const c = e.target.closest('.card'); if (c && c !== $('#grid').last) { $('#grid').last = c; if (DC.audio.ctx) DC.sfx.hover(); } });
-  $('#grid').addEventListener('click', () => { DC.audio.get(); DC.sfx.pop(); });
   $('#vol').addEventListener('input', e => { DC.opts.volume = +e.target.value; DC.saveOpts(); DC.audio.get(); });
   $('#vol').addEventListener('change', () => DC.sfx.pop());
   function syncOpts() {
@@ -130,10 +268,18 @@
     DC.audio.ctx && DC.audio.get();
   }
   addEventListener('keydown', e => {
-    if (play.hidden || e.target.closest?.('input,textarea,.drlb-modal')) return;
+    if (e.target.closest?.('input,textarea,.drlb-modal,.mmodal')) return;
+    if (play.hidden) {
+      if (e.key === '/' && !document.querySelector('.mmodal')) { e.preventDefault(); $('#q').focus(); }
+      return;
+    }
     if (e.code === 'Escape') { location.hash = '#/'; }
     if (e.code === 'Enter' && over.classList.contains('on')) { e.preventDefault(); start(currentGame); }
   });
   addEventListener('hashchange', route);
+  addEventListener('pagehide', () => META.onStop());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && hub.hidden === false) { META.drainQueue(); renderHub(); } });
+  setInterval(() => { if (!hub.hidden) renderDaily(); }, 60000);
   syncOpts(); route();
+  META.loadRecords().then(() => { if (!hub.hidden) renderHub(); });
 })();

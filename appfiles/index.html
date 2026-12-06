@@ -5,8 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>drircade</title>
 <meta name="theme-color" content="#140E28">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="An arcade of horror, missions, VR, brain-benders and squishy little games.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕹️</text></svg>">
+<link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -102,24 +106,172 @@ input[type=range]{accent-color:var(--pink);width:160px}
 #rotate{display:none;position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--yellow);color:#3B2400;font-weight:600;font-size:14px;padding:8px 14px;border-radius:999px;z-index:6;white-space:nowrap;pointer-events:none}
 @media (pointer:coarse) and (orientation:portrait){body.wide-game #rotate{display:block}}
 @media (prefers-reduced-motion:reduce){.card,.overcard{animation:none}.card:hover{transform:none}}
+
+/* ---------- v2 hub ---------- */
+.top{position:relative;z-index:5}
+.tright{display:flex;gap:8px}
+.ppill{display:flex;align-items:center;gap:10px;border:0;background:var(--panel);border-radius:16px;padding:5px 14px 5px 5px;box-shadow:0 4px 0 #0D0820;text-align:left;max-width:60vw}
+.ppill:active{transform:translateY(3px);box-shadow:0 1px 0 #0D0820}
+.pav-s{width:36px;height:36px;border-radius:12px;background:var(--line);display:grid;place-items:center;font-size:21px;flex:none}
+.pinfo{min-width:0}.pinfo b{display:block;font-size:15px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinfo small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:600}
+.xpmini{display:inline-block;width:64px;height:6px;border-radius:9px;background:var(--line);overflow:hidden}.xpmini i{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--yellow));border-radius:9px;transition:width .6s}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:22px;align-items:center;margin:8px 0 18px}
+@media (max-width:760px){.hero{grid-template-columns:1fr}}
+.logo{display:flex;flex-wrap:wrap}
+.logo .lw{display:inline-block;color:var(--yellow);text-shadow:0 5px 0 #B5542E;animation:hop 3.2s cubic-bezier(.3,1.6,.5,1) infinite;animation-delay:calc(var(--i,0) * 90ms)}
+.logo .lw.p{color:var(--pink);text-shadow:0 5px 0 #A93A6A}
+@keyframes hop{0%,82%,100%{transform:none}88%{transform:translateY(-10px) rotate(-6deg)}94%{transform:translateY(2px) scaleY(.9)}}
+.lede{margin:10px 0 18px}
+.herobtns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.big.sm{width:auto;font-size:17px;padding:11px 20px}
+.pill.hb{padding:10px 16px;background:var(--panel)}
+.statsline{margin-top:16px;color:var(--muted);font-size:14px;display:flex;gap:6px 16px;flex-wrap:wrap}
+.statsline b{color:var(--ink)}
+.daily{position:relative;display:block;text-decoration:none;border-radius:26px;padding:20px 20px 18px;min-height:210px;overflow:hidden;color:#1A1030;
+  background:radial-gradient(120% 120% at 100% 0%,color-mix(in srgb,var(--c) 85%,#fff) 0%,var(--c) 45%,color-mix(in srgb,var(--c) 55%,#000) 100%);
+  box-shadow:0 8px 0 color-mix(in srgb,var(--c) 45%,#000),inset 0 2px 0 rgba(255,255,255,.4);transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
+.daily:hover{transform:translateY(-4px) rotate(-.6deg)}
+.daily:active{transform:translateY(4px)}
+.daily .dk{display:inline-flex;gap:6px;align-items:center;background:rgba(26,16,48,.85);color:var(--yellow);font-weight:700;font-size:12px;letter-spacing:.08em;padding:4px 10px;border-radius:999px}
+.daily h3{margin:10px 0 2px;font-size:clamp(26px,4vw,34px);line-height:1}
+.daily p{margin:0;font-weight:500;max-width:24ch}
+.daily .dart{position:absolute;right:14px;bottom:8px;font-size:104px;line-height:1;filter:drop-shadow(0 8px 0 rgba(0,0,0,.18));animation:float 3.6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-10px) rotate(5deg)}}
+.daily .drow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;position:relative;z-index:1}
+.daily .dgo,.daily h3,.daily p{position:relative;z-index:1}
+.daily .dchip{background:rgba(255,255,255,.55);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600}
+.daily .dgo{display:inline-block;margin-top:14px;background:#1A1030;color:#fff;font-weight:700;border-radius:14px;padding:10px 18px;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+.daily.done .dgo{background:rgba(26,16,48,.6)}
+#recent{margin:6px 0 6px}
+#recent h2,.cathead h2{font-size:clamp(20px,3vw,26px)}
+#recent h2{margin:0 0 10px}
+.rrowx{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
+.rrowx::-webkit-scrollbar{display:none}
+.mini{flex:none;display:flex;align-items:center;gap:10px;text-decoration:none;background:var(--panel);border-radius:16px;padding:8px 14px 8px 8px;box-shadow:0 4px 0 #0D0820;transition:transform .15s}
+.mini:hover{transform:translateY(-3px)}
+.mini .me{width:42px;height:42px;border-radius:12px;background:var(--c);display:grid;place-items:center;font-size:24px}
+.mini b{display:block;font-size:15px;line-height:1.1}.mini small{color:var(--muted);font-size:12px}
+.searchrow{display:flex;align-items:center;gap:10px;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:4px 12px;margin:14px 0 0;transition:border-color .15s}
+.searchrow:focus-within{border-color:var(--pink)}
+.searchrow input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:17px;padding:9px 0;outline:none}
+.searchrow kbd{font:inherit;font-size:12px;color:var(--muted);border:2px solid var(--line);border-radius:7px;padding:0 7px}
+@media (pointer:coarse){.searchrow kbd{display:none}}
+.card{transform-style:preserve-3d;will-change:transform}
+.card.tilt{transform:perspective(700px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-4px) scale(1.03);transition:transform .08s}
+.card .wr{display:block;font-size:12px;font-weight:600;margin-top:5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fav{position:absolute;right:9px;bottom:9px;width:32px;height:32px;border-radius:11px;background:rgba(26,16,48,.25);display:grid;place-items:center;font-size:16px;z-index:2;transition:transform .2s cubic-bezier(.3,1.8,.5,1),background .15s;filter:grayscale(1) opacity(.65)}
+.fav:hover{background:rgba(26,16,48,.45);transform:scale(1.12)}
+.fav.on{filter:none;background:rgba(26,16,48,.7)}
+.fav.pop{animation:favpop .45s cubic-bezier(.3,1.8,.5,1)}
+@keyframes favpop{40%{transform:scale(1.5)}}
+.card .meta{padding-right:34px}
+.dailytag{position:absolute;top:10px;left:10px;background:#1A1030;color:#FF9F43;font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 8px;border-radius:999px;z-index:1}
+.empty{color:var(--muted);text-align:center;padding:40px 10px;font-size:17px}
+.foot p{margin:4px 0}
+/* modals + toasts */
+.mmodal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(20,14,40,.8);backdrop-filter:blur(5px);padding:16px;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.mcard{position:relative;background:var(--panel);border-radius:26px;padding:22px;width:min(420px,100%);max-height:92vh;overflow:auto;box-shadow:0 8px 0 #0D0820;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.mcard.wide{width:min(640px,100%)}
+.mx{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:12px;border:0;background:var(--line);font-weight:700;z-index:2}
+.mh{margin:0 0 8px;color:var(--yellow)}
+.muted{color:var(--muted)}
+.prof{display:flex;gap:16px;align-items:center;padding-right:46px}
+.pav{width:84px;height:84px;border-radius:24px;border:0;background:var(--line);font-size:50px;flex:none;box-shadow:0 5px 0 #0D0820;transition:transform .2s cubic-bezier(.3,1.8,.5,1)}
+.pav:hover{transform:rotate(-6deg) scale(1.05)}
+.pmeta{flex:1;min-width:0}
+.pname{display:flex;gap:6px;margin-bottom:8px}
+.pname input{flex:1;min-width:0;font:inherit;font-size:18px;font-weight:700;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:6px 10px;outline:none}
+.pname input:focus{border-color:var(--pink)}
+.pname .pill{padding:6px 12px}
+.plv{font-size:15px;margin-bottom:6px}.plv b{color:var(--yellow)}
+.xpbar{height:12px;border-radius:99px;background:var(--bg);overflow:hidden;margin-bottom:4px}
+.xpbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--pink),var(--yellow));transition:width .9s cubic-bezier(.3,1.2,.5,1)}
+.perr{min-height:18px;margin:6px 0 0;font-size:13px;color:#FF8A8A}.perr.ok{color:#5EE07A}
+.avpick{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.avpick button{width:42px;height:42px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:22px}
+.avpick button.on{border-color:var(--pink);background:var(--line)}
+.pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
+.pstats div{background:var(--bg);border-radius:14px;padding:10px;text-align:center}
+.pstats b{display:block;font-size:22px}.pstats small{color:var(--muted);font-size:12px}
+.pfav{margin:10px 0 0;font-size:14px}
+.ah{display:flex;justify-content:space-between;margin:16px 0 10px;font-size:18px}.ah span{color:var(--muted);font-size:14px}
+.achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.ach{background:var(--bg);border-radius:14px;padding:10px;opacity:.55}
+.ach.got{opacity:1;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--yellow) 60%,transparent)}
+.ach span{font-size:24px;display:block}.ach b{display:block;font-size:14px;line-height:1.15;margin-top:4px}.ach small{color:var(--muted);font-size:11.5px;line-height:1.2;display:block;margin-top:2px}
+.rlist{display:grid;gap:6px}
+.rrow{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;text-align:left;border:0;background:var(--bg);border-radius:14px;padding:8px 12px 8px 8px}
+.rrow:hover{background:var(--line)}
+.rrow .re{width:44px;height:44px;border-radius:12px;background:var(--c);display:grid;place-items:center;font-size:24px}
+.rrow b{display:block;font-size:15px}.rrow small{color:var(--muted);font-size:12px;display:block}
+.rrow .rv{text-align:right}.rrow .rv b{color:var(--yellow)}
+.mtoast{width:max-content;position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:10px 18px 10px 12px;box-shadow:0 8px 0 #0D0820,0 20px 40px -10px #000;animation:tin .45s cubic-bezier(.3,1.6,.5,1);max-width:92vw}
+.mtoast.big{border-color:var(--yellow)}
+.mtoast.out{transition:transform .35s,opacity .35s;transform:translate(-50%,-30px);opacity:0}
+@keyframes tin{from{transform:translate(-50%,-40px) scale(.8);opacity:0}}
+.mtoast .ti{font-size:30px}.mtoast b{display:block;color:var(--yellow);font-size:12px;letter-spacing:.06em;text-transform:uppercase}.mtoast small{display:block;font-size:17px;font-weight:600}
+#confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:70}
+/* surprise me */
+#spin{position:fixed;inset:0;z-index:55;display:grid;place-items:center;background:rgba(20,14,40,.85);backdrop-filter:blur(6px)}
+.spinbox{text-align:center}
+.spinreel{width:170px;height:170px;border-radius:40px;margin:0 auto;display:grid;place-items:center;font-size:100px;background:var(--c,#FF6FA3);box-shadow:0 10px 0 color-mix(in srgb,var(--c,#FF6FA3) 50%,#000);transition:background .08s}
+.spinreel.land{animation:pop .45s cubic-bezier(.3,1.8,.5,1)}
+#spinname{font-size:28px;font-weight:700;margin:22px 0 0}
+/* game over v2 */
+.xpbox{background:var(--bg);border-radius:16px;padding:10px 12px;margin:0 auto 14px;max-width:360px;text-align:left}
+.xpbox .xr{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.xpbox .xr b{color:var(--ink)}
+.xpbox .xt{display:flex;justify-content:space-between;align-items:baseline;margin-top:4px}
+.xpbox .xt b{font-size:20px;color:var(--yellow)}
+.xpbox .xpbar{height:10px;margin-top:6px}
+.orow{display:flex;gap:8px;margin-top:12px}.orow .pill{flex:1;margin-top:0}
+#over.best .overcard{box-shadow:0 8px 0 #0D0820,0 0 0 3px var(--pink),0 0 60px -10px var(--pink)}
+#play{animation:fade .25s}
+body.modal-open{overflow:hidden}
+@media (max-width:560px){.pinfo small .xpmini{width:44px}.ppill{padding-right:10px}.daily{min-height:180px}.daily .dart{font-size:84px}}
+@media (prefers-reduced-motion:reduce){.lw,.daily .dart{animation:none}.card.tilt{transform:none}}
+@media (max-width:560px){.bar .fsbtn{display:none}}
 </style>
 </head>
 <body>
 <main id="hub">
-  <div class="top">
-    <span></span>
-    <div style="display:flex;gap:8px"><button class="ibtn" data-ui="sound" aria-label="Mute">🔊</button><button class="ibtn" data-ui="settings" aria-label="Settings">⚙️</button></div>
-  </div>
+  <header class="top">
+    <button class="ppill" data-ui="profile" aria-label="Your profile"><span class="pav-s" id="pAv">😎</span><span class="pinfo"><b id="pName">Player</b><small><span id="pLv">Lv 1</span><i class="xpmini"><i id="pXp"></i></i></small></span></button>
+    <div class="tright">
+      <button class="ibtn" data-ui="records" aria-label="Hall of Fame" title="Hall of Fame">👑</button>
+      <button class="ibtn" data-ui="sound" aria-label="Mute">🔊</button>
+      <button class="ibtn" data-ui="settings" aria-label="Settings">⚙️</button>
+    </div>
+  </header>
   <div id="settings">
     <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05">
     <button class="pill" id="shakeBtn" data-ui="shake">Screen shake: on</button>
+    <button class="pill" id="installBtn" data-ui="install" hidden>📲 Install drircade as an app</button>
   </div>
-  <h1 class="logo">dri<span>rcade</span></h1>
-  <p class="lede"><span id="count">33</span> games: horror, missions, VR, brain-benders and squishy arcade stuff. Every score lands on a live worldwide leaderboard 🏆</p>
+  <section class="hero">
+    <div class="heroL">
+      <h1 class="logo" aria-label="drircade"><span class="lw">d</span><span class="lw">r</span><span class="lw">i</span><span class="lw p">r</span><span class="lw p">c</span><span class="lw p">a</span><span class="lw p">d</span><span class="lw p">e</span></h1>
+      <p class="lede"><span id="count">33</span> games: horror, missions, VR, brain-benders and squishy arcade stuff. Every score lands on a live worldwide leaderboard.</p>
+      <div class="herobtns">
+        <button class="big sm" data-ui="surprise">🎲 Surprise me</button>
+        <button class="pill hb" data-ui="records">👑 Hall of Fame</button>
+        <button class="pill hb" data-ui="install" id="installBtn2" hidden>📲 Install app</button>
+      </div>
+      <div class="statsline" id="statsline"></div>
+    </div>
+    <a class="daily" id="daily" href="#/"></a>
+  </section>
+  <section id="recent" hidden></section>
+  <div class="searchrow"><span aria-hidden="true">🔎</span><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search games" aria-label="Search games"><kbd>/</kbd></div>
   <nav id="chips" aria-label="Game categories"></nav>
   <div id="grid"></div>
-  <p class="foot">Sound on for the full experience 🔊</p>
+  <footer class="foot">
+    <p>Sound on for the full experience 🔊 · Progress saves on this device · Scores go live worldwide</p>
+  </footer>
 </main>
+<div id="spin" hidden><div class="spinbox"><div class="spinreel" id="spinreel"></div><p id="spinname">…</p></div></div>
 
 <section id="play" hidden>
   <div class="bar">
@@ -129,6 +281,7 @@ input[type=range]{accent-color:var(--pink);width:160px}
     <button class="ibtn" id="lbBtn" data-ui="lb" aria-label="Live leaderboard">🏆</button>
     <button class="ibtn" data-ui="how" aria-label="How to play">?</button>
     <button class="ibtn" data-ui="sound" aria-label="Mute">🔊</button>
+    <button class="ibtn fsbtn" data-ui="fullscreen" aria-label="Fullscreen">⛶</button>
     <button class="ibtn" data-ui="restart" aria-label="Restart">↻</button>
   </div>
   <div id="info"></div>
@@ -141,9 +294,10 @@ input[type=range]{accent-color:var(--pink);width:160px}
       <p id="overScore">0</p>
       <p id="overBest"></p>
       <p id="overMsg"></p>
+      <div id="overXp"></div>
       <div id="overLb"></div>
       <button class="big" id="again" data-ui="again">Play again</button>
-      <button class="pill" data-ui="back">All games</button>
+      <div class="orow"><button class="pill" data-ui="back">All games</button><button class="pill" data-ui="share">📤 Share</button></div>
     </div>
   </div>
 </section>
@@ -3552,11 +3706,275 @@ DC.register({
 });
 
 
+/* ================= drircade meta: profile, XP, achievements, daily challenge ================= */
+(() => {
+  const S = DC.store;
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dayDiff = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const DEF = { xp: 0, runs: 0, time: 0, bests: 0, played: {}, ach: {}, fav: [], recent: [], avatar: '😎', daily: { last: '', streak: 0, top: 0 }, surprise: 0, topRank: null, wr: 0, seen: 0 };
+  const P = Object.assign(structuredClone(DEF), S.get('profile', {}));
+  for (const k of Object.keys(DEF)) if (P[k] == null) P[k] = structuredClone(DEF[k]);
+  const save = () => S.set('profile', P);
+
+  /* ---------- levels ---------- */
+  const need = L => Math.round(80 * Math.pow(L, 1.55)); // xp needed to go from L to L+1
+  function levelOf(xp) { let L = 1, x = xp; while (x >= need(L)) { x -= need(L); L++; } return { L, into: x, need: need(L), pct: x / need(L) }; }
+  const TITLES = [[1, 'Rookie'], [3, 'Button Masher'], [5, 'Regular'], [8, 'Arcade Rat'], [12, 'High Scorer'], [16, 'Pro'], [20, 'Legend'], [30, 'Arcade God']];
+  const titleOf = L => TITLES.filter(t => L >= t[0]).pop()[1];
+
+  /* ---------- achievements ---------- */
+  let catOf = g => g.cat || 'arcade';
+  const scored = () => DC.games.filter(g => !g.toy && !g.href);
+  const distinct = () => Object.keys(P.played).length;
+  const A = [
+    ['first', '🎮', 'Insert coin', 'Finish your first run', () => P.runs >= 1],
+    ['runs10', '🔁', 'One more go', 'Finish 10 runs', () => P.runs >= 10],
+    ['runs50', '🕹️', 'Regular', 'Finish 50 runs', () => P.runs >= 50],
+    ['runs200', '💯', 'No life', 'Finish 200 runs', () => P.runs >= 200],
+    ['try5', '🧭', 'Explorer', 'Play 5 different games', () => distinct() >= 5],
+    ['try15', '🗺️', 'Tourist', 'Play 15 different games', () => distinct() >= 15],
+    ['tryall', '🌍', 'Completionist', 'Play every game in the arcade', () => DC.games.filter(g => !g.toy).every(g => P.played[g.id])],
+    ['best1', '⭐', 'Personal best', 'Beat your own best score', () => P.bests >= 1],
+    ['best10', '🌟', 'Climbing', 'Set 10 personal bests', () => P.bests >= 10],
+    ['best40', '✨', 'Unstoppable', 'Set 40 personal bests', () => P.bests >= 40],
+    ['top10', '🏅', 'Top 10', 'Get into the top 10 of any live leaderboard', () => P.topRank != null && P.topRank <= 10],
+    ['top3', '🥉', 'Podium', 'Reach the top 3 of any leaderboard', () => P.topRank != null && P.topRank <= 3],
+    ['wr', '👑', 'World record', 'Hold #1 on any live leaderboard', () => P.wr >= 1],
+    ['daily1', '📅', 'Daily player', 'Complete a daily challenge', () => P.daily.top >= 1],
+    ['daily3', '🔥', 'On fire', 'Hit a 3-day daily streak', () => P.daily.top >= 3],
+    ['daily7', '☄️', 'Week warrior', 'Hit a 7-day daily streak', () => P.daily.top >= 7],
+    ['hour', '⏱️', 'Time flies', 'Play for 60 minutes in total', () => P.time >= 3600],
+    ['hours5', '⌛', 'Dedicated', 'Play for 5 hours in total', () => P.time >= 18000],
+    ['horror', '🩸', 'Brave', 'Play a horror game', () => DC.games.some(g => catOf(g) === 'horror' && P.played[g.id])],
+    ['vr', '🥽', 'Headset on', 'Open a VR game', () => DC.games.some(g => catOf(g) === 'vr' && P.played[g.id])],
+    ['fav3', '💖', 'Collector', 'Favourite 3 games', () => P.fav.length >= 3],
+    ['dice', '🎲', 'Feeling lucky', 'Use Surprise me', () => P.surprise >= 1],
+    ['owl', '🦉', 'Night owl', 'Finish a run between midnight and 5am', () => false],
+    ['lvl5', '🎖️', 'Level 5', 'Reach level 5', () => levelOf(P.xp).L >= 5],
+    ['lvl10', '🏆', 'Level 10', 'Reach level 10', () => levelOf(P.xp).L >= 10],
+    ['lvl20', '💎', 'Level 20', 'Reach level 20', () => levelOf(P.xp).L >= 20],
+  ];
+  function unlock(id) {
+    if (P.ach[id]) return false;
+    const a = A.find(x => x[0] === id); if (!a) return false;
+    P.ach[id] = Date.now(); save();
+    queueToast(a[1], 'Achievement unlocked', a[2], true);
+    addXP(50, true);
+    return true;
+  }
+  function checkAch() { for (const a of A) if (!P.ach[a[0]] && a[4]()) unlock(a[0]); }
+
+  /* ---------- XP ---------- */
+  const listeners = new Set();
+  function addXP(n, silent) {
+    n = Math.round(n); if (!(n > 0)) return;
+    const before = levelOf(P.xp).L; P.xp += n; save();
+    const after = levelOf(P.xp).L;
+    if (after > before) { queueToast('⬆️', `Level ${after}!`, titleOf(after), true); DC.sfx?.level(); }
+    listeners.forEach(f => f());
+    if (!silent) checkAch();
+  }
+
+  /* ---------- daily challenge ---------- */
+  function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function dailyGame() { const list = scored(); return list.length ? list[hash('drircade' + today()) % list.length] : null; }
+  const dailyDone = () => P.daily.last === today();
+  const streak = () => (P.daily.last && dayDiff(P.daily.last, today()) <= 1) ? P.daily.streak : 0;
+
+  /* ---------- runs ---------- */
+  let runStart = 0;
+  function onLaunch(g) {
+    P.recent = [g.id, ...P.recent.filter(x => x !== g.id)].slice(0, 8);
+    if (g.href || g.toy) { P.played[g.id] = (P.played[g.id] || 0) + 1; }
+    runStart = performance.now(); save(); checkAch();
+  }
+  function onStop() { if (runStart) { P.time += Math.min(3600, (performance.now() - runStart) / 1000); runStart = 0; save(); } }
+  // Called at game over. Returns the XP breakdown to show on the card.
+  function onEnd(g, { score, isBest }) {
+    const secs = runStart ? Math.min(3600, (performance.now() - runStart) / 1000) : 0;
+    P.time += secs; runStart = performance.now();
+    P.runs++; P.played[g.id] = (P.played[g.id] || 0) + 1;
+    const parts = [['Run', 10]];
+    if (secs > 20) parts.push(['Time played', Math.min(30, Math.round(secs / 10))]);
+    if (isBest) { P.bests++; parts.push(['New best', 25]); }
+    const dg = dailyGame();
+    if (dg && dg.id === g.id && score > 0 && !dailyDone()) {
+      const keep = P.daily.last && dayDiff(P.daily.last, today()) === 1;
+      P.daily.streak = keep ? P.daily.streak + 1 : 1; P.daily.last = today(); P.daily.top = Math.max(P.daily.top, P.daily.streak);
+      parts.push([`Daily challenge · ${P.daily.streak}🔥`, 100 + Math.min(100, (P.daily.streak - 1) * 20)]);
+    }
+    const h = new Date().getHours(); if (h < 5) unlock('owl');
+    save();
+    const total = parts.reduce((s, p) => s + p[1], 0);
+    const before = levelOf(P.xp);
+    addXP(total);
+    return { parts, total, before, after: levelOf(P.xp) };
+  }
+  function onRank(r) {
+    if (!r || !r.rank) return;
+    if (P.topRank == null || r.rank < P.topRank) P.topRank = r.rank;
+    if (r.rank === 1 && r.total >= 1) P.wr++;
+    save(); checkAch();
+  }
+  // Events left by standalone pages (lb.js) in localStorage.
+  function drainQueue() {
+    let q; try { q = JSON.parse(localStorage.getItem('drc_q') || '[]'); localStorage.removeItem('drc_q'); } catch { q = []; }
+    for (const e of q) {
+      if (e.t === 'run') { P.runs++; addXP(15, true); }
+      if (e.t === 'rank') onRank(e);
+    }
+    if (q.length) { save(); checkAch(); }
+  }
+
+  /* ---------- favourites ---------- */
+  const isFav = id => P.fav.includes(id);
+  function toggleFav(id) { P.fav = isFav(id) ? P.fav.filter(x => x !== id) : [...P.fav, id]; save(); checkAch(); return isFav(id); }
+
+  /* ---------- toasts ---------- */
+  const tq = []; let tBusy = false;
+  function queueToast(icon, title, sub, big) { tq.push({ icon, title, sub, big }); if (!tBusy) nextToast(); }
+  function nextToast() {
+    const t = tq.shift(); if (!t) { tBusy = false; return; } tBusy = true;
+    const el = document.createElement('div'); el.className = 'mtoast' + (t.big ? ' big' : '');
+    el.innerHTML = `<span class="ti">${t.icon}</span><span><b>${esc(t.title)}</b><small>${esc(t.sub || '')}</small></span>`;
+    document.body.appendChild(el);
+    if (t.big) { DC.sfx?.coin(1.2); confetti(40, innerWidth / 2, 70); }
+    setTimeout(() => el.classList.add('out'), 2600);
+    setTimeout(() => { el.remove(); nextToast(); }, 3000);
+  }
+
+  /* ---------- confetti (full-screen overlay) ---------- */
+  let ccv = null, cparts = [], craf = 0;
+  function confetti(n = 120, x = innerWidth / 2, y = innerHeight / 3) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!ccv) { ccv = document.createElement('canvas'); ccv.id = 'confetti'; document.body.appendChild(ccv); }
+    const dpr = Math.min(2, devicePixelRatio || 1); ccv.width = innerWidth * dpr; ccv.height = innerHeight * dpr;
+    const cx = ccv.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + DC.rand(-1.2, 1.2), s = DC.rand(250, 750);
+      cparts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: DC.rand(5, 10), c: DC.pick(DC.PALETTE), a: DC.rand(0, 6), va: DC.rand(-12, 12), life: DC.rand(1.6, 2.6), sq: Math.random() < .6 });
+    }
+    if (craf) return;
+    let last = performance.now();
+    const f = now => {
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const p of cparts) {
+        p.life -= dt; p.vy += 900 * dt; p.vx *= .99; p.vy *= .99; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+        cx.globalAlpha = Math.min(1, p.life * 2); cx.fillStyle = p.c; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.a);
+        if (p.sq) cx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); else { cx.beginPath(); cx.arc(0, 0, p.r / 2.4, 0, 7); cx.fill(); }
+        cx.restore();
+      }
+      cparts = cparts.filter(p => p.life > 0 && p.y < innerHeight + 40);
+      if (cparts.length) craf = requestAnimationFrame(f); else { craf = 0; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    craf = requestAnimationFrame(f);
+  }
+
+  /* ---------- world records (read-only from the live leaderboards) ---------- */
+  let records = S.get('wr_cache', {}), recAt = 0;
+  async function loadRecords() {
+    if (Date.now() - recAt < 60000) return records;
+    recAt = Date.now();
+    try {
+      const r = await fetch('https://nuddbldodhammkjwtsyo.supabase.co/rest/v1/drc_scores?select=board,name,score&limit=5000',
+        { headers: { apikey: 'sb_publishable_MZ-br375lNHLO0xjQw1hfg_omU0CZG_' } });
+      if (!r.ok) throw 0;
+      const out = {}, counts = {};
+      for (const row of await r.json()) {
+        const b = row.board, low = window.DRLB ? DRLB.isLower(b) : false;
+        counts[b] = (counts[b] || 0) + 1;
+        if (!out[b] || (low ? row.score < out[b].score : row.score > out[b].score)) out[b] = { name: row.name, score: row.score };
+      }
+      for (const b in out) out[b].n = counts[b];
+      records = out; S.set('wr_cache', out);
+    } catch {}
+    return records;
+  }
+
+  /* ---------- modals ---------- */
+  function modal(html, cls = '') {
+    closeModal();
+    const w = document.createElement('div'); w.className = 'mmodal'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+    w.innerHTML = `<div class="mcard ${cls}"><button class="mx" aria-label="Close">✕</button>${html}</div>`;
+    w.addEventListener('click', e => { if (e.target === w || e.target.closest('.mx')) { DC.sfx?.ui(); closeModal(); } });
+    document.body.appendChild(w); document.body.classList.add('modal-open');
+    setTimeout(() => w.querySelector('.mx').focus(), 30);
+    return w;
+  }
+  function closeModal() { document.querySelectorAll('.mmodal').forEach(m => m.remove()); document.body.classList.remove('modal-open'); }
+  addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.mmodal')) { e.stopImmediatePropagation(); closeModal(); } }, true);
+
+  const AVATARS = ['😎', '🤠', '👾', '🤖', '👻', '🐸', '🦊', '🐼', '🐙', '🦄', '🐲', '🍄', '🌵', '🔥', '⚡', '🍩', '🧃', '🎧', '🛸', '💀'];
+  const fmtTime = s => s >= 3600 ? (s / 3600).toFixed(1) + 'h' : Math.round(s / 60) + 'm';
+  function openProfile() {
+    const lv = levelOf(P.xp), got = A.filter(a => P.ach[a[0]]).length;
+    const most = Object.entries(P.played).sort((a, b) => b[1] - a[1])[0];
+    const mg = most && DC.games.find(g => g.id === most[0]);
+    const w = modal(`
+      <div class="prof">
+        <button class="pav" aria-label="Change avatar">${P.avatar}</button>
+        <div class="pmeta">
+          <form class="pname"><input maxlength="16" value="${esc(window.DRLB ? DRLB.name : 'Player')}" aria-label="Your name"><button class="pill">Save</button></form>
+          <div class="plv"><b>Level ${lv.L}</b> · ${titleOf(lv.L)}</div>
+          <div class="xpbar"><i style="width:${(lv.pct * 100).toFixed(1)}%"></i></div>
+          <small class="muted">${lv.into} / ${lv.need} XP to level ${lv.L + 1}</small>
+        </div>
+      </div>
+      <div class="avpick" hidden>${AVATARS.map(a => `<button data-av="${a}" class="${a === P.avatar ? 'on' : ''}">${a}</button>`).join('')}</div>
+      <p class="perr"></p>
+      <div class="pstats">
+        <div><b>${P.runs}</b><small>runs</small></div>
+        <div><b>${distinct()}</b><small>games tried</small></div>
+        <div><b>${P.bests}</b><small>bests set</small></div>
+        <div><b>${fmtTime(P.time)}</b><small>played</small></div>
+        <div><b>${streak()}🔥</b><small>daily streak</small></div>
+        <div><b>${P.topRank ? '#' + P.topRank : '–'}</b><small>best rank</small></div>
+      </div>
+      ${mg ? `<p class="muted pfav">Most played: <b>${mg.emoji} ${esc(mg.name)}</b> (${most[1]}×)</p>` : ''}
+      <h3 class="ah">Achievements <span>${got}/${A.length}</span></h3>
+      <div class="achs">${A.map(a => `<div class="ach ${P.ach[a[0]] ? 'got' : ''}" title="${esc(a[3])}"><span>${P.ach[a[0]] ? a[1] : '🔒'}</span><b>${esc(a[2])}</b><small>${esc(a[3])}</small></div>`).join('')}</div>
+    `, 'wide');
+    w.querySelector('.pav').onclick = () => { DC.sfx?.pop(); w.querySelector('.avpick').hidden = !w.querySelector('.avpick').hidden; };
+    w.querySelector('.avpick').onclick = e => { const b = e.target.closest('[data-av]'); if (!b) return; DC.sfx?.pop(1.2); P.avatar = b.dataset.av; save(); w.querySelector('.pav').textContent = P.avatar; w.querySelectorAll('[data-av]').forEach(x => x.classList.toggle('on', x === b)); listeners.forEach(f => f()); };
+    w.querySelector('.pname').onsubmit = async e => {
+      e.preventDefault(); const v = w.querySelector('.pname input').value, err = w.querySelector('.perr');
+      if (!window.DRLB) return; const ok = await DRLB.rename(v);
+      err.textContent = ok ? 'Name saved on every leaderboard ✓' : 'Letters, numbers, spaces and _ . ! ? - only (max 16).';
+      err.classList.toggle('ok', ok); if (ok) { DC.sfx?.ding(); listeners.forEach(f => f()); }
+    };
+  }
+  async function openRecords(fmt) {
+    const list = DC.games.filter(g => !g.toy);
+    const draw = rec => list.map(g => {
+      const r = rec[g.id];
+      return `<button class="rrow" data-id="${g.id}" style="--c:${g.color}"><span class="re">${g.emoji}</span><span class="rn"><b>${esc(g.name)}</b><small>${r ? `${r.n} player${r.n === 1 ? '' : 's'}` : 'No record yet'}</small></span>
+        <span class="rv">${r ? `<b>${fmt(r.score, g.unit)}</b><small>👑 ${esc(r.name)}</small>` : '<small>be first</small>'}</span></button>`;
+    }).join('');
+    const w = modal(`<h2 class="mh">👑 Hall of Fame</h2><p class="muted" style="margin:-4px 0 12px">World record holder of every game, live.</p><div class="rlist">${draw(records)}</div>`, 'wide');
+    w.querySelector('.rlist').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; const g = DC.games.find(x => x.id === b.dataset.id); DC.sfx?.ui(); if (window.DRLB && !g.toy) DRLB.open(g.href && g.id === 'hush' ? 'hush:normal' : g.id, { game: `${g.emoji} ${g.name}`, unit: g.unit }); };
+    const rec = await loadRecords(); if (document.body.contains(w)) w.querySelector('.rlist').innerHTML = draw(rec);
+  }
+
+  window.META = {
+    P, save, levelOf, titleOf, need, addXP, checkAch, A,
+    dailyGame, dailyDone, streak, today,
+    onLaunch, onStop, onEnd, onRank, drainQueue,
+    isFav, toggleFav, toast: queueToast, confetti,
+    loadRecords, get records() { return records; },
+    openProfile, openRecords, closeModal, onChange: f => listeners.add(f),
+    init(o) { if (o.catOf) catOf = o.catOf; drainQueue(); checkAch(); },
+  };
+})();
+
 /* ================= drircade hub ================= */
 (() => {
   const $ = s => document.querySelector(s);
   const hub = $('#hub'), play = $('#play'), stage = $('#stage'), over = $('#over');
-  let current = null, currentGame = null, overLb = null;
+  let current = null, currentGame = null, overLb = null, lastResult = null;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const fmt = (v, unit) => v == null ? '–' : (unit === 's' ? v.toFixed(2) + 's' : unit === '%' ? v.toFixed(1) + '%' : Math.round(v).toLocaleString());
 
@@ -3577,41 +3995,147 @@ DC.register({
     sandbox: 'chill', fidget: 'chill', void: 'chill',
   };
   const catOf = g => g.cat || CAT_OF[g.id] || 'arcade';
-  let filter = DC.store.get('filter', 'all');
-  if (filter !== 'all' && filter !== 'new' && !CATS.some(c => c.id === filter)) filter = 'all';
+  const byId = id => DC.games.find(g => g.id === id);
+  META.init({ catOf });
 
+  let filter = DC.store.get('filter', 'all'), query = '';
+  if (!['all', 'new', 'fav'].includes(filter) && !CATS.some(c => c.id === filter)) filter = 'all';
+
+  /* ---------- hub rendering ---------- */
+  const recBoard = g => g.id === 'hush' ? 'hush:normal' : g.id;
+  function wrLine(g) {
+    const r = META.records[recBoard(g)]; if (!r || g.toy) return '';
+    const u = g.id === 'hush' ? 'time' : g.id === 'palm-heat' ? '$' : g.id === 'last-words' ? 'm' : /abattoir/.test(g.id) ? 'floor' : g.unit;
+    return `<span class="wr">👑 ${window.DRLB ? DRLB.fmt(r.score, u) : fmt(r.score, u)} · ${esc(r.name)}</span>`;
+  }
+  const daily = () => META.dailyGame();
   const card = (g, i) => {
-    const b = DC.best(g.id);
-    return `<a class="card" href="${g.href||'#/play/'+g.id}" style="--c:${g.color};--d:${Math.min(i, 16) * 25}ms" data-id="${g.id}">
-        ${g.isNew ? '<span class="newtag">NEW</span>' : ''}
+    const b = DC.best(g.id), fav = META.isFav(g.id), isDaily = daily()?.id === g.id;
+    return `<a class="card" href="${g.href || '#/play/' + g.id}" style="--c:${g.color};--d:${Math.min(i, 16) * 25}ms" data-id="${g.id}">
+        ${isDaily ? '<span class="dailytag">DAILY</span>' : g.isNew ? '<span class="newtag">NEW</span>' : ''}
         <span class="art" aria-hidden="true">${g.emoji}</span>
-        <span class="meta"><b>${g.name}</b><small>${g.tag}</small></span>
-        <span class="best">${g.href ? (g.badge||'Open') : g.toy ? 'Toy' : b == null ? 'New' : '★ ' + fmt(b, g.unit)}</span>
+        <span class="meta"><b>${esc(g.name)}</b><small>${esc(g.tag)}</small>${wrLine(g)}</span>
+        <span class="best">${g.href ? (g.badge || 'Open') : g.toy ? 'Toy' : b == null ? '▶ Play' : '★ ' + fmt(b, g.unit)}</span>
+        <span class="fav${fav ? ' on' : ''}" role="button" tabindex="0" data-fav="${g.id}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from' : 'Add to'} favourites">💖</span>
       </a>`;
   };
   const section = (title, icon, blurb, list) => list.length ? `<section class="cat">
       <div class="cathead"><h2><span aria-hidden="true">${icon}</span> ${title}</h2><span class="catn">${list.length}</span>${blurb ? `<p>${blurb}</p>` : ''}</div>
       <div class="grid">${list.map(card).join('')}</div></section>` : '';
 
+  function renderProfilePill() {
+    const P = META.P, lv = META.levelOf(P.xp);
+    $('#pAv').textContent = P.avatar;
+    $('#pName').textContent = window.DRLB ? DRLB.name : 'Player';
+    $('#pLv').textContent = `Lv ${lv.L}`;
+    $('#pXp').style.width = (lv.pct * 100).toFixed(1) + '%';
+    const got = META.A.filter(a => P.ach[a[0]]).length;
+    $('#statsline').innerHTML = `<span>⚡ <b>Level ${lv.L}</b> ${META.titleOf(lv.L)}</span><span>🎮 <b>${P.runs}</b> runs</span><span>🏅 <b>${got}</b>/${META.A.length} achievements</span>${META.streak() ? `<span>🔥 <b>${META.streak()}</b> day streak</span>` : ''}`;
+  }
+  function renderDaily() {
+    const g = daily(), el = $('#daily'); if (!g) { el.hidden = true; return; }
+    const done = META.dailyDone(), st = META.streak();
+    const now = new Date(), mid = new Date(now); mid.setHours(24, 0, 0, 0);
+    const left = mid - now, hh = Math.floor(left / 36e5), mm = Math.floor(left % 36e5 / 6e4);
+    el.href = '#/play/' + g.id; el.style.setProperty('--c', g.color); el.classList.toggle('done', done);
+    el.innerHTML = `<span class="dk">📅 DAILY CHALLENGE</span>
+      <h3>${esc(g.name)}</h3><p>${done ? 'Done for today. Come back tomorrow to keep your streak.' : 'Set any score today for bonus XP and keep your streak going.'}</p>
+      <div class="drow"><span class="dchip">+${100 + Math.min(100, st * 20)} XP</span><span class="dchip">🔥 ${st} day${st === 1 ? '' : 's'}</span><span class="dchip">⏳ ${hh}h ${mm}m left</span></div>
+      <span class="dgo">${done ? '✓ Completed · play again' : '▶ Play now'}</span>
+      <span class="dart" aria-hidden="true">${g.emoji}</span>`;
+  }
+  function renderRecent() {
+    const list = META.P.recent.map(byId).filter(Boolean).slice(0, 8), el = $('#recent');
+    el.hidden = !list.length || !!query;
+    if (!list.length) return;
+    el.innerHTML = `<h2>⏪ Continue playing</h2><div class="rrowx">${list.map(g => {
+      const b = DC.best(g.id);
+      return `<a class="mini" href="${g.href || '#/play/' + g.id}" data-id="${g.id}" style="--c:${g.color}"><span class="me">${g.emoji}</span><span><b>${esc(g.name)}</b><small>${g.href ? (g.badge || 'Open') : g.toy ? 'Toy' : b == null ? 'Not played' : '★ ' + fmt(b, g.unit)}</small></span></a>`;
+    }).join('')}</div>`;
+  }
   function renderHub() {
-    const fresh = DC.games.filter(g => g.isNew);
-    const chips = [{ id: 'all', name: 'All', n: DC.games.length }, ...(fresh.length ? [{ id: 'new', name: 'New', n: fresh.length }] : []),
+    const fresh = DC.games.filter(g => g.isNew), favs = DC.games.filter(g => META.isFav(g.id));
+    if (filter === 'fav' && !favs.length) filter = 'all';
+    const chips = [{ id: 'all', name: 'All', n: DC.games.length }, ...(favs.length ? [{ id: 'fav', name: '💖 Favourites', n: favs.length }] : []),
+      ...(fresh.length ? [{ id: 'new', name: 'New', n: fresh.length }] : []),
       ...CATS.map(c => ({ id: c.id, name: c.name, n: DC.games.filter(g => catOf(g) === c.id).length }))];
     $('#chips').innerHTML = chips.map(c => `<button class="chip${c.id === filter ? ' on' : ''}" data-f="${c.id}" aria-pressed="${c.id === filter}">${c.name}<i>${c.n}</i></button>`).join('');
     let html = '';
-    if (filter === 'all') {
+    const q = query.trim().toLowerCase();
+    if (q) {
+      const hits = DC.games.filter(g => (g.name + ' ' + g.tag + ' ' + catOf(g) + ' ' + (CATS.find(c => c.id === catOf(g))?.name || '')).toLowerCase().includes(q));
+      html = hits.length ? section(`Results for “${esc(query.trim())}”`, '🔎', '', hits) : `<p class="empty">No games match “${esc(query.trim())}”. Try “horror”, “vr” or “pop”.</p>`;
+    } else if (filter === 'all') {
+      if (favs.length) html += section('Favourites', '💖', '', favs);
       html += section('New drops', '✨', 'Just added to the arcade.', fresh);
       for (const c of CATS) html += section(c.name, c.icon, c.blurb, DC.games.filter(g => catOf(g) === c.id));
     } else if (filter === 'new') html = section('New drops', '✨', 'Just added to the arcade.', fresh);
+    else if (filter === 'fav') html = section('Favourites', '💖', 'Your picks.', favs);
     else { const c = CATS.find(x => x.id === filter); html = section(c.name, c.icon, c.blurb, DC.games.filter(g => catOf(g) === c.id)); }
     $('#grid').innerHTML = html;
     $('#count').textContent = DC.games.length;
+    $('#q').placeholder = `Search ${DC.games.length} games`;
+    renderProfilePill(); renderDaily(); renderRecent();
   }
+  META.onChange(() => { if (!hub.hidden) renderProfilePill(); });
+  document.querySelectorAll('.logo .lw').forEach((l, i) => l.style.setProperty('--i', i));
+
   $('#chips').addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b) return;
-    DC.audio.get(); DC.sfx.click(1.1); filter = b.dataset.f; DC.store.set('filter', filter); renderHub();
+    DC.audio.get(); DC.sfx.click(1.1); filter = b.dataset.f; DC.store.set('filter', filter);
+    if (query) { query = ''; $('#q').value = ''; }
+    renderHub();
+  });
+  $('#q').addEventListener('input', e => { query = e.target.value; renderHub(); if (DC.audio.ctx) DC.sfx.tick(1 + Math.random() * .3); });
+  $('#q').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { query = ''; e.target.value = ''; renderHub(); e.target.blur(); }
+    if (e.key === 'Enter') { const c = $('#grid .card'); if (c) c.click(); }
   });
 
+  // favourites, launching standalone games, card tilt
+  $('#hub').addEventListener('click', e => {
+    const f = e.target.closest('[data-fav]');
+    if (f) {
+      e.preventDefault(); e.stopPropagation(); DC.audio.get();
+      const on = META.toggleFav(f.dataset.fav); on ? DC.sfx.pop(1.3) : DC.sfx.squish(1.2);
+      if (on) { const r = f.getBoundingClientRect(); META.confetti(18, r.left + r.width / 2, r.top); }
+      renderHub(); return;
+    }
+    const c = e.target.closest('a[data-id]');
+    if (c) { DC.audio.get(); DC.sfx.pop(); const g = byId(c.dataset.id); if (g && g.href) META.onLaunch(g); }
+  }, true);
+  $('#hub').addEventListener('keydown', e => { const f = e.target.closest?.('[data-fav]'); if (f && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); f.click(); } });
+  if (matchMedia('(pointer:fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let tilted = null;
+    $('#grid').addEventListener('pointermove', e => {
+      const c = e.target.closest('.card'); if (tilted && tilted !== c) { tilted.classList.remove('tilt'); tilted = null; }
+      if (!c) return; const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      c.style.setProperty('--rx', (-y * 14).toFixed(1) + 'deg'); c.style.setProperty('--ry', (x * 16).toFixed(1) + 'deg'); c.classList.add('tilt'); tilted = c;
+    });
+    $('#grid').addEventListener('pointerleave', () => { tilted?.classList.remove('tilt'); tilted = null; });
+  }
+  $('#grid').addEventListener('pointerover', e => { const c = e.target.closest('.card'); if (c && c !== $('#grid').last) { $('#grid').last = c; if (DC.audio.ctx) DC.sfx.hover(); } });
+
+  /* ---------- surprise me ---------- */
+  function surprise() {
+    const pool = DC.games.filter(g => !g.toy), pickG = DC.pick(pool), box = $('#spin'), reel = $('#spinreel'), nm = $('#spinname');
+    META.P.surprise++; META.save(); META.checkAch();
+    box.hidden = false; let n = 0; const steps = 22;
+    const tick = () => {
+      const g = n >= steps ? pickG : DC.pick(pool);
+      reel.textContent = g.emoji; reel.style.setProperty('--c', g.color); nm.textContent = g.name;
+      DC.sfx.tick(1 + n / steps);
+      if (n >= steps) {
+        reel.classList.remove('land'); void reel.offsetWidth; reel.classList.add('land'); DC.sfx.win(); META.confetti(80);
+        setTimeout(() => { box.hidden = true; if (pickG.href) { META.onLaunch(pickG); location.href = pickG.href; } else location.hash = '#/play/' + pickG.id; }, 900);
+        return;
+      }
+      n++; setTimeout(tick, 40 + Math.pow(n / steps, 3) * 260);
+    };
+    tick();
+  }
+
+  /* ---------- game screen ---------- */
   const ui = {
     score(n) { $('#score').textContent = typeof n === 'number' ? fmt(n, currentGame?.unit) : n; },
     info(html) { $('#info').innerHTML = html; },
@@ -3623,17 +4147,25 @@ DC.register({
       $('#overScore').textContent = fmt(score, unit);
       $('#overBest').textContent = isBest ? (prev == null ? 'First score saved' : `Old best ${fmt(prev, unit)}`) : `Best ${fmt(prev, unit)}`;
       $('#overMsg').textContent = msg || '';
+      lastResult = { score, unit, game: currentGame };
+      // XP
+      const xp = META.onEnd(currentGame, { score, isBest });
+      const b = xp.before, a = xp.after, levelled = a.L > b.L;
+      $('#overXp').innerHTML = `<div class="xpbox">${xp.parts.map(p => `<div class="xr"><span>${esc(p[0])}</span><b>+${p[1]}</b></div>`).join('')}
+        <div class="xt"><span>${levelled ? `⬆️ Level ${a.L}!` : `Level ${a.L}`}</span><b>+${xp.total} XP</b></div><div class="xpbar"><i style="width:${levelled ? 0 : (b.pct * 100).toFixed(1)}%"></i></div></div>`;
+      requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('#overXp .xpbar i'); if (i) i.style.width = (a.pct * 100).toFixed(1) + '%'; }));
       over.classList.add('on'); over.classList.toggle('best', !!isBest);
-      if (isBest) DC.sfx.win();
+      if (isBest) { DC.sfx.win(); META.confetti(140); }
       setTimeout(() => $('#again').focus(), 50);
     }
   };
 
   function start(g) {
-    if (current) current.stop();
+    if (current) { current.stop(); META.onStop(); }
     over.classList.remove('on'); overLb?.stop(); overLb = null;
     $('#lbBtn').hidden = !!g.toy || !window.DRLB;
     currentGame = g;
+    META.onLaunch(g);
     document.body.classList.toggle('wide-game', !!g.wide);
     document.title = `${g.name} · drircade`;
     $('#gname').textContent = `${g.emoji} ${g.name}`;
@@ -3649,16 +4181,35 @@ DC.register({
   }
   function route() {
     const m = location.hash.match(/^#\/play\/([\w-]+)/);
-    const g = m && DC.games.find(x => x.id === m[1]);
-    if (g && g.href) { location.replace(g.href); return; }
-    if (g) { hub.hidden = true; play.hidden = false; document.body.classList.add('in-game'); start(g); }
+    const g = m && byId(m[1]);
+    META.closeModal();
+    if (g && g.href) { META.onLaunch(g); location.replace(g.href); return; }
+    if (g) { hub.hidden = true; play.hidden = false; document.body.classList.add('in-game'); scrollTo(0, 0); start(g); }
     else {
-      if (current) { current.stop(); current = null; }
+      if (current) { current.stop(); current = null; META.onStop(); }
       overLb?.stop(); overLb = null; window.DRLB?.close();
       hub.hidden = false; play.hidden = true; document.body.classList.remove('in-game', 'wide-game'); document.title = 'drircade';
       renderHub();
+      const y = DC.store.get('scroll', 0); if (y) requestAnimationFrame(() => scrollTo(0, y));
     }
   }
+  addEventListener('scroll', () => { if (!hub.hidden) DC.store.set('scroll', scrollY); }, { passive: true });
+
+  async function share() {
+    const r = lastResult; if (!r) return;
+    const url = `${location.origin}${location.pathname}#/play/${r.game.id}`;
+    const text = `I scored ${fmt(r.score, r.unit)} in ${r.game.name} on drircade. Can you beat it?`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'drircade', text, url });
+      else { await navigator.clipboard.writeText(`${text} ${url}`); META.toast('📋', 'Copied', 'Paste it to your mates'); }
+    } catch {}
+  }
+
+  /* ---------- PWA install ---------- */
+  let deferred = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#installBtn').hidden = false; $('#installBtn2').hidden = false; });
+  addEventListener('appinstalled', () => { $('#installBtn').hidden = true; $('#installBtn2').hidden = true; META.toast('📲', 'Installed', 'drircade is on your home screen'); });
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
   document.addEventListener('pointerdown', () => DC.audio.get(), { once: true });
   document.addEventListener('click', e => {
@@ -3667,14 +4218,18 @@ DC.register({
     const a = b.dataset.ui;
     if (a === 'restart' || a === 'again') start(currentGame);
     if (a === 'back') location.hash = '#/';
-    if (a === 'lb' && window.DRLB) DRLB.open(currentGame.id, { game: `${currentGame.emoji} ${currentGame.name}`, unit: currentGame.unit });
     if (a === 'how') { $('#howbox').classList.toggle('on'); }
     if (a === 'sound') { DC.opts.sound = !DC.opts.sound; DC.saveOpts(); syncOpts(); }
     if (a === 'shake') { DC.opts.shake = !DC.opts.shake; DC.saveOpts(); syncOpts(); }
     if (a === 'settings') $('#settings').classList.toggle('on');
+    if (a === 'lb' && window.DRLB) DRLB.open(currentGame.id, { game: `${currentGame.emoji} ${currentGame.name}`, unit: currentGame.unit });
+    if (a === 'profile') META.openProfile();
+    if (a === 'records') META.openRecords((v, u) => window.DRLB ? DRLB.fmt(v, u) : fmt(v, u));
+    if (a === 'surprise') surprise();
+    if (a === 'share') share();
+    if (a === 'fullscreen') { const d = document; if (d.fullscreenElement) d.exitFullscreen?.(); else d.documentElement.requestFullscreen?.().catch(() => {}); }
+    if (a === 'install' && deferred) { deferred.prompt(); deferred = null; }
   });
-  $('#grid').addEventListener('pointerover', e => { const c = e.target.closest('.card'); if (c && c !== $('#grid').last) { $('#grid').last = c; if (DC.audio.ctx) DC.sfx.hover(); } });
-  $('#grid').addEventListener('click', () => { DC.audio.get(); DC.sfx.pop(); });
   $('#vol').addEventListener('input', e => { DC.opts.volume = +e.target.value; DC.saveOpts(); DC.audio.get(); });
   $('#vol').addEventListener('change', () => DC.sfx.pop());
   function syncOpts() {
@@ -3684,12 +4239,20 @@ DC.register({
     DC.audio.ctx && DC.audio.get();
   }
   addEventListener('keydown', e => {
-    if (play.hidden || e.target.closest?.('input,textarea,.drlb-modal')) return;
+    if (e.target.closest?.('input,textarea,.drlb-modal,.mmodal')) return;
+    if (play.hidden) {
+      if (e.key === '/' && !document.querySelector('.mmodal')) { e.preventDefault(); $('#q').focus(); }
+      return;
+    }
     if (e.code === 'Escape') { location.hash = '#/'; }
     if (e.code === 'Enter' && over.classList.contains('on')) { e.preventDefault(); start(currentGame); }
   });
   addEventListener('hashchange', route);
+  addEventListener('pagehide', () => META.onStop());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && hub.hidden === false) { META.drainQueue(); renderHub(); } });
+  setInterval(() => { if (!hub.hidden) renderDaily(); }, 60000);
   syncOpts(); route();
+  META.loadRecords().then(() => { if (!hub.hidden) renderHub(); });
 })();
 
 </script>

@@ -20,6 +20,8 @@
   let name = ls.get('name', null); if (!name) { name = 'Player' + Math.floor(1000 + Math.random() * 9000); ls.set('name', name); }
   const mine = ls.get('mine', {}); // board -> my best on the server, to highlight my row
 
+  // events for the hub's profile/XP system (standalone pages can't run it themselves)
+  const qpush = e => { try { const q = JSON.parse(localStorage.getItem('drc_q') || '[]'); q.push(e); localStorage.setItem('drc_q', JSON.stringify(q.slice(-50))); } catch {} };
   const isLower = board => LOWER.has(String(board).split(':')[0]);
   const cleanName = n => String(n || '').trim().replace(/\s+/g, ' ').slice(0, 16);
   const nameOk = n => NAME_OK.test(n) && !BAD.test(n);
@@ -43,6 +45,7 @@
       if (!r.ok) return null;
       const row = (await r.json())[0]; if (!row) return null;
       mine[board] = row.best; ls.set('mine', mine);
+      if (!window.META) qpush({ t: 'rank', rank: +row.rank, total: +row.total, board }); else META.onRank({ rank: +row.rank, total: +row.total });
       return { rank: +row.rank, total: +row.total, best: row.best };
     } catch { return null; }
   }
@@ -186,6 +189,7 @@
   }
   // Submit a score and tell the player where they landed.
   async function report(board, score, o = {}) {
+    qpush({ t: 'run', board });
     const res = await submit(board, score);
     if (res && o.toast !== false) toast(`🏆 #${res.rank} of ${res.total} on the live leaderboard · tap to see`, () => open(board, o));
     return res;
