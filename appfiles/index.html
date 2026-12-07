@@ -7763,6 +7763,7 @@ DC.register({
   function resolve() {
     if (!has()) { T = null; return; }
     const t = R.theme;
+    if (t.badge_only) { T = null; return; } // e.g. ADMIN: leaderboard badge only, no perks or effects
     T = {
       id: R.role, label: String(t.label || R.role).slice(0, 16), icon: t.icon || '⭐',
       c1: hex(t.c1, '#FFD34D'), c2: hex(t.c2, '#FFF2A8'), deep: hex(t.deep, '#2A1B5C'),
