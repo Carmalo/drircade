@@ -91,6 +91,8 @@
 .drlb li .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drlb li .r{color:#A99CD6;font-weight:700;font-variant-numeric:tabular-nums}
 .drlb li.g1 .r{color:#FFD34D}.drlb li.g2 .r{color:#D9DEEA}.drlb li.g3 .r{color:#E8A26A}
+.drlb li .n.goat{color:#FFD34D;font-weight:700;text-shadow:0 0 10px rgba(255,211,77,.45)}
+.drlb-goat{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:#1A1030;background:linear-gradient(90deg,#FFD34D,#FFF2A8);border-radius:999px;padding:1px 6px;margin-left:4px;vertical-align:1px;text-shadow:none}
 .drlb li.me{background:rgba(255,111,163,.22);box-shadow:inset 0 0 0 2px #FF6FA3}
 .drlb li.new{animation:drlbn .9s}
 @keyframes drlbn{from{background:rgba(255,211,77,.45)}}
@@ -149,7 +151,7 @@
         const meRow = rows.find(r => r.is_me), shown = rows.filter(r => r.rank <= limit);
         const html = shown.map(r => {
           const me = r.is_me, key = r.name + '|' + r.score, fresh = last && !prev.has(key);
-          return `<li class="g${r.rank}${me ? ' me' : ''}${fresh ? ' new' : ''}"><span class="r">#${r.rank}</span><span class="n">${esc(r.name)}${me ? ' (you)' : ''}</span><b>${fmt(r.score, o.unit)}</b></li>`;
+          return `<li class="g${r.rank}${me ? ' me' : ''}${fresh ? ' new' : ''}"><span class="r">#${r.rank}</span><span class="n${r.role === 'goat' ? ' goat' : ''}">${esc(r.name)}${r.role === 'goat' ? ' <i class="drlb-goat" title="GOAT">🐐 GOAT</i>' : ''}${me ? ' (you)' : ''}</span><b>${fmt(r.score, o.unit)}</b></li>`;
         }).join('');
         prev = new Set(shown.map(r => r.name + '|' + r.score)); last = Date.now();
         const label = { all: '', week: ' this week', day: ' today' }[period];
