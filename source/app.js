@@ -175,18 +175,22 @@
   /* ---------- daily spin wheel ---------- */
   function dailySpin() {
     if (META.P.spinDay === META.today()) return;
-    const PR = [['25 XP', 25, '#5CC8FF'], ['50 XP', 50, '#5EE07A'], ['100 XP', 100, '#FFD34D'], ['25 XP', 25, '#B98CFF'], ['200 XP', 200, '#FF6FA3'], ['50 XP', 50, '#FF8A4C'], ['75 XP', 75, '#4FD1C5'], ['500 XP', 500, '#FFC81F']];
-    const wts = [22, 18, 12, 22, 5, 18, 10, 2], tot = wts.reduce((a, b) => a + b);
+    const RT = window.DRROLE?.theme, GOAT = !!RT;
+    // players with a role (GOAT, NONSTOP, ...) get a wheel where every slot is 1000 XP, so it's guaranteed
+    const PR = GOAT ? Array.from({ length: 8 }, (_, i) => [`${RT.spinXp} XP`, RT.spinXp, i % 2 ? RT.c2 : RT.c1]) : [['25 XP', 25, '#5CC8FF'], ['50 XP', 50, '#5EE07A'], ['100 XP', 100, '#FFD34D'], ['25 XP', 25, '#B98CFF'], ['200 XP', 200, '#FF6FA3'], ['50 XP', 50, '#FF8A4C'], ['75 XP', 75, '#4FD1C5'], ['500 XP', 500, '#FFC81F']];
+    const wts = GOAT ? PR.map(() => 1) : [22, 18, 12, 22, 5, 18, 10, 2], tot = wts.reduce((a, b) => a + b);
     let r = Math.random() * tot, pick = 0; while (r > wts[pick]) { r -= wts[pick]; pick++; }
-    const w = document.createElement('div'); w.className = 'mmodal'; w.innerHTML = `<div class="mcard"><div class="wheelwrap"><h2 class="mh" style="margin:0">🎡 Daily spin</h2><div class="ptr">🔻</div><canvas width="640" height="640"></canvas><p class="muted res">Free XP every day. Spinning…</p><button class="big sm" hidden>Collect</button></div></div>`;
+    const w = document.createElement('div'); w.className = 'mmodal'; w.innerHTML = `<div class="mcard"><div class="wheelwrap"><h2 class="mh" style="margin:0">🎡 Daily spin</h2><div class="ptr">🔻</div><canvas width="640" height="640"></canvas><p class="muted res">${GOAT ? (DC.lang === 'pt' ? `${RT.icon} Roda ${RT.label}: ${RT.spinXp} XP garantidos. A rodar…` : `${RT.icon} ${RT.label} spin: ${RT.spinXp} XP guaranteed. Spinning…`) : 'Free XP every day. Spinning…'}</p><button class="big sm" hidden>Collect</button></div></div>`;
     document.body.appendChild(w);
     const cv = w.querySelector('canvas'), x = cv.getContext('2d'), n = PR.length, seg = Math.PI * 2 / n;
     const draw = rot => { x.clearRect(0, 0, 640, 640); x.save(); x.translate(320, 320); x.rotate(rot); for (let i = 0; i < n; i++) { x.fillStyle = PR[i][2]; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 300, i * seg, (i + 1) * seg); x.fill(); x.save(); x.rotate(i * seg + seg / 2); x.fillStyle = '#1A1030'; x.font = '700 38px Fredoka, system-ui'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(PR[i][0], 270, 0); x.restore(); } x.fillStyle = '#1A1030'; x.beginPath(); x.arc(0, 0, 46, 0, 7); x.fill(); x.fillStyle = '#FFD34D'; x.beginPath(); x.arc(0, 0, 34, 0, 7); x.fill(); x.restore(); x.strokeStyle = '#1A1030'; x.lineWidth = 14; x.beginPath(); x.arc(320, 320, 304, 0, 7); x.stroke(); };
     const final = -Math.PI / 2 - (pick * seg + seg / 2) + Math.PI * 2 * 7, t0 = performance.now(), dur = 4200; let lastSeg = -1;
     const tick = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4), rot = final * e; draw(rot); const s = Math.floor(((-rot - Math.PI / 2) % (Math.PI * 2) + Math.PI * 4) % (Math.PI * 2) / seg); if (s !== lastSeg) { lastSeg = s; DC.sfx.tick(1.2 + k); } if (k < 1) requestAnimationFrame(tick); else land(); };
-    function land() { const p = PR[pick]; META.P.spinDay = META.today(); META.save(); DC.sfx.win(); META.confetti(90); w.querySelector('.res').textContent = `You won ${p[0]}!`; const b = w.querySelector('button'); b.hidden = false; b.onclick = () => { META.addXP(p[1]); w.remove(); renderHub(); }; }
+    function land() { const p = PR[pick]; META.P.spinDay = META.today(); META.save(); DC.sfx.win(); META.confetti(90); if (GOAT) { window.DRROLE.voice(); window.DRROLE.rain(40); } w.querySelector('.res').textContent = `You won ${p[0]}!`; const b = w.querySelector('button'); b.hidden = false; b.onclick = () => { META.addXP(p[1]); w.remove(); renderHub(); }; }
     requestAnimationFrame(tick);
   }
+
+  window.DRSPIN = dailySpin;
 
   /* ---------- game screen ---------- */
   const ui = {
@@ -204,7 +208,7 @@
       lb?.then(r => { if (r) lr.rank = r.rank; });
       const ch = challenge && challenge.id === currentGame.id ? challenge : null, chEl = $('#chal');
       chEl.className = ''; chEl.textContent = '';
-      if (ch && score > 0) { const won = isLow(ch.id) ? score < ch.score : score > ch.score; chEl.className = won ? 'win' : 'lose'; chEl.textContent = won ? `🏆 You beat ${ch.name}'s ${fmt(ch.score, unit)}!` : `😤 ${ch.name}'s ${fmt(ch.score, unit)} still stands. Again!`; if (won) { challenge = null; } }
+      if (ch && score > 0) { const won = isLow(ch.id) ? score < ch.score : score > ch.score; chEl.className = won ? 'win' : 'lose'; if (ch.cid) window.DRFRIENDS?.done(ch.cid, score, won); chEl.textContent = won ? `🏆 You beat ${ch.name}'s ${fmt(ch.score, unit)}!` : `😤 ${ch.name}'s ${fmt(ch.score, unit)} still stands. Again!`; if (won) { challenge = null; } }
       // XP
       const xp = META.onEnd(currentGame, { score, isBest });
       const b = xp.before, a = xp.after, levelled = a.L > b.L;
@@ -243,7 +247,7 @@
     const m = location.hash.match(/^#\/play\/([\w-]+)/);
     const g = m && byId(m[1]);
     const q = new URLSearchParams(location.hash.split('?')[1] || '');
-    if (g && q.has('c')) { const sc = parseFloat(q.get('c')); if (isFinite(sc) && sc > 0) challenge = { id: g.id, score: sc, name: (q.get('n') || 'A mate').replace(/[^\p{L}\p{N} _.!?-]/gu, '').slice(0, 16) || 'A mate' }; history.replaceState(null, '', '#/play/' + g.id); }
+    if (g && q.has('c')) { const sc = parseFloat(q.get('c')); if (isFinite(sc) && sc > 0) challenge = { id: g.id, score: sc, cid: /^\d{1,15}$/.test(q.get('cid') || '') ? q.get('cid') : null, name: (q.get('n') || 'A mate').replace(/[^\p{L}\p{N} _.!?-]/gu, '').slice(0, 16) || 'A mate' }; history.replaceState(null, '', '#/play/' + g.id); }
     META.closeModal();
     if (g && g.href) { META.onLaunch(g); location.replace(g.href); return; }
     if (g) { hub.hidden = true; play.hidden = false; document.body.classList.add('in-game'); scrollTo(0, 0); start(g); }
@@ -311,7 +315,7 @@
     if (a === 'surprise') surprise();
     if (a === 'spin') dailySpin();
     if (a === 'lang') DC.setLang(DC.lang === 'pt' ? 'en' : 'pt');
-    if (a === 'share') share();
+    if (a === 'share') (window.DRFRIENDS ? DRFRIENDS.pick(lastResult, share) : share());
     if (a === 'fullscreen') { const d = document; if (d.fullscreenElement) d.exitFullscreen?.(); else d.documentElement.requestFullscreen?.().catch(() => {}); }
     if (a === 'install' && deferred) { deferred.prompt(); deferred = null; }
   });

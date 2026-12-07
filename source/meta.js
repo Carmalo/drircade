@@ -14,7 +14,7 @@
   const need = L => Math.round(80 * Math.pow(L, 1.55)); // xp needed to go from L to L+1
   function levelOf(xp) { let L = 1, x = xp; while (x >= need(L)) { x -= need(L); L++; } return { L, into: x, need: need(L), pct: x / need(L) }; }
   const TITLES = [[1, 'Rookie'], [3, 'Button Masher'], [5, 'Regular'], [8, 'Arcade Rat'], [12, 'High Scorer'], [16, 'Pro'], [20, 'Legend'], [30, 'Arcade God']];
-  const titleOf = L => TITLES.filter(t => L >= t[0]).pop()[1];
+  const titleOf = L => (window.DRPASS && DRPASS.title()) || TITLES.filter(t => L >= t[0]).pop()[1]; // Arcade Pass titles override
 
   /* ---------- achievements ---------- */
   let catOf = g => g.cat || 'arcade';
@@ -270,9 +270,10 @@
     { id: 'wr', n: 'World Record', css: 'repeating-conic-gradient(#FFD34D 0 10deg,#FF6FA3 10deg 20deg)', lvl: 1, ach: 'wr' },
     { id: 'streak', n: 'On Fire', css: 'radial-gradient(ellipse at 50% 110%,#FFD34D,#FF8A4C 35%,#E8524A 60%,#2A0B1E)', lvl: 1, ach: 'daily7' },
   ];
-  const bgOk = b => levelOf(P.xp).L >= b.lvl && (!b.ach || P.ach[b.ach]);
+  const passHas = n => !!(window.DRPASS && DRPASS.has(n));
+  const bgOk = b => levelOf(P.xp).L >= b.lvl && (!b.ach || P.ach[b.ach]) && (!b.pass || passHas(b.pass));
   const bg = () => { const b = BGS.find(k => k.id === P.bg); return b && bgOk(b) ? b : BGS[0]; };
-  const skin = () => { const L = levelOf(P.xp).L, s = SKINS.find(k => k.id === P.skin); return s && L >= s.lvl ? s : SKINS[0]; };
+  const skin = () => { const L = levelOf(P.xp).L, s = SKINS.find(k => k.id === P.skin); return s && L >= s.lvl && (!s.pass || passHas(s.pass)) ? s : SKINS[0]; };
   // draw a hat emoji above a blob of radius r at (x,y) on a canvas
   function drawHat(cx, x, y, r) { const s = skin(); if (!s.hat) return; cx.save(); cx.font = `${Math.max(14, r * 1.1)}px system-ui`; cx.textAlign = 'center'; cx.textBaseline = 'bottom'; cx.fillText(s.hat, x, y - r * .55); cx.restore(); }
 
@@ -318,9 +319,9 @@
       </div>
       ${mg ? `<p class="muted pfav">Most played: <b>${mg.emoji} ${esc(mg.name)}</b> (${most[1]}×)</p>` : ''}
       <h3 class="ah">Backgrounds <span>level up & achievements</span></h3>
-      <div class="bgs">${BGS.map(b => { const ok = bgOk(b); return `<button class="bgo${bg().id === b.id ? ' on' : ''}" data-bg="${b.id}" ${ok ? '' : 'disabled'} title="${esc(b.n)}"><i style="background:${b.css}"></i><small>${ok ? esc(b.n) : b.ach ? '🔒 ' + esc(A.find(a => a[0] === b.ach)[2]) : '🔒 Lv ' + b.lvl}</small></button>`; }).join('')}</div>
+      <div class="bgs">${BGS.map(b => { const ok = bgOk(b); return `<button class="bgo${bg().id === b.id ? ' on' : ''}" data-bg="${b.id}" ${ok ? '' : 'disabled'} title="${esc(b.n)}"><i style="background:${b.css}"></i><small>${ok ? esc(b.n) : b.pass ? '🎟️ Pass ' + b.pass : b.ach ? '🔒 ' + esc(A.find(a => a[0] === b.ach)[2]) : '🔒 Lv ' + b.lvl}</small></button>`; }).join('')}</div>
       <h3 class="ah">Skins <span>unlock by levelling up</span></h3>
-      <div class="skins">${SKINS.map(k => { const ok = lv.L >= k.lvl; return `<button class="sk${skin().id === k.id ? ' on' : ''}" data-sk="${k.id}" ${ok ? '' : 'disabled'} title="${esc(k.n)}${ok ? '' : ' · level ' + k.lvl}"><i style="background:${k.col}">${k.hat}</i><small>${ok ? esc(k.n) : '🔒 Lv ' + k.lvl}</small></button>`; }).join('')}</div>
+      <div class="skins">${SKINS.map(k => { const ok = lv.L >= k.lvl && (!k.pass || passHas(k.pass)); return `<button class="sk${skin().id === k.id ? ' on' : ''}" data-sk="${k.id}" ${ok ? '' : 'disabled'} title="${esc(k.n)}${ok ? '' : ' · level ' + k.lvl}"><i style="background:${k.col}">${k.hat}</i><small>${ok ? esc(k.n) : k.pass ? '🎟️ Pass ' + k.pass : '🔒 Lv ' + k.lvl}</small></button>`; }).join('')}</div>
       <p class="muted" style="font-size:12.5px;margin:6px 0 0">Your skin shows up in Gulp and Flap Jelly.</p>
       <div class="cloud"></div>
       <h3 class="ah">Achievements <span>${got}/${A.length}</span></h3>
