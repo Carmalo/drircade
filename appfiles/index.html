@@ -7769,6 +7769,7 @@ DC.register({
       avatars: Array.isArray(t.avatars) && t.avatars.length ? t.avatars.slice(0, 24) : [t.icon || '⭐'],
       rain: Array.isArray(t.rain) && t.rain.length ? t.rain : [t.icon || '⭐'],
       skins: Array.isArray(t.skins) ? t.skins.slice(0, 8) : [], extra: t.extra || '',
+      spinXp: Math.round(DC.clamp(+t.spin_xp || 1000, 1, 100000)), mult: DC.clamp(+t.xp_mult || 2, 1, 10),
     };
   }
 
@@ -7938,8 +7939,8 @@ body.hasrole .spinbtn{background:linear-gradient(90deg,var(--rc1),var(--rc2),var
   META.onEnd = (g, o) => {
     const res = baseEnd(g, o);
     if (T && O.double && res && res.total > 0) {
-      const bonus = res.total; META.addXP(bonus, true);
-      res.parts.push([L(`${T.icon} ${T.label} bonus (2x XP)`, `${T.icon} Bónus ${T.label} (2x XP)`), bonus]); res.total += bonus; res.after = META.levelOf(P.xp);
+      const bonus = Math.round(res.total * (T.mult - 1)); if (!(bonus > 0)) return res; META.addXP(bonus, true);
+      res.parts.push([L(`${T.icon} ${T.label} bonus (${T.mult}x XP)`, `${T.icon} Bónus ${T.label} (${T.mult}x XP)`), bonus]); res.total += bonus; res.after = META.levelOf(P.xp);
     }
     return res;
   };
@@ -7960,8 +7961,8 @@ body.hasrole .spinbtn{background:linear-gradient(90deg,var(--rc1),var(--rc2),var
     g.innerHTML = `<div class="role-ccard"><div class="role-big">${esc(T.icon)}</div><h2>${esc(T.crown)}</h2>
       <p>${L(`<b>${esc(name)}</b> just got the <b>${esc(T.label)}</b> role on drircade.`, `<b>${esc(name)}</b> acabou de receber o cargo <b>${esc(T.label)}</b> no drircade.`)}</p>
       <ul>
-        <li>🎡 ${L('1000 XP guaranteed on every daily spin', '1000 XP garantidos em cada roda diária')}</li>
-        <li>⚡ ${L('2x XP on every run', '2x XP em cada jogo')}</li>
+        <li>🎡 ${L(`${T.spinXp} XP guaranteed on every daily spin`, `${T.spinXp} XP garantidos em cada roda diária`)}</li>
+        ${T.mult > 1 ? `<li>⚡ ${L(`${T.mult}x XP on every run`, `${T.mult}x XP em cada jogo`)}</li>` : ''}
         <li>🏆 ${L(`${esc(T.label)} badge on every live leaderboard`, `Crachá ${esc(T.label)} em todos os rankings ao vivo`)}</li>
         <li>🌌 ${L(`${SITES().length - 1} website backgrounds + ${R_BGS.length} profile backgrounds`, `${SITES().length - 1} fundos do site + ${R_BGS.length} fundos de perfil`)}</li>
         <li>${esc(T.avatars[0])} ${L(`${T.avatars.length} exclusive avatars + ${R_SKINS.length} skins`, `${T.avatars.length} avatares exclusivos + ${R_SKINS.length} skins`)}</li>
@@ -7983,11 +7984,11 @@ body.hasrole .spinbtn{background:linear-gradient(90deg,var(--rc1),var(--rc2),var
     w.innerHTML = `<div class="mcard wide role-card"><button class="mx" aria-label="Close">✕</button>
       <div class="role-head"><span class="gl">${esc(T.icon)}</span><div><h2>${esc(T.label)} Lounge</h2><p class="muted">${L(`Only ${esc(T.label)} gets in.`, `Só ${esc(T.label)} entra aqui.`)} <b>${esc(name)}</b> · ${esc(P.avatar)}</p></div></div>
       <div class="role-spin">${spun
-        ? `<span>🎡 ${L(`Daily spin claimed. Next 1000 XP in ${hh}h ${mm}m`, `Roda diária usada. Próximos 1000 XP em ${hh}h ${mm}m`)}</span>`
-        : `<span>🎡 ${L('Your 1000 XP daily spin is ready', 'A tua roda de 1000 XP está pronta')}</span><button class="big sm" data-a="spin">${L('Spin now', 'Rodar já')}</button>`}</div>
+        ? `<span>🎡 ${L(`Daily spin claimed. Next ${T.spinXp} XP in ${hh}h ${mm}m`, `Roda diária usada. Próximos ${T.spinXp} XP em ${hh}h ${mm}m`)}</span>`
+        : `<span>🎡 ${L(`Your ${T.spinXp} XP daily spin is ready`, `A tua roda de ${T.spinXp} XP está pronta`)}</span><button class="big sm" data-a="spin">${L('Spin now', 'Rodar já')}</button>`}</div>
       <div class="role-perks">
-        <div><b>1000</b><small>${L('XP every daily spin', 'XP em cada roda diária')}</small></div>
-        <div><b>2x</b><small>${L('XP on every run', 'XP em cada jogo')}</small></div>
+        <div><b>${T.spinXp}</b><small>${L('XP every daily spin', 'XP em cada roda diária')}</small></div>
+        <div><b>${T.mult}x</b><small>${L('XP on every run', 'XP em cada jogo')}</small></div>
         <div><b>${esc(T.icon)}</b><small>${L('badge on every leaderboard', 'crachá em todos os rankings')}</small></div>
         <div><b>${T.avatars.length}</b><small>${L('exclusive avatars', 'avatares exclusivos')}</small></div>
         <div><b>${R_SKINS.length}</b><small>${L('exclusive skins', 'skins exclusivas')}</small></div>
@@ -7999,7 +8000,7 @@ body.hasrole .spinbtn{background:linear-gradient(90deg,var(--rc1),var(--rc2),var
       <div class="role-tg">
         <button data-o="aura" class="${O.aura ? 'on' : ''}">👑 ${L('Floating aura', 'Aura a flutuar')}</button>
         <button data-o="trail" class="${O.trail ? 'on' : ''}">✨ ${L('Sparkle trail', 'Rasto de brilhos')}</button>
-        <button data-o="double" class="${O.double ? 'on' : ''}">⚡ 2x XP</button>
+        ${T.mult > 1 ? `<button data-o="double" class="${O.double ? 'on' : ''}">⚡ ${T.mult}x XP</button>` : ''}
         <button data-a="rain">${esc(T.icon)} ${L(`${T.label} rain`, `Chuva ${T.label}`)}</button>
         ${T.extra === 'kebab' ? `<button data-a="kebab">🥙 ${L('Kebab rain', 'Chuva de kebabs')}</button>` : ''}
         <button data-a="voice">🔊 ${T.id === 'goat' ? L('Baa', 'Béé') : L('Zap', 'Zap')}</button>
@@ -8229,10 +8230,10 @@ body.hasrole .spinbtn{background:linear-gradient(90deg,var(--rc1),var(--rc2),var
     if (META.P.spinDay === META.today()) return;
     const RT = window.DRROLE?.theme, GOAT = !!RT;
     // players with a role (GOAT, NONSTOP, ...) get a wheel where every slot is 1000 XP, so it's guaranteed
-    const PR = GOAT ? Array.from({ length: 8 }, (_, i) => ['1000 XP', 1000, i % 2 ? RT.c2 : RT.c1]) : [['25 XP', 25, '#5CC8FF'], ['50 XP', 50, '#5EE07A'], ['100 XP', 100, '#FFD34D'], ['25 XP', 25, '#B98CFF'], ['200 XP', 200, '#FF6FA3'], ['50 XP', 50, '#FF8A4C'], ['75 XP', 75, '#4FD1C5'], ['500 XP', 500, '#FFC81F']];
+    const PR = GOAT ? Array.from({ length: 8 }, (_, i) => [`${RT.spinXp} XP`, RT.spinXp, i % 2 ? RT.c2 : RT.c1]) : [['25 XP', 25, '#5CC8FF'], ['50 XP', 50, '#5EE07A'], ['100 XP', 100, '#FFD34D'], ['25 XP', 25, '#B98CFF'], ['200 XP', 200, '#FF6FA3'], ['50 XP', 50, '#FF8A4C'], ['75 XP', 75, '#4FD1C5'], ['500 XP', 500, '#FFC81F']];
     const wts = GOAT ? PR.map(() => 1) : [22, 18, 12, 22, 5, 18, 10, 2], tot = wts.reduce((a, b) => a + b);
     let r = Math.random() * tot, pick = 0; while (r > wts[pick]) { r -= wts[pick]; pick++; }
-    const w = document.createElement('div'); w.className = 'mmodal'; w.innerHTML = `<div class="mcard"><div class="wheelwrap"><h2 class="mh" style="margin:0">🎡 Daily spin</h2><div class="ptr">🔻</div><canvas width="640" height="640"></canvas><p class="muted res">${GOAT ? (DC.lang === 'pt' ? `${RT.icon} Roda ${RT.label}: 1000 XP garantidos. A rodar…` : `${RT.icon} ${RT.label} spin: 1000 XP guaranteed. Spinning…`) : 'Free XP every day. Spinning…'}</p><button class="big sm" hidden>Collect</button></div></div>`;
+    const w = document.createElement('div'); w.className = 'mmodal'; w.innerHTML = `<div class="mcard"><div class="wheelwrap"><h2 class="mh" style="margin:0">🎡 Daily spin</h2><div class="ptr">🔻</div><canvas width="640" height="640"></canvas><p class="muted res">${GOAT ? (DC.lang === 'pt' ? `${RT.icon} Roda ${RT.label}: ${RT.spinXp} XP garantidos. A rodar…` : `${RT.icon} ${RT.label} spin: ${RT.spinXp} XP guaranteed. Spinning…`) : 'Free XP every day. Spinning…'}</p><button class="big sm" hidden>Collect</button></div></div>`;
     document.body.appendChild(w);
     const cv = w.querySelector('canvas'), x = cv.getContext('2d'), n = PR.length, seg = Math.PI * 2 / n;
     const draw = rot => { x.clearRect(0, 0, 640, 640); x.save(); x.translate(320, 320); x.rotate(rot); for (let i = 0; i < n; i++) { x.fillStyle = PR[i][2]; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 300, i * seg, (i + 1) * seg); x.fill(); x.save(); x.rotate(i * seg + seg / 2); x.fillStyle = '#1A1030'; x.font = '700 38px Fredoka, system-ui'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(PR[i][0], 270, 0); x.restore(); } x.fillStyle = '#1A1030'; x.beginPath(); x.arc(0, 0, 46, 0, 7); x.fill(); x.fillStyle = '#FFD34D'; x.beginPath(); x.arc(0, 0, 34, 0, 7); x.fill(); x.restore(); x.strokeStyle = '#1A1030'; x.lineWidth = 14; x.beginPath(); x.arc(320, 320, 304, 0, 7); x.stroke(); };
