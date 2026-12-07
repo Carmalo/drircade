@@ -7750,6 +7750,7 @@ DC.register({
   const API = 'https://nuddbldodhammkjwtsyo.supabase.co/rest/v1', KEY = 'sb_publishable_MZ-br375lNHLO0xjQw1hfg_omU0CZG_';
   const HEX = /^#[0-9a-f]{6}$/i, hex = (v, d) => HEX.test(v || '') ? v : d;
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
+  const cssOk = c => typeof c === 'string' && c.length < 2500 && /^[#a-zA-Z0-9(),.%\s\/+-]+$/.test(c);
 
   // cached so the look appears instantly, then re-checked with the server
   let R = S.get('roleinfo', null); // { role, theme }
@@ -7770,6 +7771,10 @@ DC.register({
       rain: Array.isArray(t.rain) && t.rain.length ? t.rain : [t.icon || '⭐'],
       skins: Array.isArray(t.skins) ? t.skins.slice(0, 8) : [], extra: t.extra || '',
       spinXp: Math.round(DC.clamp(+t.spin_xp || 1000, 1, 100000)), mult: DC.clamp(+t.xp_mult || 2, 1, 10),
+      // custom backgrounds straight from the role's theme (CSS background values, no urls)
+      sites: (Array.isArray(t.sites) ? t.sites : []).filter(x => x && cssOk(x.css)).slice(0, 6).map((x, i) => ({ id: 'c' + i, n: String(x.n || 'Custom').slice(0, 24), icon: x.icon || '🌌', css: x.css, anim: x.anim === 'drift' })),
+      bgs: (Array.isArray(t.bgs) ? t.bgs : []).filter(x => x && cssOk(x.css)).slice(0, 8).map(x => ({ n: String(x.n || 'Custom').slice(0, 24), css: x.css })),
+      defSite: typeof t.default_site === 'string' ? t.default_site : '',
     };
   }
 
@@ -7787,6 +7792,7 @@ DC.register({
       { id: 'role-trophy', n: 'Trophy Room', css: `radial-gradient(circle at 50% 40%,${c2},${c1} 25%,color-mix(in srgb,${c1} 55%,${deep}) 45%,${deep} 75%)` },
       { id: 'role-rush', n: `${label} Rush`, css: `repeating-linear-gradient(-20deg,${c1}55 0 3px,transparent 3px 26px),linear-gradient(135deg,#140E28,${deep})` },
     ];
+    T.bgs.forEach((x, i) => R_BGS.push({ id: 'role-c' + i, n: x.n, css: x.css }));
     if (T.extra === 'kebab') R_BGS.push({ id: 'role-kebab', n: 'Kebab Kingdom', css: 'repeating-linear-gradient(0deg,#C9772F 0 10px,#8A4A1C 10px 14px,#E8A26A 14px 22px,#5EE07A 22px 25px,#E8524A 25px 28px)' });
     R_BGS.forEach(b => { b.lvl = 1; b.role = 1; });
     ACH = ['role-' + T.id, icon, label, `Get the ${label} role from the owner`, () => has()];
@@ -7796,6 +7802,7 @@ DC.register({
     ['legends', '🏛️', L('Hall of Legends', 'Salão das Lendas')],
     ['stars', '🌠', L('Galaxy', 'Galáxia')],
     ['rush', '💨', L('Rush', 'Velocidade')],
+    ...(T?.sites || []).map(x => [x.id, x.icon, x.n]),
     ...(T?.extra === 'kebab' ? [['kebab', '🥙', L('Kebab Kingdom', 'Reino dos Kebabs')]] : []),
     ['off', '🚫', L('Normal', 'Normal')],
   ];
@@ -7817,6 +7824,7 @@ body.rsite-stars{background:radial-gradient(rgba(var(--r2),.9) 1px,transparent 1
 @keyframes role-stars{to{background-position:0 90px,45px 90px,0 0,0 0}}
 body.rsite-rush{background:repeating-linear-gradient(-20deg,rgba(var(--r1),.07) 0 2px,transparent 2px 64px),radial-gradient(ellipse 80% 50% at 50% -5%,rgba(var(--r1),.22),transparent 70%),linear-gradient(180deg,#120B26,#08051A);background-size:400px 400px,100% 100%,100% 100%;background-attachment:fixed;animation:role-rush 6s linear infinite}
 @keyframes role-rush{to{background-position:400px 0,0 0,0 0}}
+@keyframes role-drift{to{background-position-y:-1200px}}
 body.rsite-kebab{background:radial-gradient(ellipse 90% 50% at 50% 115%,rgba(255,138,76,.32),transparent 65%),repeating-linear-gradient(-12deg,rgba(201,119,47,.07) 0 14px,transparent 14px 40px),linear-gradient(180deg,#1E1022,#120A14);background-attachment:fixed}
 body.hasrole #hub{position:relative;z-index:1}
 body.hasrole .ppill{box-shadow:0 4px 0 #0D0820,0 0 0 2px var(--rc1),0 0 18px rgba(var(--r1),.45)}
@@ -7860,7 +7868,7 @@ body.hasrole .spinbtn{background:linear-gradient(90deg,var(--rc1),var(--rc2),var
 .role-spin{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(var(--r1),.12);border-radius:16px;padding:12px 14px;margin:0 0 14px;font-weight:600}
 .role-spin .big{margin:0}
 @media (max-width:560px){body.hasrole .tright .ibtn[data-ui=records]{display:none}body.hasrole .tright{gap:6px}body.hasrole .ppill{max-width:40vw}body.hasrole .tright .ibtn{width:40px;height:40px;font-size:17px}body.hasrole .tright .langbtn{width:auto;padding:0 8px;font-size:13px}.role-perks{grid-template-columns:1fr 1fr}}
-@media (prefers-reduced-motion:reduce){body.rsite-stars,body.rsite-rush,.role-tag,.role-hb,.role-aura span,.role-big,.role-ccard h2{animation:none!important}}`;
+@media (prefers-reduced-motion:reduce){body.rsite-custom,body.rsite-stars,body.rsite-rush,.role-tag,.role-hb,.role-aura span,.role-big,.role-ccard h2{animation:none!important}}`;
   document.head.appendChild(st);
 
   /* ---------- sounds ---------- */
@@ -7900,9 +7908,13 @@ body.hasrole .spinbtn{background:linear-gradient(90deg,var(--rc1),var(--rc2),var
       root.setProperty('--rc1', T.c1); root.setProperty('--rc2', T.c2); root.setProperty('--rdeep', T.deep);
       root.setProperty('--r1', rgb(T.c1)); root.setProperty('--r2', rgb(T.c2)); root.setProperty('--ricon', JSON.stringify(T.icon));
     }
-    const sites = SITES().map(s => s[0]); if (on && !sites.includes(O.site)) O.site = 'summit';
+    const sites = SITES().map(s => s[0]); if (on && !sites.includes(O.site)) O.site = sites.includes(T.defSite) ? T.defSite : 'summit';
     for (const id of ALL_SITES) b.classList.toggle('rsite-' + id, on && O.site === id);
-    if (b.classList.contains('adm-bg')) for (const id of ALL_SITES) b.classList.remove('rsite-' + id); // admin background wins
+    const cs = on && T.sites.find(x => x.id === O.site);
+    let cst = $('#roleSiteCss'); if (!cst) { cst = document.createElement('style'); cst.id = 'roleSiteCss'; document.head.appendChild(cst); }
+    cst.textContent = cs ? `body.rsite-custom{background:${cs.css};background-attachment:fixed${cs.anim ? ';animation:role-drift 90s linear infinite' : ''}}` : '';
+    b.classList.toggle('rsite-custom', !!cs);
+    if (b.classList.contains('adm-bg')) for (const id of [...ALL_SITES, 'custom']) b.classList.remove('rsite-' + id); // admin background wins
     const hb = $('#roleBtn'); hb.hidden = !on; if (on) { hb.textContent = T.icon; hb.title = `${T.label} Lounge`; hb.setAttribute('aria-label', `${T.label} Lounge`); }
     let tag = $('.role-tag'); if (on && !tag) { tag = document.createElement('span'); tag.className = 'role-tag'; $('.logo')?.after(tag); } else if (!on && tag) tag.remove();
     if (on && tag) tag.textContent = `${T.icon} ${T.label}`;
@@ -8032,7 +8044,9 @@ body.hasrole .spinbtn{background:linear-gradient(90deg,var(--rc1),var(--rc2),var
   function setRole(info) {
     const was = has() ? R.role + JSON.stringify(R.theme) : '';
     R = info && info.role && info.theme ? info : null; S.set('roleinfo', R); S.set('role', R ? R.role : null);
-    resolve(); build(); syncLists(); applyLook();
+    resolve(); build();
+    if (T && (!was || !was.startsWith(T.id)) && T.defSite) { O.site = T.defSite; saveO(); } // new role: start on its own background
+    syncLists(); applyLook();
     const now = has() ? R.role + JSON.stringify(R.theme) : '';
     if (was !== now) { META.save(); META.checkAch(); dispatchEvent(new HashChangeEvent('hashchange')); }
     const seen = S.get('role_seen', S.get('goat_crowned', false) ? 'goat' : '');
