@@ -4,6 +4,10 @@
    Only the publishable key lives here. */
 (() => {
   if (window.DRLB) return;
+  // emoji show as drircade stickers when the main site's sticker runtime is there; standalone game pages drop them
+  const EM = /\p{RI}\p{RI}|(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F)[\u{1F3FB}-\u{1F3FF}]?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*/gu;
+  const clean = t => window.DCI ? t : String(t).replace(EM, '').replace(/\s{2,}/g, ' ').trim();
+  const TROPHY = '<svg width="1.2em" height="1.2em" style="vertical-align:-.22em" xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 54 54"><defs><filter id="dcEdgeLb" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.8" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#dcEdgeLb)" stroke="#1A1030" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M15 8h18v10c0 6-4 10-9 10s-9-4-9-10Z" fill="#FFC83D"/><path d="M15 11H9c0 6 3 9 7 9M33 11h6c0 6-3 9-7 9" fill="none"/><rect x="20" y="28" width="8" height="6" rx="1" fill="#FFC83D"/><rect x="14" y="34" width="20" height="7" rx="2" fill="#7A4A26"/><ellipse cx="20" cy="13" rx="2.5" ry="4" fill="#fff" opacity=".55" stroke="none"/></g></svg>';
   const URL = 'https://nuddbldodhammkjwtsyo.supabase.co/rest/v1';
   const KEY = 'sb_publishable_MZ-br375lNHLO0xjQw1hfg_omU0CZG_';
   const H = { apikey: KEY, 'Content-Type': 'application/json' };
@@ -135,7 +139,7 @@
   function mount(el, board, o = {}) {
     style(); el.classList.add('drlb');
     const limit = o.limit || 10; let period = o.period || ls.get('period', 'all'); if (o.noPeriods) period = 'all'; let timer = 0, alive = true, prev = new Set(), last = null;
-    el.innerHTML = `<div class="drlb-h">${o.title ? esc(o.title) : '🏆 Live leaderboard'}<span class="drlb-live off"><i></i>LIVE</span></div>
+    el.innerHTML = `<div class="drlb-h">${o.title ? esc(clean(o.title)) : 'Live leaderboard'}<span class="drlb-live off"><i></i>LIVE</span></div>
       <div class="drlb-tabsbox"></div><div class="drlb-tabs drlb-per">${[['all', 'All-time'], ['week', 'This week'], ['day', 'Today']].map(([k, l]) => `<button type="button" data-p="${k}" class="${k === period ? 'on' : ''}">${l}</button>`).join('')}</div><ol></ol><div class="drlb-you"></div>
       ${o.nameEdit === false ? '' : `<form class="drlb-name"><input maxlength="16" aria-label="Your leaderboard name" value="${esc(name)}"><button>Save</button></form><div class="err" style="color:#FF8A8A;font-size:13px"></div>`}`;
     const per = el.querySelector('.drlb-per'); if (o.noPeriods) per.remove();
@@ -188,7 +192,7 @@
   function open(board, o = {}) {
     style(); close();
     const wrap = document.createElement('div'); wrap.className = 'drlb-modal'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
-    wrap.innerHTML = `<div class="drlb-card"><div style="display:flex;align-items:center;margin-bottom:4px"><span style="flex:1;color:#A99CD6;font-size:14px">${esc(o.game || '')}</span><button class="drlb-x" aria-label="Close">✕</button></div><div class="drlb-body"></div></div>`;
+    wrap.innerHTML = `<div class="drlb-card"><div style="display:flex;align-items:center;margin-bottom:4px"><span style="flex:1;color:#A99CD6;font-size:14px">${esc(clean(o.game || ''))}</span><button class="drlb-x" aria-label="Close">✕</button></div><div class="drlb-body"></div></div>`;
     document.body.appendChild(wrap);
     const w = mount(wrap.querySelector('.drlb-body'), board, { ...o, limit: o.limit || 15 });
     modal = { wrap, w, onKey: e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } } };
@@ -212,11 +216,11 @@
   async function report(board, score, o = {}) {
     qpush({ t: 'run', board });
     const res = await submit(board, score);
-    if (res && o.toast !== false) toast(`🏆 #${res.rank} of ${res.total} on the live leaderboard · tap to see`, () => open(board, o));
+    if (res && o.toast !== false) toast(clean(`🏆 #${res.rank} of ${res.total} on the live leaderboard · tap to see`), () => open(board, o));
     return res;
   }
   function fab(board, o = {}) {
-    style(); const b = document.createElement('button'); b.className = 'drlb-fab'; b.textContent = '🏆'; b.title = 'Live leaderboard'; b.setAttribute('aria-label', 'Live leaderboard');
+    style(); const b = document.createElement('button'); b.className = 'drlb-fab'; if (window.DCI) b.textContent = '🏆'; else b.innerHTML = TROPHY; b.title = 'Live leaderboard'; b.setAttribute('aria-label', 'Live leaderboard');
     Object.assign(b.style, o.pos || { right: '12px', top: '12px' });
     b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('mousedown', e => e.stopPropagation());
     b.onclick = e => { e.stopPropagation(); const id = typeof board === 'function' ? board() : board; if (id) open(id, o); };

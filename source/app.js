@@ -9,12 +9,12 @@
   const fmt = (v, unit) => v == null ? '–' : (unit === 's' ? v.toFixed(2) + 's' : unit === '%' ? v.toFixed(1) + '%' : Math.round(v).toLocaleString());
 
   const CATS = [
-    { id: 'horror', name: 'Horror', icon: '🩸', blurb: 'Lights off, sound on.' },
-    { id: 'action', name: 'Action & Missions', icon: '🎯', blurb: 'Heists, platformers and open worlds.' },
-    { id: 'vr', name: 'VR', icon: '🥽', blurb: 'Best on Meta Quest, also playable on screen.' },
-    { id: 'puzzle', name: 'Brain & Sci-Fi', icon: '🧠', blurb: 'Time loops, gravity and big-brain stuff.' },
-    { id: 'arcade', name: 'Arcade', icon: '🕹️', blurb: 'Quick, poppy, one-more-go games.' },
-    { id: 'chill', name: 'Toys & Chill', icon: '🧸', blurb: 'No score, just squish.' },
+    { id: 'horror', name: 'Horror', blurb: 'Lights off, sound on.' },
+    { id: 'action', name: 'Action & Missions', blurb: 'Heists, platformers and open worlds.' },
+    { id: 'vr', name: 'VR', blurb: 'Best on Meta Quest, also playable on screen.' },
+    { id: 'puzzle', name: 'Brain & Sci-Fi', blurb: 'Time loops, gravity and big-brain stuff.' },
+    { id: 'arcade', name: 'Arcade', blurb: 'Quick, poppy, one-more-go games.' },
+    { id: 'chill', name: 'Toys & Chill', blurb: 'No score, just squish.' },
   ];
   const CAT_OF = {
     abattoir: 'horror', hush: 'horror',
@@ -45,12 +45,12 @@
         ${isDaily ? '<span class="dailytag">DAILY</span>' : g.isNew ? '<span class="newtag">NEW</span>' : ''}
         <span class="art" aria-hidden="true">${g.emoji}</span>
         <span class="meta"><b>${esc(g.name)}</b><small>${esc(g.tag)}</small>${wrLine(g)}</span>
-        <span class="best">${g.href ? (g.badge || 'Open') : g.toy ? 'Toy' : b == null ? '▶ Play' : '★ ' + fmt(b, g.unit)}</span>
+        <span class="best">${g.href ? (g.badge || 'Open') : g.toy ? 'Toy' : b == null ? '' : '★ ' + fmt(b, g.unit)}</span>
         <span class="fav${fav ? ' on' : ''}" role="button" tabindex="0" data-fav="${g.id}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from' : 'Add to'} favourites">💖</span>
       </a>`;
   };
   const section = (title, icon, blurb, list) => list.length ? `<section class="cat">
-      <div class="cathead"><h2><span aria-hidden="true">${icon}</span> ${title}</h2><span class="catn">${list.length}</span>${blurb ? `<p>${blurb}</p>` : ''}</div>
+      <div class="cathead"><h2>${title}</h2><span class="catn">${list.length}</span>${blurb ? `<p>${blurb}</p>` : ''}</div>
       <div class="grid">${list.map(card).join('')}</div></section>` : '';
 
   function renderProfilePill() {
@@ -60,7 +60,7 @@
     $('#pLv').textContent = `Lv ${lv.L}`;
     $('#pXp').style.width = (lv.pct * 100).toFixed(1) + '%';
     const got = META.A.filter(a => P.ach[a[0]]).length;
-    $('#statsline').innerHTML = `<span>⚡ <b>Level ${lv.L}</b> ${META.titleOf(lv.L)}</span><span>🎮 <b>${P.runs}</b> runs</span><span>🏅 <b>${got}</b>/${META.A.length} achievements</span>${META.streak() ? `<span>🔥 <b>${META.streak()}</b> day streak</span>` : ''}`;
+    $('#statsline').innerHTML = `<span><b>Level ${lv.L}</b> ${META.titleOf(lv.L)}</span><span><b>${P.runs}</b> runs</span><span><b>${got}</b>/${META.A.length} achievements</span>${META.streak() ? `<span><b>${META.streak()}</b> day streak</span>` : ''}`;
   }
   function renderDaily() {
     const g = daily(), el = $('#daily'); if (!g) { el.hidden = true; return; }
@@ -68,9 +68,9 @@
     const now = new Date(), mid = new Date(now); mid.setHours(24, 0, 0, 0);
     const left = mid - now, hh = Math.floor(left / 36e5), mm = Math.floor(left % 36e5 / 6e4);
     el.href = '#/play/' + g.id; el.style.setProperty('--c', g.color); el.classList.toggle('done', done);
-    el.innerHTML = `<span class="dk">📅 DAILY CHALLENGE</span>
+    el.innerHTML = `<span class="dk">Daily challenge</span>
       <h3>${esc(g.name)}</h3><p>${done ? 'Done for today. Come back tomorrow to keep your streak.' : 'Set any score today for bonus XP and keep your streak going.'}</p>
-      <div class="drow"><span class="dchip">+${100 + Math.min(100, st * 20)} XP</span><span class="dchip">🔥 ${st} day${st === 1 ? '' : 's'}</span><span class="dchip">⏳ ${hh}h ${mm}m left</span></div>
+      <div class="drow"><span class="dchip">+${100 + Math.min(100, st * 20)} XP</span><span class="dchip">${st}-day streak</span><span class="dchip">${hh}h ${mm}m left</span></div>
       <span class="dgo">${done ? '✓ Completed · play again' : '▶ Play now'}</span>
       <span class="dart" aria-hidden="true">${g.emoji}</span>`;
   }
@@ -78,7 +78,7 @@
     const list = META.P.recent.map(byId).filter(Boolean).slice(0, 8), el = $('#recent');
     el.hidden = !list.length || !!query;
     if (!list.length) return;
-    el.innerHTML = `<h2>⏪ Continue playing</h2><div class="rrowx">${list.map(g => {
+    el.innerHTML = `<h2>Continue playing</h2><div class="rrowx">${list.map(g => {
       const b = DC.best(g.id);
       return `<a class="mini" href="${g.href || '#/play/' + g.id}" data-id="${g.id}" style="--c:${g.color}"><span class="me">${g.emoji}</span><span><b>${esc(g.name)}</b><small>${g.href ? (g.badge || 'Open') : g.toy ? 'Toy' : b == null ? 'Not played' : '★ ' + fmt(b, g.unit)}</small></span></a>`;
     }).join('')}</div>`;
@@ -87,12 +87,12 @@
     const el = $('#hot'), rec = META.records;
     const list = DC.games.filter(g => !g.toy && rec[recBoard(g)] && rec[recBoard(g)].n > 0).sort((a, b) => rec[recBoard(b)].n - rec[recBoard(a)].n).slice(0, 8);
     el.hidden = list.length < 3 || !!query; if (el.hidden) return;
-    el.innerHTML = `<h2>🔥 Hot right now</h2><div class="rrowx">${list.map(g => `<a class="mini" href="${g.href || '#/play/' + g.id}" data-id="${g.id}" style="--c:${g.color}"><span class="me">${g.emoji}</span><span><b>${esc(g.name)}</b><small>👥 ${rec[recBoard(g)].n} players</small></span></a>`).join('')}</div>`;
+    el.innerHTML = `<h2>Hot right now</h2><div class="rrowx">${list.map(g => `<a class="mini" href="${g.href || '#/play/' + g.id}" data-id="${g.id}" style="--c:${g.color}"><span class="me">${g.emoji}</span><span><b>${esc(g.name)}</b><small>${rec[recBoard(g)].n} players</small></span></a>`).join('')}</div>`;
   }
   function renderHub() {
     const fresh = DC.games.filter(g => g.isNew), favs = DC.games.filter(g => META.isFav(g.id));
     if (filter === 'fav' && !favs.length) filter = 'all';
-    const chips = [{ id: 'all', name: 'All', n: DC.games.length }, ...(favs.length ? [{ id: 'fav', name: '💖 Favourites', n: favs.length }] : []),
+    const chips = [{ id: 'all', name: 'All', n: DC.games.length }, ...(favs.length ? [{ id: 'fav', name: 'Favourites', n: favs.length }] : []),
       ...(fresh.length ? [{ id: 'new', name: 'New', n: fresh.length }] : []),
       ...CATS.map(c => ({ id: c.id, name: c.name, n: DC.games.filter(g => catOf(g) === c.id).length }))];
     $('#chips').innerHTML = chips.map(c => `<button class="chip${c.id === filter ? ' on' : ''}" data-f="${c.id}" aria-pressed="${c.id === filter}">${c.name}<i>${c.n}</i></button>`).join('');
@@ -100,13 +100,13 @@
     const q = query.trim().toLowerCase();
     if (q) {
       const hits = DC.games.filter(g => (g.name + ' ' + g.tag + ' ' + catOf(g) + ' ' + (CATS.find(c => c.id === catOf(g))?.name || '')).toLowerCase().includes(q));
-      html = hits.length ? section(`Results for “${esc(query.trim())}”`, '🔎', '', hits) : `<p class="empty">No games match “${esc(query.trim())}”. Try “horror”, “vr” or “pop”.</p>`;
+      html = hits.length ? section(`Results for “${esc(query.trim())}”`, '', '', hits) : `<p class="empty">No games match “${esc(query.trim())}”. Try “horror”, “vr” or “pop”.</p>`;
     } else if (filter === 'all') {
-      if (favs.length) html += section('Favourites', '💖', '', favs);
-      html += section('New drops', '✨', 'Just added to the arcade.', fresh);
+      if (favs.length) html += section('Favourites', '', '', favs);
+      html += section('New drops', '', 'Just added to the arcade.', fresh);
       for (const c of CATS) html += section(c.name, c.icon, c.blurb, DC.games.filter(g => catOf(g) === c.id));
-    } else if (filter === 'new') html = section('New drops', '✨', 'Just added to the arcade.', fresh);
-    else if (filter === 'fav') html = section('Favourites', '💖', 'Your picks.', favs);
+    } else if (filter === 'new') html = section('New drops', '', 'Just added to the arcade.', fresh);
+    else if (filter === 'fav') html = section('Favourites', '', 'Your picks.', favs);
     else { const c = CATS.find(x => x.id === filter); html = section(c.name, c.icon, c.blurb, DC.games.filter(g => catOf(g) === c.id)); }
     $('#grid').innerHTML = html;
     $('#count').textContent = DC.games.length;
@@ -180,7 +180,7 @@
     const PR = GOAT ? Array.from({ length: 8 }, (_, i) => [`${RT.spinXp} XP`, RT.spinXp, i % 2 ? RT.c2 : RT.c1]) : [['25 XP', 25, '#5CC8FF'], ['50 XP', 50, '#5EE07A'], ['100 XP', 100, '#FFD34D'], ['25 XP', 25, '#B98CFF'], ['200 XP', 200, '#FF6FA3'], ['50 XP', 50, '#FF8A4C'], ['75 XP', 75, '#4FD1C5'], ['500 XP', 500, '#FFC81F']];
     const wts = GOAT ? PR.map(() => 1) : [22, 18, 12, 22, 5, 18, 10, 2], tot = wts.reduce((a, b) => a + b);
     let r = Math.random() * tot, pick = 0; while (r > wts[pick]) { r -= wts[pick]; pick++; }
-    const w = document.createElement('div'); w.className = 'mmodal'; w.innerHTML = `<div class="mcard"><div class="wheelwrap"><h2 class="mh" style="margin:0">🎡 Daily spin</h2><div class="ptr">🔻</div><canvas width="640" height="640"></canvas><p class="muted res">${GOAT ? (DC.lang === 'pt' ? `${RT.icon} Roda ${RT.label}: ${RT.spinXp} XP garantidos. A rodar…` : `${RT.icon} ${RT.label} spin: ${RT.spinXp} XP guaranteed. Spinning…`) : 'Free XP every day. Spinning…'}</p><button class="big sm" hidden>Collect</button></div></div>`;
+    const w = document.createElement('div'); w.className = 'mmodal'; w.innerHTML = `<div class="mcard"><div class="wheelwrap"><h2 class="mh" style="margin:0">Daily spin</h2><div class="ptr">🔻</div><canvas width="640" height="640"></canvas><p class="muted res">${GOAT ? (DC.lang === 'pt' ? `${RT.icon} Roda ${RT.label}: ${RT.spinXp} XP garantidos. A rodar…` : `${RT.icon} ${RT.label} spin: ${RT.spinXp} XP guaranteed. Spinning…`) : 'Free XP every day. Spinning…'}</p><button class="big sm" hidden>Collect</button></div></div>`;
     document.body.appendChild(w);
     const cv = w.querySelector('canvas'), x = cv.getContext('2d'), n = PR.length, seg = Math.PI * 2 / n;
     const draw = rot => { x.clearRect(0, 0, 640, 640); x.save(); x.translate(320, 320); x.rotate(rot); for (let i = 0; i < n; i++) { x.fillStyle = PR[i][2]; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 300, i * seg, (i + 1) * seg); x.fill(); x.save(); x.rotate(i * seg + seg / 2); x.fillStyle = '#1A1030'; x.font = '700 38px Fredoka, system-ui'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(PR[i][0], 270, 0); x.restore(); } x.fillStyle = '#1A1030'; x.beginPath(); x.arc(0, 0, 46, 0, 7); x.fill(); x.fillStyle = '#FFD34D'; x.beginPath(); x.arc(0, 0, 34, 0, 7); x.fill(); x.restore(); x.strokeStyle = '#1A1030'; x.lineWidth = 14; x.beginPath(); x.arc(320, 320, 304, 0, 7); x.stroke(); };
@@ -213,7 +213,7 @@
       const xp = META.onEnd(currentGame, { score, isBest });
       const b = xp.before, a = xp.after, levelled = a.L > b.L;
       $('#overXp').innerHTML = `<div class="xpbox">${xp.parts.map(p => `<div class="xr"><span>${esc(p[0])}</span><b>+${p[1]}</b></div>`).join('')}
-        <div class="xt"><span>${levelled ? `⬆️ Level ${a.L}!` : `Level ${a.L}`}</span><b>+${xp.total} XP</b></div><div class="xpbar"><i style="width:${levelled ? 0 : (b.pct * 100).toFixed(1)}%"></i></div></div>`;
+        <div class="xt"><span>${levelled ? `Level ${a.L}` : `Level ${a.L}`}</span><b>+${xp.total} XP</b></div><div class="xpbar"><i style="width:${levelled ? 0 : (b.pct * 100).toFixed(1)}%"></i></div></div>`;
       requestAnimationFrame(() => requestAnimationFrame(() => { const i = $('#overXp .xpbar i'); if (i) i.style.width = (a.pct * 100).toFixed(1) + '%'; }));
       const sim = DC.games.filter(x => x.id !== currentGame.id && !x.toy && catOf(x) === catOf(currentGame)).sort(() => Math.random() - .5).slice(0, 3);
       $('#overNext').innerHTML = sim.length ? `<h4>Try next</h4><div class="nx">${sim.map(x => `<a class="mini" href="${x.href || '#/play/' + x.id}" style="--c:${x.color}"><span class="me">${x.emoji}</span><span><b>${esc(x.name)}</b></span></a>`).join('')}</div>` : '';

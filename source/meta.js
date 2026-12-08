@@ -335,10 +335,10 @@
     function drawCloud(msg = '') {
       const c = cloudGet();
       cbox.innerHTML = c
-        ? `<h3 class="ah">☁️ Cloud save <span class="ok">on</span></h3><p class="muted cl">Your progress backs up online. On another phone or PC, open your profile and type this code:</p>
+        ? `<h3 class="ah">Cloud save <span class="ok">on</span></h3><p class="muted cl">Your progress backs up online. On another phone or PC, open your profile and type this code:</p>
            <div class="code"><b>${c.code}</b><button class="pill" data-c="copy">Copy</button><button class="pill" data-c="sync">Sync now</button></div>
            <p class="muted cl">Last synced ${c.at ? new Date(c.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'never'}. Keep the code private, anyone with it can load your save.</p>`
-        : `<h3 class="ah">☁️ Cloud save</h3><p class="muted cl">Back up your level, achievements, best scores and Pop Factory online, and get a code to play on any device.</p>
+        : `<h3 class="ah">Cloud save</h3><p class="muted cl">Back up your level, achievements, best scores and Pop Factory online, and get a code to play on any device.</p>
            <button class="big sm" data-c="on">Turn on cloud save</button>`;
       cbox.innerHTML += `<form class="load"><input maxlength="9" placeholder="Have a code? e.g. K7MX2PQA" aria-label="Sync code"><button class="pill">Load</button></form><p class="perr cmsg">${esc(msg)}</p>`;
     }
@@ -371,7 +371,7 @@
       return `<button class="rrow" data-id="${g.id}" style="--c:${g.color}"><span class="re">${g.emoji}</span><span class="rn"><b>${esc(g.name)}</b><small>${r ? `${r.n} player${r.n === 1 ? '' : 's'}` : 'No record yet'}</small></span>
         <span class="rv">${r ? `<b>${fmt(r.score, g.unit)}</b><small>👑 ${esc(r.name)}</small>` : '<small>be first</small>'}</span></button>`;
     }).join('');
-    const w = modal(`<h2 class="mh">👑 Hall of Fame</h2><p class="muted" style="margin:-4px 0 12px">World record holder of every game, live.</p><div class="rlist">${draw(records)}</div>`, 'wide');
+    const w = modal(`<h2 class="mh">Hall of Fame</h2><p class="muted" style="margin:-4px 0 12px">World record holder of every game, live.</p><div class="rlist">${draw(records)}</div>`, 'wide');
     w.querySelector('.rlist').onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; const g = DC.games.find(x => x.id === b.dataset.id); DC.sfx?.ui(); if (window.DRLB && !g.toy) DRLB.open(g.href && g.id === 'hush' ? 'hush:normal' : g.id, { game: `${g.emoji} ${g.name}`, unit: g.unit }); };
     const rec = await loadRecords(); if (document.body.contains(w)) w.querySelector('.rlist').innerHTML = draw(rec);
   }

@@ -134,10 +134,10 @@
       <form class="fr-add" data-f="add"><input id="frIn" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${L('Their code', 'Código deles')}" aria-label="${L('Friend code', 'Código de amigo')}" value="${esc(val)}"><button class="big sm" type="submit">${L('Add', 'Adicionar')}</button></form>
       ${msg}
       ${inc.length ? `<h3 class="ah">${L('Friend requests', 'Pedidos de amizade')} <span>${inc.length}</span></h3><ul class="fr-list">${inc.map(f => `<li class="fr-row fr-new"><span class="who"><b>${esc(f.name)}${roleBadge(f)}</b><small>${L('wants to be friends', 'quer ser teu amigo')}</small></span><button class="big sm" data-acc="${esc(f.code)}">${L('Accept', 'Aceitar')}</button><button class="fr-x" data-dec="${esc(f.code)}" aria-label="${L('Decline', 'Recusar')}">✕</button></li>`).join('')}</ul>` : ''}
-      <h3 class="ah">⚔️ ${L('Challenges', 'Desafios')} ${chIn.length + chOut.length ? `<span>${chIn.length + chOut.length}</span>` : ''}</h3>
+      <h3 class="ah">${L('Challenges', 'Desafios')} ${chIn.length + chOut.length ? `<span>${chIn.length + chOut.length}</span>` : ''}</h3>
       ${chIn.length + chOut.length ? `<ul class="fr-list">${[...chIn, ...chOut].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(chRow).join('')}</ul>`
         : `<p class="fr-empty">${L('No challenges yet. Finish a game and hit ⚔️ Challenge to send your score to a friend.', 'Ainda sem desafios. Acaba um jogo e carrega em ⚔️ Desafio para mandar a tua pontuação a um amigo.')}</p>`}
-      <h3 class="ah">👥 ${L('Friends', 'Amigos')} <span>${fr.length}</span></h3>
+      <h3 class="ah">${L('Friends', 'Amigos')} <span>${fr.length}</span></h3>
       ${fr.length ? `<ul class="fr-list">${fr.map(f => { const on = (Date.now() - new Date(f.last_seen)) < 3e5; return `<li class="fr-row"><span class="who"><b>${esc(f.name)}${roleBadge(f)}</b><small>${on ? '<span class="dot"></span>' : ''}${ago(f.last_seen)} · ${esc(f.code)}</small></span><button class="fr-x" data-rm="${esc(f.code)}" aria-label="${L('Remove', 'Remover')}">✕</button></li>`; }).join('')}</ul>`
         : `<p class="fr-empty">${L('No friends yet. Send someone your code, or type theirs above.', 'Ainda sem amigos. Manda o teu código a alguém, ou escreve o deles em cima.')}</p>`}
       ${out.length ? `<p class="fr-empty" style="margin-top:10px">${L('Waiting for', 'À espera de')}: ${out.map(f => esc(f.name)).join(', ')}</p>` : ''}`;
@@ -152,7 +152,7 @@
   function openFriends() {
     META.closeModal(); DC.audio.get();
     const w = document.createElement('div'); w.className = 'mmodal'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', L('Friends', 'Amigos'));
-    w.innerHTML = `<div class="mcard wide"><button class="mx" aria-label="Close">✕</button><h2 style="margin:0 0 14px">👥 ${L('Friends', 'Amigos')}</h2><div class="fr-root"></div></div>`;
+    w.innerHTML = `<div class="mcard wide"><button class="mx" aria-label="Close">✕</button><h2 style="margin:0 0 14px">${L('Friends', 'Amigos')}</h2><div class="fr-root"></div></div>`;
     document.body.appendChild(w); document.body.classList.add('modal-open');
     const root = w.querySelector('.fr-root');
     if (loaded) renderFriends(root); else root.innerHTML = `<p class="fr-empty">${L('Loading…', 'A carregar…')}</p>`;
@@ -207,7 +207,7 @@
     if (!r || !(r.score > 0) || !r.game || r.game.toy || r.game.href || r.game.noLb) return shareLink();
     META.closeModal();
     const g = r.game, w = document.createElement('div'); w.className = 'mmodal'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', L('Challenge', 'Desafio'));
-    w.innerHTML = `<div class="mcard"><button class="mx" aria-label="Close">✕</button><h2 style="margin:0 0 12px">⚔️ ${L('Challenge', 'Desafio')}</h2>
+    w.innerHTML = `<div class="mcard"><button class="mx" aria-label="Close">✕</button><h2 style="margin:0 0 12px">${L('Challenge', 'Desafio')}</h2>
       <div class="fr-sc"><span class="ge">${g.emoji}</span><b>${fmt(r.score, r.unit)}</b><small class="muted">${esc(g.name)}</small></div>
       ${fr.length ? `<h3 class="ah" style="margin-top:0">${L('Send to a friend', 'Mandar a um amigo')}</h3><ul class="fr-list">${fr.map(f => `<li class="fr-row"><span class="who"><b>${esc(f.name)}${roleBadge(f)}</b><small>${(Date.now() - new Date(f.last_seen)) < 3e5 ? '<span class="dot"></span>' : ''}${ago(f.last_seen)}</small></span><button class="big sm" data-send="${esc(f.code)}">${L('Send', 'Mandar')}</button></li>`).join('')}</ul>`
         : `<p class="fr-empty">${L('Add friends with their code to challenge them right here.', 'Adiciona amigos com o código deles para os desafiar aqui.')}</p><button class="pill" data-open style="margin-top:10px;width:100%">👥 ${L('Open Friends', 'Abrir Amigos')}</button>`}

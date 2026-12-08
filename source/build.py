@@ -18,7 +18,7 @@ EXTRAS = ['roles.js', 'friends.js', 'vaultbandit.js', 'pass.js']  # run after ad
 def assemble():
     files = sorted(glob.glob(f'{root}/games/*.js'))
     games = ''.join(open(f, encoding='utf-8').read() + '\n' for f in files)
-    parts = {'/*CORE*/': read('core.js'), '/*GAMES*/': games, '/*I18N*/': read('i18n.js'), '/*META*/': read('meta.js'),
+    parts = {'/*ICONS*/': read('icons.js'), '/*CORE*/': read('core.js'), '/*GAMES*/': games, '/*I18N*/': read('i18n.js'), '/*META*/': read('meta.js'),
              '/*ADMIN*/': read('admin.js'), '/*EXTRAS*/': ''.join(read(f) + '\n' for f in EXTRAS), '/*APP*/': read('app.js'), '/*CHEATSAFE*/': read('cheatsafe.js')}
     s = read('shell.html')
     for k, v in parts.items():

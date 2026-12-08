@@ -24,6 +24,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--yellow);outline-offset:3px;border-radius:8px}
 [hidden]{display:none!important}
+.art img.dci,.dart img.dci,.me img.dci,.re img.dci,.spinreel img.dci,.pav img.dci,.pav-s img.dci,.avpick img.dci,.adm-shield img.dci,.adm-logo img.dci{display:block;width:1.05em;height:1.05em;margin:0;vertical-align:0}
 
 /* ---------- hub ---------- */
 #hub{max-width:1100px;margin:0 auto;padding:18px 18px 60px}
@@ -54,14 +55,15 @@ input[type=range]{accent-color:var(--pink);width:160px}
 .card{position:relative;display:flex;flex-direction:column;text-decoration:none;border-radius:22px;padding:14px 14px 12px;min-height:168px;
   background:linear-gradient(160deg,color-mix(in srgb,var(--c) 92%,#fff) 0%,var(--c) 55%,color-mix(in srgb,var(--c) 70%,#000) 100%);
   box-shadow:0 6px 0 color-mix(in srgb,var(--c) 55%,#000),inset 0 2px 0 rgba(255,255,255,.35);color:#1A1030;
-  transition:transform .18s cubic-bezier(.3,1.6,.5,1);animation:in .5s cubic-bezier(.3,1.5,.5,1) both;animation-delay:var(--d)}
-@keyframes in{from{transform:translateY(16px) scale(.92);opacity:0}}
-.card:hover{transform:translateY(-4px) rotate(-1.2deg) scale(1.02)}
+  transition:transform .15s ease-out,box-shadow .15s ease-out;animation:in .3s ease-out both;animation-delay:var(--d)}
+@keyframes in{from{transform:translateY(6px);opacity:0}}
+.card:hover{transform:translateY(-3px)}
 .card:active{transform:translateY(4px);box-shadow:0 2px 0 color-mix(in srgb,var(--c) 55%,#000)}
-.card .art{font-size:58px;line-height:1;flex:1;display:grid;place-items:center;filter:drop-shadow(0 5px 0 rgba(0,0,0,.18));transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
-.card:hover .art{transform:scale(1.15) rotate(6deg)}
+.card .art{font-size:64px;line-height:1;flex:1;display:grid;place-items:center;filter:drop-shadow(0 4px 0 rgba(0,0,0,.18));transition:transform .15s ease-out}
+.card:hover .art{transform:translateY(-2px) rotate(-4deg)}
 .card .meta b{display:block;font-size:18px;line-height:1.1}
 .card .meta small{display:block;font-size:13px;opacity:.75;line-height:1.2;margin-top:2px}
+.card .best:empty{display:none}
 .card .best{position:absolute;top:10px;right:10px;background:rgba(26,16,48,.82);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px}
 .foot{color:var(--muted);font-size:13px;text-align:center;margin-top:34px}
 
@@ -119,9 +121,11 @@ input[type=range]{accent-color:var(--pink);width:160px}
 .hero{display:grid;grid-template-columns:1.25fr 1fr;gap:22px;align-items:center;margin:8px 0 18px}
 @media (max-width:760px){.hero{grid-template-columns:1fr}}
 .logo{display:flex;flex-wrap:wrap}
-.logo .lw{display:inline-block;color:var(--yellow);text-shadow:0 5px 0 #B5542E;animation:hop 3.2s cubic-bezier(.3,1.6,.5,1) infinite;animation-delay:calc(var(--i,0) * 90ms)}
+.logo .lw{display:inline-block;color:var(--yellow);text-shadow:0 5px 0 #B5542E;animation:hop .7s ease-out 1 both;animation-delay:calc(var(--i,0) * 60ms)}
+.logo:hover .lw{animation-name:hop2}
 .logo .lw.p{color:var(--pink);text-shadow:0 5px 0 #A93A6A}
-@keyframes hop{0%,82%,100%{transform:none}88%{transform:translateY(-10px) rotate(-6deg)}94%{transform:translateY(2px) scaleY(.9)}}
+@keyframes hop{0%,100%{transform:none}40%{transform:translateY(-8px) rotate(-5deg)}70%{transform:translateY(2px) scaleY(.92)}}
+@keyframes hop2{0%,100%{transform:none}40%{transform:translateY(-8px) rotate(-5deg)}70%{transform:translateY(2px) scaleY(.92)}}
 .lede{margin:10px 0 18px}
 .herobtns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .big.sm{width:auto;font-size:17px;padding:11px 20px}
@@ -133,10 +137,10 @@ input[type=range]{accent-color:var(--pink);width:160px}
   box-shadow:0 8px 0 color-mix(in srgb,var(--c) 45%,#000),inset 0 2px 0 rgba(255,255,255,.4);transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
 .daily:hover{transform:translateY(-4px) rotate(-.6deg)}
 .daily:active{transform:translateY(4px)}
-.daily .dk{display:inline-flex;gap:6px;align-items:center;background:rgba(26,16,48,.85);color:var(--yellow);font-weight:700;font-size:12px;letter-spacing:.08em;padding:4px 10px;border-radius:999px}
+.daily .dk{display:inline-flex;gap:6px;align-items:center;background:rgba(26,16,48,.85);color:var(--yellow);font-weight:600;font-size:13px;padding:4px 10px;border-radius:999px}
 .daily h3{margin:10px 0 2px;font-size:clamp(26px,4vw,34px);line-height:1}
 .daily p{margin:0;font-weight:500;max-width:24ch}
-.daily .dart{position:absolute;right:14px;bottom:8px;font-size:104px;line-height:1;filter:drop-shadow(0 8px 0 rgba(0,0,0,.18));animation:float 3.6s ease-in-out infinite}
+.daily .dart{position:absolute;right:14px;bottom:8px;font-size:104px;line-height:1;filter:drop-shadow(0 8px 0 rgba(0,0,0,.18))}
 @keyframes float{50%{transform:translateY(-10px) rotate(5deg)}}
 .daily .drow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;position:relative;z-index:1}
 .daily .dgo,.daily h3,.daily p{position:relative;z-index:1}
@@ -265,7 +269,7 @@ body.modal-open{overflow:hidden}
 @media (max-width:560px){.pinfo small .xpmini{width:44px}.ppill{padding-right:10px}.daily{min-height:180px}.daily .dart{font-size:84px}}
 @media (prefers-reduced-motion:reduce){.lw,.daily .dart{animation:none}.card.tilt{transform:none}}
 @media (max-width:560px){.bar .fsbtn{display:none}}
-.langbtn{font-weight:700;font-size:15px;letter-spacing:.04em;width:auto;padding:0 12px}
+.langbtn{font-weight:700;font-size:15px;width:auto;padding:0 12px;display:inline-flex;align-items:center;gap:6px}
 #hot{margin:4px 0 6px}#hot h2{margin:0 0 10px;font-size:clamp(20px,3vw,26px)}
 .spinbtn{border-color:var(--yellow)!important;animation:wig 2.4s ease-in-out infinite}
 @keyframes wig{0%,80%,100%{transform:none}85%{transform:rotate(-4deg)}90%{transform:rotate(4deg)}95%{transform:rotate(-2deg)}}
@@ -281,7 +285,6 @@ body.adm-bg{background-color:#0B0716;background-image:linear-gradient(rgba(255,2
 body.adm-bg::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px)}
 body.adm #hub{position:relative;z-index:1}
 body.adm .ppill{box-shadow:0 4px 0 #0D0820,0 0 0 2px #FFD34D}
-body.adm .ppill .pinfo b::after{content:' 🛡️';font-size:12px}
 body.adm .logo::after{content:'ADMIN';align-self:flex-start;margin:6px 0 0 10px;font-size:13px;letter-spacing:.12em;color:#1A1030;background:linear-gradient(90deg,#FFD34D,#FFF2A8,#FFD34D);background-size:200% 100%;text-shadow:none;border-radius:8px;padding:4px 8px;animation:adm-shine 2.4s linear infinite}
 @keyframes adm-shine{to{background-position:-200% 0}}
 .adm-hb{box-shadow:0 4px 0 #0D0820,0 0 0 2px #FFD34D!important}
@@ -386,7 +389,7 @@ body.adm .logo::after{content:'ADMIN';align-self:flex-start;margin:6px 0 0 10px;
   <div id="settings">
     <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05">
     <button class="pill" id="shakeBtn" data-ui="shake">Screen shake: on</button>
-    <button class="pill" id="installBtn" data-ui="install" hidden>📲 Install drircade as an app</button>
+    <button class="pill" id="installBtn" data-ui="install" hidden>Install drircade as an app</button>
   </div>
   <section class="hero">
     <div class="heroL">
@@ -408,7 +411,7 @@ body.adm .logo::after{content:'ADMIN';align-self:flex-start;margin:6px 0 0 10px;
   <nav id="chips" aria-label="Game categories"></nav>
   <div id="grid"></div>
   <footer class="foot">
-    <p>Sound on for the full experience 🔊 · Progress saves on this device · Scores go live worldwide</p>
+    <p>Sound on for the full experience · Progress saves on this device · Scores go live worldwide</p>
   </footer>
 </main>
 <div id="spin" hidden><div class="spinbox"><div class="spinreel" id="spinreel"></div><p id="spinname">…</p></div></div>
@@ -426,7 +429,7 @@ body.adm .logo::after{content:'ADMIN';align-self:flex-start;margin:6px 0 0 10px;
   </div>
   <div id="info"></div>
   <div id="stage"></div>
-  <div id="rotate">📱↻ Turn your phone sideways for a bigger view</div>
+  <div id="rotate">↻ Turn your phone sideways for a bigger view</div>
   <div id="howbox" role="status"><span id="how"></span></div>
   <div id="over" role="dialog" aria-modal="true" aria-labelledby="overTitle">
     <div class="overcard">
@@ -445,6 +448,7 @@ body.adm .logo::after{content:'ADMIN';align-self:flex-start;margin:6px 0 0 10px;
 </section>
 <script src="lb.js"></script>
 <script>
+/*ICONS*/
 /*CORE*/
 /*GAMES*/
 /*I18N*/
