@@ -1,0 +1,7 @@
+---
+deployment:
+  tasks:
+    # copies the live site (appfiles/) into driorbit.com/drircade. Nothing else on the host is touched.
+    - export DEPLOYPATH=$HOME/public_html/drircade
+    - /bin/mkdir -p $DEPLOYPATH
+    - /bin/cp -rf appfiles/. $DEPLOYPATH/

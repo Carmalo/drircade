@@ -756,7 +756,7 @@ function bossAI(e,d,ux,uz,ang,dt){const enr=e.hp<e.max*.5;
   e.st-=dt;if(e.st<=0){e.st=4.2;for(let i=0;i<18;i++)acid(e,1.8,e.dmg*.5,0,i/18*6.283)}}}
 function clearLevel(){if(!G||G.idle)return;const L=G.L,ratio=G.p.dmg/G.p.max,stars=ratio<.3?3:ratio<.7?2:1;
  SV.st[L]=Math.max(SV.st[L]||0,stars);const first=L>SV.best;SV.best=Math.max(SV.best,L);SV.un=Math.max(SV.un,Math.min(100,L+1));SV.last=Math.min(100,L+1);save();
- window.DRLB&&DRLB.report('abattoir-vr',L,{game:'🥽 Abattoir VR',unit:'floor'});
+ window.DRLB&&DRLB.report('abattoir-vr',L,{game:'Abattoir VR',unit:'floor'});
  const nw=WEAP.find(w=>w.lvl===L+1),ne=Object.values(ET).find(v=>v.lvl===L+1);
  const d={L,stars,kills:G.kills,time:Math.floor(G.t/60)+':'+String(Math.floor(G.t%60)).padStart(2,'0'),combo:G.best,note:L===100?'All 100 floors cleared. Nothing left down here.':nw&&first?'New weapon next floor: '+nw.name+'.':ne?'Something new climbs out on the next floor.':(L+1)%10===0?'Next floor has a boss.':''};
  state='menu';if(first&&L%5===0)openMenu('perk',d);else openMenu('clear',d)}
@@ -818,6 +818,6 @@ async function initXR(){const b=$('enter');
  newState(Math.min(SV.un,SV.last||1));G.idle=true;G.done=true;state='menu';openMenu('title');$('load').hidden=true;initXR()})();
 window.__vr={fake:(on)=>{FAKEXR=on;if(on)for(const k of['L','R']){if(!hands[k].ctrl){const o=new THREE.Group();rig.add(o);hands[k].ctrl=o;o.userData.las=new THREE.Object3D();setGun(hands[k])}}},rig,camera,gore:{mk:(t,x,z)=>mkEnemy(t,x,z),kill:(e,d,k,p)=>killEnemy(e,d,k,p),hurt:(...a)=>hurtEnemy(...a),detach:(...a)=>detach(...a),V:THREE.Vector3},keys,sceneT:(o,d,r)=>sceneT(o,d,r),start:startLevel,upd:update,get G(){return G},god:()=>{G.p.hp=G.p.max=1e9},state:()=>state,desk,sync:syncPools,setAuto:v=>{G.autoFire=v},hands,menu:()=>MENU&&MENU.kind};
 </script>
-<script>window.DRLB&&DRLB.fab('abattoir-vr',{game:'🥽 Abattoir VR',unit:'floor',pos:{left:'12px',bottom:'12px'}})</script>
+<script>window.DRLB&&DRLB.fab('abattoir-vr',{game:'Abattoir VR',unit:'floor',pos:{left:'12px',bottom:'12px'}})</script>
 </body>
 </html>

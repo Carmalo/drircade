@@ -1569,7 +1569,7 @@ function banner(t, sub, col = '#fff', dur = 2.6) {
 }
 function setHint(h) { if (h !== hud.hint) { hud.hint = h; $('#hint').innerHTML = h; $('#hint').classList.toggle('on', !!h); } }
 let lbT = 0; function lbPush() { clearTimeout(lbT); lbT = setTimeout(() => window.DRLB && DRLB.submit('palm-heat', STATS.earned), 4000); }
-window.DRLB && DRLB.fab('palm-heat', { game: '🌴 Palm Heat · total cash earned', unit: '$', pos: { left: '50%', top: '10px', transform: 'translateX(-50%)' } });
+window.DRLB && DRLB.fab('palm-heat', { game: 'Palm Heat · total cash earned', unit: '$', pos: { left: '50%', top: '10px', transform: 'translateX(-50%)' } });
 if (STATS.earned > 0) lbPush();
 function addCash(v) { if (v > 0) { STATS.earned += Math.round(v); lbPush(); } cash = Math.max(0, Math.round(cash + v)); store.set('ph_cash', cash); }
 

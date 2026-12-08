@@ -294,7 +294,7 @@ function gameOver() {
     $('#ot').textContent = 'You got flopped'; $('#os').textContent = score.toLocaleString();
     const accu = shots ? Math.round(hits / shots * 100) : 0;
     $('#od').innerHTML = `Reached wave ${wave} · ${heads} headshot${heads === 1 ? '' : 's'} · ${accu}% accuracy<br>Best: ${best.toLocaleString()}`;
-    if (!reported && score > 0 && window.DRLB) { reported = true; DRLB.report('floppyarchers', score, { game: '🏹 Floppy Archers' }); }
+    if (!reported && score > 0 && window.DRLB) { reported = true; DRLB.report('floppyarchers', score, { game: 'Floppy Archers' }); }
   } else {
     const w = wins[0] > wins[1] ? 1 : 2; $('#ot').textContent = `Player ${w} wins`; $('#os').textContent = `${wins[0]} : ${wins[1]}`; $('#od').textContent = 'Rematch?';
   }
@@ -728,6 +728,6 @@ requestAnimationFrame(frame);
 window.__fa = { get state() { return state; }, get rags() { return rags; }, get arrows() { return arrows; }, get score() { return score; }, start, fire };
 })();
 </script>
-<script>window.DRLB && DRLB.fab('floppyarchers', { game: '🏹 Floppy Archers', pos: { left: '12px', bottom: '12px' } })</script>
+<script>window.DRLB && DRLB.fab('floppyarchers', { game: 'Floppy Archers', pos: { left: '12px', bottom: '12px' } })</script>
 </body>
 </html>

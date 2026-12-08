@@ -702,7 +702,7 @@ function toMenu() {
   const s = SONGS[settings.song]; if (s.buffer || s.yt) startPreview(s);
 }
 function pbBoard(s, d) { return s && !s.yt && !s.file && /^[a-z0-9-]+$/.test(s.id) && /^[a-z0-9]+$/.test(d) ? 'pulse-blades:' + s.id + '-' + d : null; }
-function pbOpts(s) { return { game: '⚔️ Pulse Blades · ' + s.title, tabs: DIFF_KEYS.map(d => ({ board: 'pulse-blades:' + s.id + '-' + d, label: DIFFS[d].label })) }; }
+function pbOpts(s) { return { game: 'Pulse Blades · ' + s.title, tabs: DIFF_KEYS.map(d => ({ board: 'pulse-blades:' + s.id + '-' + d, label: DIFFS[d].label })) }; }
 window.DRLB && DRLB.fab(() => { const s = SONGS[settings.song]; const b = pbBoard(s, settings.diff); if (b) { DRLB.open(b, pbOpts(s)); return null; } DRLB.toast('Leaderboards are for the built-in songs'); return null; }, { pos: { left: '12px', bottom: '12px' } });
 function finish(failed) {
   const acc = G.maxSoFar ? G.score / G.maxSoFar : 0, rank = failed ? 'E' : rankFor(acc);
