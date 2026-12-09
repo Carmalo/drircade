@@ -11,6 +11,7 @@
   const URL = 'https://nuddbldodhammkjwtsyo.supabase.co/rest/v1';
   const KEY = 'sb_publishable_MZ-br375lNHLO0xjQw1hfg_omU0CZG_';
   const H = { apikey: KEY, 'Content-Type': 'application/json' };
+  const ROBOT = navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|inspectiontool|preview/i.test(navigator.userAgent); // crawlers and automated test browsers never create players
   const LOWER = new Set(['blobpop', 'minepop', 'hush']);
   const NAME_OK = /^[\p{L}\p{N} _.!?-]{1,16}$/u;
   const BAD = /(n[i1]gg|f[a@]gg|retard|nazi|hitler|kys|cabr[a@]o|caralh|fod[a-z]*-?se|puta|merda|https?|www\.)/i;
@@ -54,7 +55,7 @@
 
   async function submit(board, score) {
     score = +score;
-    if (!isFinite(score) || score <= 0) return null;
+    if (!isFinite(score) || score <= 0 || ROBOT) return null;
     try {
       const r = await fetch(`${URL}/rpc/drc_submit`, { method: 'POST', headers: H, body: JSON.stringify({ p_board: board, p_player: player, p_name: name, p_score: score }) });
       if (!r.ok) return null;

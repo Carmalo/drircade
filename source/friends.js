@@ -15,8 +15,9 @@
   const fmt = (v, unit) => v == null ? '–' : (unit === 's' ? v.toFixed(2) + 's' : unit === '%' ? v.toFixed(1) + '%' : Math.round(v).toLocaleString());
   const ago = t => { const s = (Date.now() - new Date(t)) / 1000; if (s < 300) return L('online', 'online'); if (s < 3600) return L(`${Math.round(s / 60)}m ago`, `há ${Math.round(s / 60)}m`); if (s < 86400) return L(`${Math.round(s / 3600)}h ago`, `há ${Math.round(s / 3600)}h`); return L(`${Math.round(s / 86400)}d ago`, `há ${Math.round(s / 86400)}d`); };
 
+  const ROBOT = navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|inspectiontool|preview/i.test(navigator.userAgent); // crawlers and automated test browsers never create players
   async function rpc(fn, body) {
-    if (!window.DRLB) throw new Error('offline');
+    if (!window.DRLB || ROBOT) throw new Error('offline');
     const r = await fetch(`${API}/rpc/${fn}`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ p_player: DRLB.player }, body || {})) });
     if (!r.ok) throw new Error('rpc ' + r.status);
     const t = await r.text(); return t ? JSON.parse(t) : null;

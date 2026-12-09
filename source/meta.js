@@ -196,7 +196,8 @@
 
   /* ---------- cloud save (sync code) ---------- */
   const SB = 'https://nuddbldodhammkjwtsyo.supabase.co/rest/v1/rpc/', SBH = { apikey: 'sb_publishable_MZ-br375lNHLO0xjQw1hfg_omU0CZG_', 'Content-Type': 'application/json' };
-  const rpc = async (fn, body, keepalive) => { const r = await fetch(SB + fn, { method: 'POST', headers: SBH, body: JSON.stringify(body), keepalive }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || r.status); return r.json(); };
+  const ROBOT_M = navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|inspectiontool|preview/i.test(navigator.userAgent); // crawlers and automated test browsers never create players
+  const rpc = async (fn, body, keepalive) => { if (ROBOT_M && fn !== 'drc_save_get') throw new Error('offline'); const r = await fetch(SB + fn, { method: 'POST', headers: SBH, body: JSON.stringify(body), keepalive }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || r.status); return r.json(); };
   const CK = 'drc_cloud';
   const cloudGet = () => { try { return JSON.parse(localStorage.getItem(CK)) || null; } catch { return null; } };
   const cloudSet = v => { try { v ? localStorage.setItem(CK, JSON.stringify(v)) : localStorage.removeItem(CK); } catch {} };
