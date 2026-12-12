@@ -25,6 +25,48 @@
   let name = ls.get('name', null); if (!name) { name = 'Player' + Math.floor(1000 + Math.random() * 9000); ls.set('name', name); }
   const mine = ls.get('mine', {}); // board -> my best on the server, to highlight my row
 
+  // Blocked players (table drc_blocks, read via RPC drc_blocked) get a plain "system error" screen
+  // over everything. Cached so it shows instantly, then re-checked with the server.
+  let blkEl = null;
+  const stopKeys = e => { if (blkEl) { e.stopImmediatePropagation(); e.preventDefault(); } };
+  function showBlock() {
+    if (blkEl) return;
+    const pt = /^pt/i.test(document.documentElement.lang || navigator.language || '');
+    const code = 'ERR_' + (0x5000 + parseInt(player.slice(0, 3), 16)).toString(16).toUpperCase();
+    blkEl = document.createElement('div');
+    blkEl.setAttribute('style', 'position:fixed;inset:0;z-index:2147483647;background:#f2f2f2;color:#202124;display:flex;align-items:center;justify-content:center;padding:24px;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;text-align:left');
+    blkEl.innerHTML = `<div style="max-width:520px;width:100%"><svg width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="#5f6368" stroke-width="3"/><path d="M24 13v14" stroke="#5f6368" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="34" r="2.3" fill="#5f6368"/></svg>
+      <h1 style="font-size:24px;font-weight:500;margin:18px 0 10px">${pt ? 'Erro do sistema' : 'System error'}</h1>
+      <p style="margin:0 0 8px;color:#5f6368">${pt ? 'Ocorreu um erro inesperado e não foi possível carregar o jogo neste dispositivo.' : 'An unexpected error occurred and the game could not be loaded on this device.'}</p>
+      <p style="margin:0 0 22px;color:#5f6368">${pt ? 'Tenta novamente mais tarde.' : 'Please try again later.'}</p>
+      <p style="margin:0 0 22px;font:12px monospace;color:#80868b">${code}</p>
+      <button type="button" style="background:#1a73e8;color:#fff;border:0;border-radius:4px;padding:9px 22px;font:500 14px inherit;cursor:pointer">${pt ? 'Recarregar' : 'Reload'}</button></div>`;
+    blkEl.querySelector('button').onclick = () => location.reload();
+    const put = () => { document.body.appendChild(blkEl); document.body.style.overflow = 'hidden'; };
+    document.body ? put() : document.addEventListener('DOMContentLoaded', put);
+    addEventListener('keydown', stopKeys, true); addEventListener('keyup', stopKeys, true);
+    try { const A = window.AudioContext && window.AudioContext.prototype; if (A && !A.__blk) { A.__blk = 1; A.resume = function () { this.suspend(); return Promise.resolve(); }; } } catch {}
+    document.querySelectorAll('audio,video').forEach(m => m.pause());
+  }
+  function hideBlock() {
+    if (!blkEl) return;
+    blkEl.remove(); blkEl = null; document.body.style.overflow = '';
+    removeEventListener('keydown', stopKeys, true); removeEventListener('keyup', stopKeys, true);
+    location.reload();
+  }
+  async function checkBlock() {
+    if (ROBOT) return;
+    try {
+      const r = await fetch(`${URL}/rpc/drc_blocked`, { method: 'POST', headers: H, body: JSON.stringify({ p_player: player }) });
+      if (!r.ok) return;
+      const b = await r.json() === true; ls.set('blk', b);
+      b ? showBlock() : hideBlock();
+    } catch {}
+  }
+  if (ls.get('blk', false)) showBlock();
+  checkBlock();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkBlock(); });
+
   // events for the hub's profile/XP system (standalone pages can't run it themselves)
   const qpush = e => { try { const q = JSON.parse(localStorage.getItem('drc_q') || '[]'); q.push(e); localStorage.setItem('drc_q', JSON.stringify(q.slice(-50))); } catch {} };
   const isLower = board => LOWER.has(String(board).split(':')[0]);
@@ -228,5 +270,5 @@
     document.body.appendChild(b); return b;
   }
 
-  window.DRLB = { submit, top, topPeriod, get player() { return player; }, setIdentity(p, n) { if (p) { player = p; ls.set('player', p); } if (n) { name = n; ls.set('name', n); } }, rename, mount, open, close, report, toast, fab, fmt, isLower, get name() { return name; } };
+  window.DRLB = { submit, top, topPeriod, get player() { return player; }, setIdentity(p, n) { if (p) { player = p; ls.set('player', p); checkBlock(); } if (n) { name = n; ls.set('name', n); } }, rename, mount, open, close, report, toast, fab, fmt, isLower, get name() { return name; } };
 })();
