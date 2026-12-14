@@ -18,6 +18,10 @@
   const O = Object.assign({ bg: true, fps: false, trail: true, banner: '' }, S.get('adm_opts', {}));
   const saveO = () => S.set('adm_opts', O);
   let on = !!S.get('adm_on', false);
+  // admin only works for the owner's player (drigo). Anyone else who got the passcode is switched off.
+  const OWNER = '40b00b6f-ae6e-4896-848f-d787de4e2375';
+  const isOwner = () => { try { return JSON.parse(localStorage.getItem('drlb_player')) === OWNER; } catch { return false; } };
+  if (on && !isOwner()) { on = false; S.set('adm_on', false); }
 
   /* ---------- admin-only profile goodies ---------- */
   const ADM_AV = ['🛡️', '👑', '🦾', '🧠', '💠', '🗝️', '🪐', '⚙️'];
@@ -230,7 +234,7 @@
     clearTimeout(qt); const v = q.value;
     if (v.length < 6 || v.length > 32 || /\s/.test(v)) return;
     qt = setTimeout(async () => {
-      if (q.value !== v || !(await check(v))) return;
+      if (q.value !== v || !isOwner() || !(await check(v))) return;
       q.value = ''; q.dispatchEvent(new Event('input')); q.blur();
       if (on) openHQ(); else login();
     }, 250);
