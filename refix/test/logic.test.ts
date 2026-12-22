@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { turnScrew, isProud, type Screw } from '../src/repair/fastener.ts';
-import { slotById, SLOTS, type PartKind } from '../src/repair/layout.ts';
+import { DEVICES, MODELS, slotOf, type PartKind } from '../src/repair/layout.ts';
+const SLOTS = DEVICES.x1.slots, slotById = (id: string) => slotOf(DEVICES.x1, id);
 import * as M from '../src/repair/model.ts';
 import { memoryKV, SaveStore, crc32 } from '../src/engine/save.ts';
+import * as L from '../src/sim/life.ts';
+import { from1 } from '../src/sim/migrate.ts';
 import { boxAt, rayBox, resolveCapsule, supportBelow } from '../src/engine/collision.ts';
 
 const firm = { dt: 1 / 60, pressure: 1, offset: 0, clutch: false };
@@ -25,7 +28,7 @@ const fit = (s: M.PhoneState, p: M.Part) => {
 
 test('full teardown, port swap and reassembly passes the bench test', () => {
   const s = M.newPhone();
-  assert.deepEqual(M.testPhone(s), { boots: true, charge: 'unstable' });
+  assert.deepEqual(M.testPhone(s), { boots: true, charge: 'unstable', health: 93, sound: true });
   assert.match(M.removeBlock(s, M.fitted(s, 'cover')!)!, /4 screws/);
   for (const o of SLOTS.filter(o => o.part === 'cover')) { const c = M.screwIn(s, o.id)!; undo(c, o.id); c.at = { k: 'mat', x: 0, z: 0 }; }
   assert.match(M.removeBlock(s, M.fitted(s, 'cover')!)!, /clips/);
@@ -36,16 +39,16 @@ test('full teardown, port swap and reassembly passes the bench test', () => {
   assert.equal(M.setConn(s, 'flex', false), 'ok');
   const speaker = pull(s, 'speaker'), old = pull(s, 'port');
   assert.equal(old.port!.torn, false);
-  fit(s, M.addPort(s, 0, 0)); fit(s, speaker);
+  fit(s, M.addSpare(s, 'port', 0, 0)); fit(s, speaker);
   assert.equal(M.setConn(s, 'flex', true), 'ok');
   assert.equal(M.setConn(s, 'battery', true), 'ok');
   fit(s, plate); fit(s, cover);
-  assert.match(M.nextHint(s), /clips/);
+  assert.match(M.nextHint(s, true), /clips/);
   s.clips.fill('shut');
-  assert.deepEqual(M.testPhone(s), { boots: true, charge: 'steady' });
+  assert.deepEqual(M.testPhone(s), { boots: true, charge: 'steady', health: 93, sound: true });
   assert.deepEqual(M.assemblyIssues(s), []);
   assert.deepEqual(s.mistakes, []);
-  assert.match(M.nextHint(s), /bench test/);
+  assert.match(M.nextHint(s, true), /bench test/);
 });
 
 test('fastener mistakes', () => {
@@ -96,4 +99,115 @@ test('collision', () => {
   const q = { x: 0.1, z: 0 }; resolveCapsule(q, 0, 1.75, 0.25, [b]); assert.ok(Math.abs(q.x) >= 0.75 - 1e-6 || Math.abs(q.z) >= 0.75 - 1e-6);
   const h = rayBox({ x: 0, y: 2, z: 0 }, { x: 0, y: -1, z: 0 }, b); assert.deepEqual(h, { t: 1, up: true });
   assert.equal(supportBelow(0, 0, 2, [b]), 1); assert.equal(supportBelow(3, 0, 2, [b]), 0);
+});
+
+test('battery swap needs the plug out and the glue broken', () => {
+  const s = M.newPhone(['battery']); s.screws = []; s.clips.fill('open');
+  for (const k of ['cover', 'plate'] as PartKind[]) { const p = M.fitted(s, k)!; M.removePart(s, p); p.at = 'bench'; }
+  const old = M.fitted(s, 'battery')!;
+  assert.match(M.removeBlock(s, old)!, /plugged/); M.setConn(s, 'battery', false);
+  assert.match(M.removeBlock(s, old)!, /Glued/); s.glued = false;
+  assert.equal(M.removeBlock(s, old), null); M.removePart(s, old); old.at = 'bench';
+  assert.equal(M.setConn(s, 'battery', true), 'nothing');
+  M.installPart(s, M.addSpare(s, 'battery', 0, 0)); assert.equal(s.glued, true);
+  M.setConn(s, 'battery', true); assert.equal(M.testPhone(s).health, 100);
+});
+
+const FAULTS: M.Fault[] = ['port', 'battery', 'cover', 'speaker', 'loose-battery', 'loose-flex'];
+test('every fault fails the check on every model, and a sound phone passes it', () => {
+  for (const m of MODELS) {
+    assert.equal(M.repaired(M.newPhone([], m)), true, m); assert.deepEqual(M.assemblyIssues(M.newPhone([], m)), []);
+    for (const f of FAULTS) assert.equal(M.repaired(M.newPhone([f], m)), false, m + f);
+  }
+});
+
+test('layouts are physically possible', () => {
+  for (const m of MODELS) {
+    const d = DEVICES[m], hw = d.body.w / 2 - 2.6, hl = d.body.l / 2 - 2.6;
+    for (const k of d.kinds) { if (k === 'cover') continue; const p = d.parts[k]; assert.ok(Math.abs(p.x) + p.w / 2 <= hw + 0.01 && Math.abs(p.z) + p.l / 2 <= hl + 0.01, `${m} ${k} fits the frame`); }
+    for (const s of d.slots) if (s.part !== 'cover') { const p = d.parts[s.part]; assert.ok(Math.abs(s.x - p.x) < p.w / 2 - 1 && Math.abs(s.z - p.z) < p.l / 2 - 1, `${m} ${s.id} is inside its ${s.part}`); }
+    const b = d.parts.battery, sp = d.parts.speaker; assert.ok(b.z + b.l / 2 < sp.z - sp.l / 2 && b.z - b.l / 2 > d.conns.battery.z + 4 && b.l > 40, `${m} battery sits between board and speaker`);
+    for (const s of d.slots) for (const o of d.slots) if (s !== o && Math.hypot(s.x - o.x, s.z - o.z) < 5) assert.fail(`${m} ${s.id} and ${o.id} overlap`);
+    for (const s of d.slots) if (s.part === 'cover') assert.ok(!(Math.abs(s.x - b.x) < b.w / 2 + 2 && Math.abs(s.z - b.z) < b.l / 2 + 2), `${m} ${s.id} clears the battery`);
+  }
+});
+
+test('hints lead a bot through every fault on every model', () => {
+  for (const m of MODELS) for (const f of FAULTS) {
+    const s = M.newPhone([f], m), d = DEVICES[m]; let steps = 0;
+    const lift = (k: PartKind) => { const p = M.fitted(s, k)!; assert.equal(M.removeBlock(s, p), null, `${m} ${f} ${k}`); M.removePart(s, p); p.at = 'bench'; };
+    const bad = (p: M.Part) => p.cracked || p.mute || p.port?.worn || (p.health ?? 100) < 80;
+    const place = (k: PartKind) => { const p = s.parts.find(q => q.kind === k && q.at === 'bench' && !bad(q)) ?? M.addSpare(s, k as M.SpareKind, 0, 0); assert.equal(M.installBlock(s, p), null, `${m} ${f} ${k}`); M.installPart(s, p); };
+    const out = (k: PartKind) => { for (const o of d.slots.filter(o => o.part === k)) { const c = M.screwIn(s, o.id); if (c) c.at = { k: 'mat', x: 0, z: 0 }; } };
+    const back = (k: PartKind) => { for (const o of d.slots.filter(o => o.part === k)) { const c = M.screwIn(s, o.id) ?? s.screws.find(c => c.at.k === 'mat' && c.len === o.len)!; c.at = { k: 'slot', id: o.id }; c.depth = 0; c.torque = 0.7; } };
+    while (!M.repaired(s) || M.assemblyIssues(s).length) {
+      const h = M.nextHint(s, true); assert.ok(++steps < 60, `${m} ${f} stuck on: ${h}`);
+      if (/take out the cover screws/.test(h)) out('cover'); else if (/clips around|Heat gun/.test(h)) s.clips = s.clips.map(() => 'open'); else if (/lift the back cover/.test(h)) lift('cover');
+      else if (/connector plate is held|under the connector plate is unplugged/.test(h)) out('plate'); else if (/lift the connector plate/.test(h)) lift('plate');
+      else if (/unplug the battery/.test(h)) M.setConn(s, 'battery', false); else if (/lift the port flex/.test(h)) M.setConn(s, 'flex', false);
+      else if (/break the glue/.test(h)) s.glued = false; else if (/lift the battery out/.test(h)) lift('battery'); else if (/new battery in/.test(h)) place('battery');
+      else if (/speaker housing is held/.test(h)) out('speaker'); else if (/[Ll]ift the speaker housing out/.test(h)) lift('speaker'); else if (/speaker housing in/.test(h)) place('speaker');
+      else if (/port assembly is held/.test(h)) out('port'); else if (/lift the port assembly/.test(h)) lift('port'); else if (/good port assembly/.test(h)) place('port');
+      else if (/port screws/.test(h)) back('port'); else if (/speaker housing screws/.test(h)) back('speaker'); else if (/battery connector home/.test(h)) M.setConn(s, 'battery', true); else if (/flex connector home/.test(h)) M.setConn(s, 'flex', true);
+      else if (/connector plate back/.test(h)) place('plate'); else if (/screws only here/.test(h)) back('plate'); else if (/lay the back cover on|new one from the parts/.test(h)) place('cover');
+      else if (/press the (clips|seal) shut/.test(h)) s.clips = s.clips.map(() => 'shut'); else if (/cover screws/.test(h)) back('cover'); else assert.fail(`${m} ${f} no idea what to do with: ${h}`);
+    }
+    assert.deepEqual(s.mistakes, []);
+  }
+});
+
+const half = () => 0.5;
+test('money, food and orders', () => {
+  const l = L.newLife();
+  assert.match(L.orderParts(l, 1, 480, [{ model: 'x1', kind: 'battery', n: 9 }], 'halden')!, /€174.00/);
+  assert.equal(L.orderParts(l, 1, 480, [{ model: 'x1', kind: 'battery', n: 1 }], 'halden'), null); assert.equal(l.money, 18);
+  assert.equal(L.arrivals(l, 1, 590).length, 0); const [o] = L.arrivals(l, 1, 601); L.unpack(l, o); assert.equal(L.inStock(l, 'x1', 'battery'), 1);
+  assert.ok(L.partPrice(l, { model: 'x1', kind: 'port' }, 'quickbin') < L.partPrice(l, { model: 'x1', kind: 'port' }, 'halden'));
+  l.basket = { water: 2, soup: 1 }; assert.equal(L.basketTotal(l), 3.6); assert.equal(L.checkout(l, 1), null); assert.equal(l.bag.water, 3);
+  l.food = 50; L.eat(l, 'soup'); assert.equal(l.food, 82); assert.equal(L.eat(l, 'soup'), false);
+  assert.match(L.buyGear(l, 1, 480, 'heatgun')!, /level 5/);
+  let out = false; for (let i = 0; i < 2000 && !out; i++) out = L.live(l, 1); assert.ok(out);
+});
+
+test('customers, haggling and getting paid', () => {
+  const l = L.newLife(), v = l.visits[0]; assert.equal(v.job.who, 'Alex');
+  assert.equal(L.haggle(v.job, 60), null); assert.equal(L.haggle(v.job, 70), 64); assert.equal(L.haggle(v.job, 120), 0);
+  L.accept(l, v.job, 52); assert.equal(l.job, v.job); assert.equal(L.room(l), true);
+  assert.equal(L.bill(l, v.job, M.newPhone(['port']), 1), null);
+  const b = L.bill(l, v.job, M.newPhone([]), 1)!; assert.equal(b.total, 57); assert.equal(b.stars, 5);
+  const r = L.settle(l, v.job, b, 1, half); assert.equal(l.money, 97); assert.equal(r.xp, 66);
+  assert.deepEqual(L.earn(l, r.xp + 10), [2]); assert.equal(l.points, 1);
+});
+
+test('levels, tiers and staff', () => {
+  const l = L.newLife(); assert.equal(L.level(l), 1); assert.match(L.upgradeBlock(l)!, /level 4/);
+  L.earn(l, L.xpFor(4)); assert.equal(L.level(l), 4); assert.equal(l.points, 3); l.money = 2000; l.rep.business = 40;
+  assert.equal(L.upgrade(l, 1, half), true); assert.equal(l.tier, 1); assert.equal(L.hire(l, l.applicants[0].id), null); assert.match(L.hire(l, l.applicants[0].id)!, /bench/);
+  const j = L.alex(50, 1); l.job = L.alex(51, 1); L.accept(l, j, 50); assert.equal(l.queue.length, 1);
+  let done: any[] = []; for (let t = 520; t < 1080 && !done.length; t += 5) done = L.work(l, 1, t, 5, half);
+  assert.equal(done[0].job.id, 50); assert.equal(l.staff[0].done, 1); assert.equal(L.inStock(l, 'x1', 'port'), 0);
+  const lines = L.endDay(l, 1, false, half); assert.ok(lines.some(x => x.text === 'Wages') && lines.some(x => x.amount === -24));
+  assert.ok(l.visits.filter(v => v.kind === 'new').length >= 4);
+});
+
+test('a player who only does the free first job each day survives', () => {
+  const l = L.newLife(); let day = 1;
+  for (; day <= 10; day++) { const v = l.visits.find(v => v.kind === 'new')!; if (day === 1) v.job.faults = ['loose-flex']; l.visits = l.visits.filter(x => x !== v); L.accept(l, v.job, v.job.pay); const b = L.bill(l, v.job, M.newPhone([], v.job.model), day)!; const p = L.settle(l, v.job, b, day, half); L.earn(l, p.xp); l.job = null; L.pay(l, day, 'food', -6); L.endDay(l, day, false); }
+  assert.ok(l.money > 40, String(l.money)); assert.ok(L.level(l) >= 4 && L.level(l) <= 8, String(L.level(l)));
+});
+
+test('first-build saves carry over', () => {
+  const p: any = M.newPhone([]); p.cracked = false; delete p.glued; delete p.model; delete p.warm; p.parts = p.parts.filter((q: any) => q.kind !== 'battery'); delete p.parts[0].cracked;
+  const d = from1({ phone: p, items: [{ id: 'phone', kind: 'phone' }, { kind: 'bag' }], clock: { day: 3, minutes: 1300 }, stock: 2, player: {} });
+  assert.equal(M.repaired(d.phone), true); assert.equal(L.inStock(d.life, 'x1', 'port'), 2); assert.equal(d.items[1].model, 'x1'); assert.equal(d.passed, true); assert.equal(d.life.job.who, 'Alex');
+});
+
+test('a new part never lands on top of one already lying on the bench', () => {
+  const spots = { cover: { x: -205, z: 0 }, plate: { x: 70, z: -125 }, speaker: { x: -95, z: 128 }, port: { x: -112, z: 24 }, battery: { x: -45, z: -140 } };
+  for (const id of MODELS) for (const k of ['port', 'battery', 'speaker', 'cover'] as const) {
+    const s = M.newPhone(['port'], id);
+    for (const p of s.parts) { p.at = 'bench'; Object.assign(p, spots[p.kind]); }
+    const p = M.addSpare(s, k, k === 'cover' ? -205 : -112, 24), size = DEVICES[id].parts;
+    for (const q of s.parts) if (q !== p) assert.ok(Math.abs(p.x - q.x) >= (size[k].w + size[q.kind].w) / 2 || Math.abs(p.z - q.z) >= (size[k].l + size[q.kind].l) / 2, `${id}: new ${k} is on the old ${q.kind}`);
+  }
 });

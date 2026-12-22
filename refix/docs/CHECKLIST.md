@@ -2,46 +2,49 @@
 
 Ticked means it works and was tested. Last update: 2026-12-22.
 
-## Phase 1: foundation
+## Foundation
 - [x] Build script, typecheck, tests
-- [x] Renderer, fixed-step loop, quality presets, resolution scale, shadow switch
-- [x] Starting workshop: bench, lamp, computer, parts cabinet, intake shelf
-- [x] Walking, mouse look, capsule collision
-- [x] First-person, bench and close-up cameras with eased moves
-- [ ] Frame rate check on real hardware
+- [x] Fixed-step loop, quality presets, ambient occlusion, bloom, soft shadows
+- [x] Walking, mouse look, collision, first-person, bench and close-up cameras
+- [x] Saves: autosave, three slots, checksum, backup, version 1 saves carry over
+- [x] Settings, synthesised sound
 
-## Phase 2: core repair
-- [x] Pick up, carry, rotate, put down and drop items
-- [x] Screws: pressure, slipping, stripping, over-tightening, snug zone, length matters
-- [x] Magnetic mat, spare screw tin, extractor for stripped heads
-- [x] Cover clips, connectors, brackets, port flex and assembly
-- [x] Mistakes: stripped screw, snapped clip, cracked cover, bent pins, battery short, live flex, torn flex, screw through the board
-- [x] Recovery from every mistake except a pierced main board (take a fresh unit)
-- [x] Guided, standard and manual assistance, optional hints
-- [ ] Hand models and hand animation
-- [ ] Tool wear and quality levels
-- [ ] Multimeter, soldering, heat gun, microscope
-- [ ] Battery, camera and display removal
+## Repair
+- [x] Screws, clips, plugs, brackets, glued batteries, sealed glass backs
+- [x] Tools: hand, driver, spudger, tweezers, extractor, heat gun. Gloved hands
+- [x] Mistakes and recovery, assistance levels, hints for every fault on every phone
+- [x] Six phones from four invented brands, each with its own insides
+- [x] Six faults, and two at once on later jobs
+- [x] New parts land on a free spot, never on top of an old one
+- [ ] Multimeter, soldering, microscope
+- [ ] Camera and display removal
+- [ ] Tool wear
 
-## Phase 3: first complete repair
-- [x] Bench test: does it boot, does it charge, assembly check
-- [x] Replacement port from the parts cabinet
-- [ ] Alex: arrival, dialogue, questions, handover, payment
-- [ ] Real diagnosis: port inspection, cable swap, voltage and current readings
-- [ ] Hints that wait until the player has found the fault
+## Town and daily life
+- [x] Street with passers-by, day and night
+- [x] Grocery with shelves, basket and checkout
+- [x] Home: bed ends the day, free tap water
+- [x] Food and water meters, collapse when they run out or it gets too late
+- [x] Rolling stool: push it, sit on it, roll between benches
 
-## Also done
-- [x] Saves: autosave, three slots, checksum, backup generation
-- [x] Workshop clock: pause, normal, fast
-- [x] Settings and separate volume channels, synthesised sound
-- [x] Service sheet on the workshop computer
+## Business
+- [x] Customers walk in, answer questions, haggle, come back to pay, tip and rate
+- [x] Workshop computer with eight sections
+- [x] Two suppliers. The cheap one sometimes sends duds
+- [x] Deliveries, stock, nine pieces of equipment
+- [x] Levels, XP, five skill trees, unlocks
+- [x] Three reputations
+- [x] Three shop sizes, the room really grows
+- [x] Technicians with skill and wages, working at their own benches
+- [x] Rent, wages, end-of-day accounts
 
 ## Not started
-- [ ] Phases 4 to 9: money, XP, reputation, suppliers, employees, construction, rivals, events
+- [ ] Rivals, contracts, robberies and other events
+- [ ] Automation robots, free construction
+- [ ] Tablets, laptops, consoles
+- [ ] Story scenes
 
-## Release (phase 10)
-- [x] Owner's approval (2026-12-22)
+## Release
 - [x] Hub card `source/games/66_refix.js`, then `python3 source/build.py`
 - [ ] Check auto ads don't cover the game
 - [ ] Safari and Firefox pass
-- [x] One commit, one push

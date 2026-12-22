@@ -8,6 +8,8 @@ export class Audio {
   private gains = {} as Record<Channel | 'master', GainNode>;
   private noise!: AudioBuffer;
   private levels: Settings;
+  private air: { f: BiquadFilterNode; g: GainNode; hum: GainNode } | null = null;
+  private birds = 0;
   constructor(s: Settings) { this.levels = s; }
 
   /** Must be called from a click or key press. */
@@ -36,12 +38,38 @@ export class Audio {
     air.buffer = this.noise; air.loop = true;
     lp.type = 'lowpass'; lp.frequency.value = 180; g.gain.value = 0.16;
     air.connect(lp).connect(g).connect(this.gains.ambience); air.start();
+    const hum = c.createGain(); hum.connect(this.gains.ambience); this.air = { f: lp, g, hum };
     for (const [f, v] of [[100, 0.012], [200, 0.006], [300, 0.003]]) {
       const o = c.createOscillator(), og = c.createGain();
       o.frequency.value = f; og.gain.value = v;
-      o.connect(og).connect(this.gains.ambience); o.start();
+      o.connect(og).connect(hum); o.start();
     }
   }
+  /** Room tone for where you are. */
+  place(id: 'shop' | 'street' | 'market' | 'home') {
+    if (!this.air || !this.ctx) return;
+    const [f, g, h] = { shop: [180, 0.16, 1], street: [420, 0.24, 0], market: [260, 0.1, 2.6], home: [130, 0.1, 0.25] }[id], t = this.ctx.currentTime;
+    this.air.f.frequency.setTargetAtTime(f, t, 0.3); this.air.g.gain.setTargetAtTime(g, t, 0.3); this.air.hum.gain.setTargetAtTime(h, t, 0.3);
+  }
+  /** Sparrows, outdoors in daylight. */
+  bird(dt: number) {
+    this.birds -= dt; if (this.birds > 0) return;
+    this.birds = 1.5 + Math.random() * 6;
+    const f = 3200 + Math.random() * 1600; for (let i = 0; i < 2 + Math.random() * 4; i++) this.tone(f * (0.9 + Math.random() * 0.3), 0.07, 0.022, 'sine', 'ambience', f * 1.25, i * 0.11);
+  }
+  private fan: { s: AudioBufferSourceNode; g: GainNode } | null = null;
+  blower(on: boolean) {
+    const c = this.ctx; if (!c) return;
+    if (on && !this.fan) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.5; g.gain.value = 0.0001; g.gain.setTargetAtTime(0.28, c.currentTime, 0.12); s.connect(f).connect(g).connect(this.gains.effects); s.start(); this.fan = { s, g }; }
+    else if (!on && this.fan) { const { s, g } = this.fan; this.fan = null; g.gain.setTargetAtTime(0.0001, c.currentTime, 0.1); s.stop(c.currentTime + 0.6); }
+  }
+  hello() { this.tone(520, 0.1, 0.1, 'sine', 'ui'); this.tone(780, 0.16, 0.1, 'sine', 'ui', 780, 0.12); }
+  level() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 0.09, 'triangle', 'ui', f, i * 0.09)); }
+  door() { this.burst(300, 1, 0.2, 0.6, 'lowpass'); this.burst(1500, 4, 0.05, 0.3); }
+  crunch() { for (let i = 0; i < 3; i++) setTimeout(() => this.burst(1300, 1.2, 0.09, 0.45), i * 190); }
+  gulp() { for (let i = 0; i < 3; i++) this.tone(210, 0.11, 0.12, 'sine', 'effects', 330, i * 0.22); }
+  till() { this.tone(1250, 0.09, 0.09, 'square', 'ui'); this.tone(1670, 0.16, 0.08, 'square', 'ui', 1670, 0.1); }
+  roll(v: number) { this.burst(240 + v * 160, 0.9, 0.07, Math.min(0.16, v * 0.1), 'lowpass'); }
 
   private burst(freq: number, q: number, len: number, vol: number, type: BiquadFilterType = 'bandpass', ch: Channel = 'effects') {
     const c = this.ctx; if (!c) return;

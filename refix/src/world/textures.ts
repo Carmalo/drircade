@@ -113,3 +113,65 @@ export function pcb(w: number, l: number, seed: number) {
     g.strokeStyle = '#7d6b3c'; g.lineWidth = 7; g.strokeRect(3, 3, w * k - 6, l * k - 6);
   });
 }
+
+/** Irregular stones from a jittered grid. `tone` colours each stone. */
+export function stones(nx: number, ny: number, joint: number, seed: number, tone: (r: number, u: number, v: number) => [number, number, number], jitter = 0.7) {
+  const n = 512, r = rand(seed), px: number[] = [], py: number[] = [], cr: number[] = [];
+  for (let i = 0; i < nx * ny; i++) { px.push(0.5 + (r() - 0.5) * jitter); py.push(0.5 + (r() - 0.5) * jitter); cr.push(r()); }
+  const h = new Float32Array(n * n), col = new Uint8Array(n * n * 3), grit = noise(n, 60, 60, 2, seed + 1);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = (x / n) * nx, v = (y / n) * ny, cx = Math.floor(u), cy = Math.floor(v);
+    let a = 9, b = 9, id = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const k = ((cy + j + ny) % ny) * nx + ((cx + i + nx) % nx);
+      const d = Math.max(Math.abs(cx + i + px[k] - u), Math.abs(cy + j + py[k] - v)) * 0.65 + Math.hypot(cx + i + px[k] - u, cy + j + py[k] - v) * 0.35;
+      if (d < a) { b = a; a = d; id = k; } else if (d < b) b = d;
+    }
+    const o = y * n + x, e = Math.min(1, Math.max(0, (b - a - joint) / 0.16)), g = grit[o] - 0.5;
+    h[o] = e * 0.6 + g * 0.16 * e;
+    const c = tone(cr[id], ((id % nx) + 0.5) / nx, (Math.floor(id / nx) + 0.5) / ny);
+    for (let q = 0; q < 3; q++) col[o * 3 + q] = clamp((c[q] + g * 34) * (0.3 + 0.7 * Math.min(1, e * 1.5)));
+  }
+  return {
+    map: fromPixels(n, i => [col[i * 3], col[i * 3 + 1], col[i * 3 + 2]], true), normalMap: normalFrom(h, n, 3.2),
+    roughnessMap: fromPixels(n, i => { const v = clamp(225 - h[i] * 90); return [v, v, v]; }, false),
+  };
+}
+
+export function wood(a: [number, number, number], b: [number, number, number], seed: number, planks = 0) {
+  const n = 512, wave = noise(n, 2, 5, 3, seed), fine = noise(n, 4, 128, 2, seed + 4), h = new Float32Array(n * n), r = rand(seed), off = Array.from({ length: 16 }, r);
+  const t = new Float32Array(n * n);
+  for (let i = 0; i < h.length; i++) {
+    const x = i % n, y = (i / n) | 0, p = planks ? Math.floor((y / n) * planks) : 0, f = planks ? ((y / n) * planks) % 1 : 0.5;
+    const ring = 0.5 + 0.5 * Math.sin((wave[i] * 9 + (y / n) * (planks ? 0 : 7) + off[p] * 9) * 5.2);
+    const edge = planks && (f < 0.02 || Math.abs(x / n - off[p]) < 0.003) ? 1 : 0;
+    t[i] = ring * 0.45 + fine[i] * 0.55 + (planks ? (off[p + 5] - 0.5) * 0.35 : 0);
+    h[i] = fine[i] * 0.3 - edge;
+    if (edge) t[i] = -0.7;
+  }
+  return {
+    map: fromPixels(n, i => [0, 1, 2].map(q => clamp(a[q] + (b[q] - a[q]) * t[i])) as [number, number, number], true),
+    normalMap: normalFrom(h, n, 1.6), roughnessMap: fromPixels(n, i => { const v = clamp(120 + fine[i] * 90); return [v, v, v]; }, false),
+  };
+}
+
+/** Glazed wall tiles, four to a repeat. */
+export function azulejo(ground: string, ink: string, second: string) {
+  const t = canvasTexture(512, 512, g => {
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+      g.save(); g.translate(i * 256 + 128, j * 256 + 128); g.fillStyle = ground; g.fillRect(-128, -128, 256, 256);
+      g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 7;
+      for (let k = 0; k < 4; k++) {
+        g.rotate(Math.PI / 2);
+        g.beginPath(); g.arc(-128, -128, 92, 0, Math.PI / 2); g.stroke(); g.beginPath(); g.arc(-128, -128, 66, 0, Math.PI / 2); g.stroke();
+        g.fillStyle = second; g.beginPath(); g.ellipse(0, -48, 15, 38, 0, 0, 7); g.fill();
+        g.fillStyle = ink; g.beginPath(); g.ellipse(40, -40, 7, 24, Math.PI / 4, 0, 7); g.fill();
+        g.beginPath(); g.arc(-128, -128, 30, 0, Math.PI / 2); g.lineTo(-128, -128); g.fill();
+      }
+      g.fillStyle = ground; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.stroke();
+      g.strokeStyle = 'rgba(70,70,64,.55)'; g.lineWidth = 3; g.strokeRect(-128, -128, 256, 256); g.restore();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}

@@ -8,16 +8,21 @@ import { BENCH_SPOT, ROOM } from './workshop.ts';
 /** The intake shelf, where finished work goes back. */
 export const onShelf = (i: Item) => i.where === 'world' && Math.abs(i.x + 0.35) < 0.36 && i.z > ROOM.z - 0.4 && Math.abs(i.y - 1.0125) < 0.05;
 
-export type ItemKind = 'phone' | 'bag' | 'mug' | 'box';
-export interface Item { id: string; kind: ItemKind; where: 'world' | 'hand' | 'bench'; x: number; y: number; z: number; yaw: number }
+import { DEVICES, type ModelId } from '../repair/layout.ts';
+import type { Grade, SpareKind } from '../repair/model.ts';
+import type { Order } from '../sim/life.ts';
+
+export type ItemKind = 'phone' | 'bag' | 'mug' | 'box' | 'delivery';
+export interface Item { id: string; kind: ItemKind; where: 'world' | 'hand' | 'bench' | 'away'; x: number; y: number; z: number; yaw: number; part?: SpareKind; model?: ModelId; grade?: Grade; order?: Order }
 const SPEC: Record<ItemKind, { name: string; w: number; h: number; d: number }> = {
-  phone: { name: 'Orion X1', w: 0.078, h: 0.0095, d: 0.158 },
+  phone: { name: 'phone', w: 0.078, h: 0.0095, d: 0.158 },
   bag: { name: 'port assembly bag', w: 0.09, h: 0.006, d: 0.12 },
+  delivery: { name: 'delivery', w: 0.32, h: 0.2, d: 0.24 },
   mug: { name: 'mug', w: 0.085, h: 0.095, d: 0.085 },
   box: { name: 'parcel', w: 0.24, h: 0.15, d: 0.18 },
 };
 
-export interface Fixture { id: string; box: Box; label: () => string }
+export interface Fixture { id: string; box: Box; label: () => string; use: () => void; /** False shows the label without a key. */ can?: () => boolean }
 export type Focus = { k: 'item'; item: Item } | { k: 'fixture'; f: Fixture } | null;
 
 export const startItems = (): Item[] => [
@@ -53,7 +58,7 @@ export class Items {
     this.place();
   }
   private build(i: Item) {
-    const o = i.kind === 'phone' ? this.phone : this.model(i.kind);
+    const o = i.kind === 'phone' ? this.phone : this.model(i);
     this.mesh.set(i.id, o); this.root.add(o);
   }
   add(i: Item) { this.list.push(i); this.build(i); this.place(); }
@@ -61,16 +66,16 @@ export class Items {
   get held() { return this.list.find(i => i.where === 'hand'); }
   get phoneItem() { return this.list.find(i => i.kind === 'phone')!; }
 
-  private model(kind: ItemKind) {
-    const g = new THREE.Group(), s = SPEC[kind], m = this.m;
+  private model(i: Item) {
+    const kind = i.kind, g = new THREE.Group(), s = SPEC[kind], m = this.m;
     const put = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     if (kind === 'mug') {
       put(new THREE.LatheGeometry([[0, 0], [0.036, 0], [0.04, 0.004], [0.04, 0.095], [0.0365, 0.095], [0.0365, 0.008], [0, 0.008]].map(p => new THREE.Vector2(p[0], p[1])), 40), m.teal);
       put(new THREE.TorusGeometry(0.024, 0.005, 10, 24, Math.PI).rotateZ(-Math.PI / 2), m.teal, 0.04, 0.05); put(new THREE.CircleGeometry(0.036, 30).rotateX(-Math.PI / 2), m.black, 0, 0.078);
-    } else if (kind === 'box') {
+    } else if (kind === 'box' || kind === 'delivery') {
       put(new THREE.BoxGeometry(s.w, s.h, s.d), m.card, 0, s.h / 2); put(new THREE.BoxGeometry(s.w + 0.001, 0.001, 0.045), m.wood, 0, s.h); put(new THREE.PlaneGeometry(0.08, 0.055).rotateX(-Math.PI / 2), m.white, 0.06, s.h + 0.0008, 0.05);
     } else {
-      const t = canvasTexture(256, 340, c => { c.fillStyle = '#727b80'; c.fillRect(0, 0, 256, 340); c.fillStyle = '#dfe4e4'; c.fillRect(28, 40, 200, 92); c.fillStyle = '#1b2224'; c.font = '500 30px "Geist Mono", monospace'; c.fillText('X1 port', 44, 80); c.fillText('assembly', 44, 114); });
+      const t = canvasTexture(256, 340, c => { c.fillStyle = '#727b80'; c.fillRect(0, 0, 256, 340); c.fillStyle = '#dfe4e4'; c.fillRect(28, 40, 200, 92); c.fillStyle = '#1b2224'; c.font = '500 30px "Geist Mono", monospace'; c.fillText(DEVICES[i.model ?? 'x1'].name, 44, 80); c.fillText(i.part ?? 'port', 44, 114); });
       put(new THREE.BoxGeometry(s.w, 0.004, s.d), new THREE.MeshStandardMaterial({ map: t, metalness: 0.55, roughness: 0.35 }), 0, 0.002);
     }
     return g;
@@ -87,21 +92,21 @@ export class Items {
     if (i.y < 0.1) return 'on the floor';
     if (i.x < -1.5 && i.z < 0.3) return 'on the computer desk';
     if (i.x < -1.8) return 'on the storage shelves';
-    if (i.x > 1.7) return 'on the parts cabinet';
-    return i.z < -1.1 ? 'on the workbench, but not on the green mat' : 'on the chair';
+    if (i.x > ROOM.x1 - 0.6) return 'on the parts cabinet';
+    return i.z < -1.1 ? 'on the workbench, but not on the green mat' : 'somewhere in the workshop';
   }
 
   hitbox(i: Item): Box {
     const s = SPEC[i.kind], a = Math.abs(Math.cos(i.yaw)), b = Math.abs(Math.sin(i.yaw)), pad = 0.02;
     return boxAt(i.x, i.y + s.h / 2 + 0.01, i.z, s.w * a + s.d * b + pad, s.h + pad, s.w * b + s.d * a + pad);
   }
-  name(i: Item) { return SPEC[i.kind].name; }
+  name(i: Item) { return i.kind === 'bag' ? `${DEVICES[i.model ?? 'x1'].name} ${i.part ?? 'port'}` : SPEC[i.kind].name; }
 
-  focus(o: THREE.Vector3, d: THREE.Vector3, fixtures: Fixture[], reach = 1.75): Focus {
+  focus(o: THREE.Vector3, d: THREE.Vector3, fixtures: Fixture[], walls = this.boxes, loose = true, reach = 1.75): Focus {
     let wall = reach;
-    for (const b of this.boxes) wall = Math.min(wall, rayBox(o, d, b).t + 0.03);
+    for (const b of walls) wall = Math.min(wall, rayBox(o, d, b).t + 0.06);
     let best: Focus = null, bt = wall;
-    for (const i of this.list) if (i.where === 'world') { const t = rayBox(o, d, this.hitbox(i)).t; if (t < bt) { bt = t; best = { k: 'item', item: i }; } }
+    if (loose) for (const i of this.list) if (i.where === 'world') { const t = rayBox(o, d, this.hitbox(i)).t; if (t < bt) { bt = t; best = { k: 'item', item: i }; } }
     if (best) return best;
     for (const f of fixtures) { const t = rayBox(o, d, f.box).t; if (t < bt) { bt = t; best = { k: 'fixture', f }; } }
     return best;
@@ -128,7 +133,7 @@ export class Items {
     }
     Object.assign(i, { where: 'world', x: at.x, y: Math.max(0, at.y), z: at.z });
     const h = SPEC[i.kind], r = Math.max(h.w, h.d) / 2;
-    i.x = Math.max(-ROOM.x + r, Math.min(ROOM.x - r, i.x)); i.z = Math.max(-ROOM.z + r, Math.min(ROOM.z - r, i.z));
+    i.x = Math.max(ROOM.x0 + r, Math.min(ROOM.x1 - r, i.x)); i.z = Math.max(-ROOM.z + r, Math.min(ROOM.z - r, i.z));
     this.fall.set(i.id, 0); this.moved = true;
   }
 
@@ -145,6 +150,7 @@ export class Items {
   place(cam?: THREE.Camera) {
     for (const i of this.list) {
       const o = this.mesh.get(i.id)!;
+      o.visible = i.where !== 'away';
       if (i.where === 'hand' && cam) {
         const s = SPEC[i.kind], big = Math.max(s.w, s.d);
         o.position.set(0.13 + big * 0.35, -0.17 - s.h / 2, -0.36 - big * 0.7).applyMatrix4(cam.matrixWorld);

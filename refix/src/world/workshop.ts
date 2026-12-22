@@ -1,11 +1,18 @@
 import * as THREE from 'three';
 import { boxAt, type Box } from '../engine/collision.ts';
 import { MAT, TIN, SCREW_LENGTHS } from '../repair/layout.ts';
+import type { GearId } from '../sim/life.ts';
+import { dayK, type Lights } from './lights.ts';
 import { StaticBuilder } from './builder.ts';
+import type { SpareKind } from '../repair/model.ts';
 import type { Materials } from './materials.ts';
 import { canvasTexture, type LiveTexture } from './textures.ts';
 
-export const ROOM = { x: 2.3, z: 1.95, h: 2.6 };
+/** Inside of the workshop. The east wall moves out when the shop is upgraded. */
+export const ROOM = { x0: -2.3, x1: 2.3, z: 1.95, h: 2.6 };
+const EAST = [2.3, 5.5, 8.7];
+/** Where technicians stand, one per extra bench. */
+export const STATIONS = [{ x: 4.15, z: -0.86 }, { x: 6.1, z: -0.86 }, { x: 7.75, z: -0.86 }];
 /** World position of the spot where a phone sits on the bench mat. */
 export const BENCH_SPOT = new THREE.Vector3(0.25, 0.905, -1.5);
 const FONT = '"Geist Mono", ui-monospace, monospace';
@@ -13,26 +20,30 @@ const FONT = '"Geist Mono", ui-monospace, monospace';
 export interface Workshop {
   group: THREE.Group;
   colliders: Box[];
-  lamp: THREE.SpotLight;
-  tube: THREE.SpotLight;
   setLamp(on: boolean): void;
   setTube(on: boolean): void;
   setTime(minutes: number): void;
+  /** Point the shared lights at this room. */
+  light(minutes: number): void;
+  setGear(own: GearId[]): void;
   setMeter(volts: string, amps: string): void;
   setCable(plugged: boolean): void;
-  setStock(n: number): void;
+  setStock(s: Record<SpareKind, number>): void;
+  /** 0 shut, 1 wide open. */
+  setDoor(k: number): void;
 }
 
-export function buildWorkshop(m: Materials): Workshop {
+export function buildWorkshop(m: Materials, L: Lights, tier = 0): Workshop {
+  ROOM.x1 = EAST[tier];
   const group = new THREE.Group(), b = new StaticBuilder(), colliders: Box[] = [];
   const solid = (x: number, y: number, z: number, w: number, h: number, d: number) => colliders.push(boxAt(x, y, z, w, h, d));
-  const { x: X, z: Z, h: H } = ROOM;
+  const { x1: E, z: Z, h: H } = ROOM, X = -ROOM.x0, W = E + X, MX = (E - X) / 2;
 
   // Shell
-  b.box(m.floor, [X * 2, 0.1, Z * 2], [0, -0.05, 0], { tile: 2.4 });
-  b.box(m.ceiling, [X * 2, 0.1, Z * 2], [0, H + 0.05, 0]);
-  b.box(m.wall, [X * 2 + 0.4, H, 0.2], [0, H / 2, -Z - 0.1], { tile: 1.9 });
-  b.box(m.wall, [0.2, H, Z * 2], [X + 0.1, H / 2, 0], { tile: 1.9 });
+  b.box(m.floor, [W, 0.1, Z * 2], [MX, -0.05, 0], { tile: 2.4 });
+  b.box(m.ceiling, [W, 0.1, Z * 2], [MX, H + 0.05, 0]);
+  b.box(m.wall, [W + 0.4, H, 0.2], [MX, H / 2, -Z - 0.1], { tile: 1.9 });
+  b.box(m.wall, [0.2, H, Z * 2], [E + 0.1, H / 2, 0], { tile: 1.9 });
   // West wall, with the opening for the high window
   b.box(m.wall, [0.2, 1.75, Z * 2], [-X - 0.1, 0.875, 0], { tile: 1.9 });
   b.box(m.wall, [0.2, 0.3, Z * 2], [-X - 0.1, H - 0.15, 0], { tile: 1.9 });
@@ -42,23 +53,24 @@ export function buildWorkshop(m: Materials): Workshop {
   for (const y of [1.765, 2.285]) b.box(m.paint, [0.05, 0.035, 1.4], [-X - 0.06, y, 0.1]);
   // South wall with the street door
   b.box(m.wall, [2.95, H, 0.2], [-X + 1.475, H / 2, Z + 0.1], { tile: 1.9 });
-  b.box(m.wall, [0.65, H, 0.2], [X - 0.325, H / 2, Z + 0.1], { tile: 1.9 });
+  b.box(m.wall, [E - 1.65, H, 0.2], [(E + 1.65) / 2, H / 2, Z + 0.1], { tile: 1.9 });
   b.box(m.wall, [1, H - 2.08, 0.2], [1.15, (H + 2.08) / 2, Z + 0.1], { tile: 1.9 });
-  b.box(m.paint, [0.94, 2.05, 0.05], [1.15, 1.025, Z + 0.06]);
-  b.box(m.steel, [0.94, 0.26, 0.01], [1.15, 0.15, Z + 0.032]);
+  const leaf = new StaticBuilder(), door = new THREE.Group(); // hinged on the right, seen from inside
+  leaf.box(m.paint, [0.94, 2.05, 0.05], [0.47, 1.025, 0]); leaf.box(m.steel, [0.94, 0.26, 0.01], [0.47, 0.15, -0.028], { tile: 0.16 });
+  leaf.rod(m.steel, 0.011, [0.1, 1.02, -0.09], [0.24, 1.02, -0.09]); leaf.rod(m.steel, 0.011, [0.1, 1.02, -0.09], [0.1, 1.02, 0]); leaf.cyl(m.steel, 0.026, 0.012, [0.1, 1.02, -0.032], { rot: [Math.PI / 2, 0, 0] });
+  const swing = new THREE.Group(); leaf.flush(swing); for (const o of swing.children) o.position.x = -0.94; for (const o of swing.children) o.updateMatrix();
+  door.add(swing); door.position.set(1.62, 0, Z + 0.06); group.add(door);
+  const outside = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.MeshBasicMaterial({ color: 0xffffff })); outside.position.set(1.15, 1.1, Z + 1); outside.rotation.y = Math.PI; group.add(outside);
   for (const x of [0.655, 1.645]) b.box(m.cabinet, [0.05, 2.1, 0.12], [x, 1.05, Z + 0.02]);
   b.box(m.cabinet, [1.04, 0.05, 0.12], [1.15, 2.1, Z + 0.02]);
-  b.rod(m.steel, 0.011, [0.78, 1.02, Z - 0.03], [0.92, 1.02, Z - 0.03]);
-  b.rod(m.steel, 0.011, [0.78, 1.02, Z - 0.03], [0.78, 1.02, Z + 0.04]);
-  b.cyl(m.steel, 0.026, 0.012, [0.78, 1.02, Z + 0.028], { rot: [Math.PI / 2, 0, 0] });
   // Form-tie holes and pour lines on the concrete
   for (const x of [-1.75, -0.6, 0.6, 1.75]) for (const y of [0.45, 2.2]) b.cyl(m.black, 0.014, 0.004, [x, y, -Z + 0.001], { rot: [Math.PI / 2, 0, 0], seg: 12 });
-  for (const z of [-1.2, 0, 1.2]) for (const y of [0.45, 1.45]) b.cyl(m.black, 0.014, 0.004, [X - 0.001, y, z], { rot: [0, 0, Math.PI / 2], seg: 12 });
-  b.box(m.black, [X * 2, 0.006, 0.003], [0, 1.3, -Z]);
-  b.box(m.black, [0.003, 0.006, Z * 2], [X, 1.3, 0]);
+  for (const z of [-1.2, 0, 1.2]) for (const y of [0.45, 1.45]) b.cyl(m.black, 0.014, 0.004, [E - 0.001, y, z], { rot: [0, 0, Math.PI / 2], seg: 12 });
+  b.box(m.black, [W, 0.006, 0.003], [MX, 1.3, -Z]);
+  b.box(m.black, [0.003, 0.006, Z * 2], [E, 1.3, 0]);
   colliders.push(
-    { x0: -X - 1, x1: X + 1, y0: 0, y1: H, z0: -Z - 1, z1: -Z }, { x0: -X - 1, x1: X + 1, y0: 0, y1: H, z0: Z, z1: Z + 1 },
-    { x0: -X - 1, x1: -X, y0: 0, y1: H, z0: -Z, z1: Z }, { x0: X, x1: X + 1, y0: 0, y1: H, z0: -Z, z1: Z },
+    { x0: -X - 1, x1: E + 1, y0: 0, y1: H, z0: -Z - 1, z1: -Z }, { x0: -X - 1, x1: E + 1, y0: 0, y1: H, z0: Z, z1: Z + 1 },
+    { x0: -X - 1, x1: -X, y0: 0, y1: H, z0: -Z, z1: Z }, { x0: E, x1: E + 1, y0: 0, y1: H, z0: -Z, z1: Z },
   );
 
   // Workbench
@@ -72,7 +84,8 @@ export function buildWorkshop(m: Materials): Workshop {
   for (const sz of [-1, 1]) b.box(m.paint, [bw - 0.12, 0.07, 0.03], [bx, 0.82, bz + sz * (bd / 2 - 0.06)]);
   b.box(m.steel, [bw - 0.1, 0.018, 0.5], [bx, 0.24, bz], { tile: 0.16 });
   b.box(m.esd, [0.78, 0.005, 0.44], [BENCH_SPOT.x + 0.02, 0.9025, BENCH_SPOT.z - 0.03], { r: 0.002, tile: 0.07 });
-  solid(bx, 0.45, bz, bw, 0.9, bd);
+  solid(bx, 0.86, bz, bw, 0.08, bd); solid(bx, 0.35, bz - 0.02, bw - 0.1, 0.24, 0.5);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) solid(bx + sx * (bw / 2 - 0.06), 0.41, bz + sz * (bd / 2 - 0.06), 0.05, 0.82, 0.05);
   // Under the bench: a parts crate and an old power supply
   b.box(m.card, [0.42, 0.26, 0.34], [-0.25, 0.38, -1.58], { rot: [0, 0.06, 0] });
   b.box(m.cabinet, [0.3, 0.2, 0.3], [0.85, 0.35, -1.58], { r: 0.006 });
@@ -113,30 +126,18 @@ export function buildWorkshop(m: Materials): Workshop {
   b.add(m.black, new THREE.CylinderGeometry(0.0345, 0.0345, 0.01, 30), [0.085, 1.497, -1.58], tilt);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 20, 12), m.bulb);
   bulb.position.set(0.097, 1.447, -1.574); group.add(bulb);
-  const lamp = new THREE.SpotLight(0xfff3e4, 1.05, 4, 0.98, 0.55, 2);
-  lamp.position.set(0.105, 1.43, -1.57);
-  lamp.target.position.set(0.255, 0.9, -1.48);
-  lamp.shadow.camera.near = 0.08; lamp.shadow.camera.far = 1.6;
-  lamp.shadow.bias = -0.00012; lamp.shadow.normalBias = 0.0006; lamp.shadow.radius = 2.5;
-  group.add(lamp, lamp.target);
 
   // Ceiling tube
   for (const x of [-0.45, 0.45]) b.rod(m.steel, 0.004, [x, H, 0.25], [x, 2.36, 0.25]);
   b.box(m.paint, [1.25, 0.05, 0.12], [0, 2.345, 0.25], { r: 0.008 });
   const tubeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.16, 14).rotateZ(Math.PI / 2), m.tube);
   tubeMesh.position.set(0, 2.312, 0.25); group.add(tubeMesh);
-  const tube = new THREE.SpotLight(0xe8edec, 15, 9, 1.32, 1, 1.7);
-  tube.position.set(0, 2.3, 0.25); tube.target.position.set(0, 0, 0.2);
-  tube.shadow.camera.near = 0.3; tube.shadow.camera.far = 4; tube.shadow.bias = -0.0006; tube.shadow.normalBias = 0.02; tube.shadow.radius = 5;
-  group.add(tube, tube.target);
-  const hemi = new THREE.HemisphereLight(0xc2c9c9, 0x6a6660, 1.1);
-  group.add(hemi);
 
   // Computer desk, west wall
   const dx = -1.93, dz = -0.35;
   b.box(m.wood, [0.62, 0.03, 1.15], [dx - 0.04, 0.735, dz], { r: 0.005, tile: 0.5 });
   for (const sz of [-1, 1]) { b.box(m.paint, [0.5, 0.035, 0.04], [dx - 0.05, 0.7, dz + sz * 0.5]); for (const x of [-0.27, 0.19]) b.box(m.paint, [0.04, 0.7, 0.04], [dx + x, 0.35, dz + sz * 0.5]); }
-  solid(dx - 0.04, 0.375, dz, 0.62, 0.75, 1.15);
+  solid(dx - 0.04, 0.72, dz, 0.62, 0.06, 1.15); solid(dx - 0.05, 0.2, dz + 0.3, 0.42, 0.4, 0.19); for (const sz of [-1, 1]) solid(dx - 0.05, 0.35, dz + sz * 0.5, 0.5, 0.7, 0.04);
   b.box(m.black, [0.05, 0.36, 0.57], [dx - 0.13, 1.03, dz], { r: 0.008 });
   b.box(m.black, [0.03, 0.14, 0.06], [dx - 0.17, 0.83, dz]);
   b.box(m.black, [0.18, 0.012, 0.24], [dx - 0.15, 0.757, dz], { r: 0.004 });
@@ -149,15 +150,8 @@ export function buildWorkshop(m: Materials): Workshop {
   const screen = canvasTexture(1024, 640, drawServiceScreen);
   const mon = new THREE.Mesh(new THREE.PlaneGeometry(0.535, 0.325), new THREE.MeshStandardMaterial({ color: 0, roughness: 0.75, emissive: 0xffffff, emissiveMap: screen, emissiveIntensity: 1 }));
   mon.position.set(dx - 0.104, 1.032, dz); mon.rotation.y = Math.PI / 2; group.add(mon);
-  const glow = new THREE.PointLight(0x9fc4c2, 0.16, 2, 2); glow.position.set(dx + 0.15, 1.05, dz); group.add(glow);
-  // Chair
-  const cx = -1.3, cz = -0.3;
-  b.cyl(m.black, 0.2, 0.05, [cx, 0.47, cz], { r2: 0.19, seg: 32 }); b.cyl(m.steel, 0.022, 0.4, [cx, 0.25, cz]);
-  for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 0.3; b.rod(m.black, 0.014, [cx, 0.08, cz], [cx + Math.cos(a) * 0.23, 0.045, cz + Math.sin(a) * 0.23]); b.cyl(m.rubber, 0.025, 0.02, [cx + Math.cos(a) * 0.23, 0.025, cz + Math.sin(a) * 0.23], { rot: [Math.PI / 2, 0, a] }); }
-  solid(cx, 0.25, cz, 0.38, 0.5, 0.38);
-
   // Parts cabinet, east wall
-  const px = X - 0.17, pz = -0.35;
+  const px = E - 0.17, pz = -0.35;
   b.box(m.cabinet, [0.3, 0.72, 0.92], [px, 0.36, pz], { r: 0.006 });
   for (const s of [-1, 1]) { b.box(m.paint, [0.012, 0.64, 0.43], [px - 0.153, 0.37, pz + s * 0.225]); b.box(m.steel, [0.02, 0.1, 0.012], [px - 0.17, 0.42, pz + s * 0.035]); }
   b.box(m.paint, [0.22, 0.56, 0.86], [px + 0.03, 1.0, pz], { r: 0.004 });
@@ -170,10 +164,11 @@ export function buildWorkshop(m: Materials): Workshop {
     b.box(m.black, [0.004, 0.062, 0.118], [px - 0.0795, y, z]);
   }
   group.add(faces);
-  const stock = canvasTexture(256, 64, g => drawLabel(g, 3));
-  labels.set('port', stock);
-  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.025), new THREE.MeshStandardMaterial({ map: stock, roughness: 0.8 }));
-  tag.position.set(px - 0.0965, 1.139, pz - 0.07); tag.rotation.y = -Math.PI / 2; group.add(tag);
+  DRAWERS.forEach((k, i) => {
+    const t = canvasTexture(256, 64, g => drawLabel(g, k, 0)); labels.set(k, t);
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.03), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
+    tag.position.set(px - 0.0965, 1.139, pz - 0.35 + i * 0.14); tag.rotation.y = -Math.PI / 2; group.add(tag);
+  });
   solid(px, 0.36, pz, 0.32, 0.72, 0.92); solid(px + 0.03, 1, pz, 0.24, 0.56, 0.86);
 
   // Intake shelf by the door
@@ -251,34 +246,96 @@ export function buildWorkshop(m: Materials): Workshop {
   b.box(m.wood, [0.17, 0.035, 0.05], [o.x + 0.27, o.y + 0.0175, o.z - 0.17], { r: 0.003, tile: 0.3 });
   for (let i = 0; i < 5; i++) { const x = o.x + 0.2 + i * 0.034; b.cyl(m.steel, 0.0016, 0.03, [x, o.y + 0.048, o.z - 0.17]); b.cyl([m.teal, m.black, m.black, m.teal, m.cabinet][i], 0.0045, 0.075, [x, o.y + 0.096, o.z - 0.17], { r2: 0.0052 }); }
 
+  // Upgraded shop: the old east wall is knocked through, more benches go in behind it
+  const extra: THREE.Material[] = [];
+  if (tier > 0) {
+    b.box(m.wall, [0.2, H, 0.42], [2.4, H / 2, -Z + 0.21], { tile: 1.9 }); b.box(m.wall, [0.2, H, 0.42], [2.4, H / 2, Z - 0.21], { tile: 1.9 }); b.box(m.steel, [0.2, 0.24, Z * 2], [2.4, H - 0.12, 0], { tile: 0.3 });
+    solid(2.4, H / 2, -Z + 0.21, 0.2, H, 0.42); solid(2.4, H / 2, Z - 0.21, 0.2, H, 0.42);
+    b.box(m.teal, [E - 2.5, 0.09, 0.004], [(E + 2.5) / 2, 1.42, -Z + 0.002]); b.box(m.teal, [0.004, 0.09, Z * 2], [E - 0.002, 1.42, 0]);
+    for (const [i, s] of STATIONS.slice(0, tier === 1 ? 1 : 3).entries()) {
+      const w = 1.4, z = -1.56;
+      b.box(m.steel, [w, 0.035, 0.72], [s.x, 0.885, z], { r: 0.004, tile: 0.2 }); b.box(m.esd, [0.72, 0.005, 0.42], [s.x, 0.905, z + 0.04], { r: 0.002, tile: 0.07 }); solid(s.x, 0.86, z, w, 0.08, 0.72);
+      for (const a of [-1, 1]) for (const c of [-1, 1]) { b.box(m.paint, [0.05, 0.87, 0.05], [s.x + a * (w / 2 - 0.05), 0.435, z + c * 0.3]); solid(s.x + a * (w / 2 - 0.05), 0.42, z + c * 0.3, 0.05, 0.84, 0.05); }
+      b.box(m.cabinet, [0.4, 0.5, 0.5], [s.x + 0.4, 0.58, z], { r: 0.006 }); for (const y of [0.42, 0.58, 0.74]) b.box(m.black, [0.36, 0.004, 0.002], [s.x + 0.4, y, z + 0.251]);
+      b.box(m.paint, [1.2, 0.5, 0.018], [s.x, 1.68, -Z + 0.03]); for (let k = 0; k < 5; k++) { b.cyl(k % 2 ? m.black : m.teal, 0.012, 0.09, [s.x - 0.4 + k * 0.07, 1.78, -Z + 0.06]); b.cyl(m.steel, 0.003, 0.1, [s.x - 0.4 + k * 0.07, 1.69, -Z + 0.06]); }
+      b.box(m.black, [0.34, 0.22, 0.02], [s.x + 0.32, 1.68, -Z + 0.05], { r: 0.006 }); b.box(m.cabinet, [0.13, 0.07, 0.11], [s.x - 0.48, 0.94, z - 0.18], { r: 0.008 });
+      b.cyl(m.black, 0.06, 0.025, [s.x + 0.5, 0.915, z - 0.22], { seg: 28 }); b.rod(m.steel, 0.007, [s.x + 0.5, 0.92, z - 0.22], [s.x + 0.44, 1.32, z - 0.2]); b.rod(m.steel, 0.007, [s.x + 0.44, 1.32, z - 0.2], [s.x + 0.16, 1.38, z - 0.04]); b.box(m.black, [0.22, 0.022, 0.06], [s.x + 0.1, 1.38, z - 0.01], { r: 0.006 }); b.box(m.tube, [0.19, 0.004, 0.04], [s.x + 0.1, 1.368, z - 0.01]);
+      b.box(m.glass, [0.073, 0.008, 0.154], [s.x - 0.04, 0.912, z + 0.06], { r: 0.003, rot: [0, 0.12, 0] }); b.box(m.black, [0.1, 0.002, 0.09], [s.x + 0.17, 0.909, z + 0.06]);
+      void i;
+    }
+    // Waiting area along the street side
+    for (const x of tier === 1 ? [3.9] : [3.9, 5.7]) { b.box(m.black, [1.4, 0.06, 0.42], [x, 0.43, Z - 0.3], { r: 0.02 }); b.box(m.black, [1.4, 0.34, 0.05], [x, 0.72, Z - 0.1], { r: 0.02 }); for (const a of [-0.6, 0.6]) b.box(m.steel, [0.04, 0.42, 0.4], [x + a, 0.21, Z - 0.3], { tile: 0.2 }); solid(x, 0.45, Z - 0.28, 1.4, 0.9, 0.5); }
+    b.cyl(m.wood, 0.24, 0.025, [4.9, 0.42, Z - 0.75], { seg: 36 }); b.cyl(m.black, 0.02, 0.4, [4.9, 0.21, Z - 0.75]); solid(4.9, 0.22, Z - 0.75, 0.36, 0.44, 0.36);
+    for (const x of tier === 1 ? [3.9] : [3.9, 7]) { for (const a of [-0.45, 0.45]) b.rod(m.steel, 0.004, [x + a, H, 0.1], [x + a, 2.36, 0.1]); b.box(m.paint, [1.25, 0.05, 0.12], [x, 2.345, 0.1], { r: 0.008 }); const t = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.16, 14).rotateZ(Math.PI / 2), m.tube); t.position.set(x, 2.312, 0.1); group.add(t); }
+    // Shelving for phones waiting their turn
+    for (const y of [0.9, 1.25, 1.6]) { b.box(m.steel, [0.9, 0.02, 0.24], [E - 0.75, y, Z - 0.13], { tile: 0.2 }); for (let k = 0; k < 6; k++) if ((k * 7 + Math.round(y * 10)) % 3) b.box([m.black, m.teal, m.cabinet][k % 3], [0.075, 0.009, 0.15], [E - 1.12 + k * 0.145, y + 0.015, Z - 0.13], { r: 0.003 }); }
+  }
+  void extra;
+
   // Window: overcast sky behind frosted panes
   const sky = new THREE.MeshBasicMaterial({ color: 0x8fa3ad });
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.55), sky);
   pane.position.set(-X - 0.09, 2.025, 0.1); pane.rotation.y = Math.PI / 2; group.add(pane);
-  const day = new THREE.PointLight(0xb4c8d2, 0.8, 5, 1.6); day.position.set(-X + 0.12, 2.0, 0.1); group.add(day);
+  
 
   b.flush(group);
   let lampOn = true, tubeOn = true;
+  // Things that turn up once they are bought
+  const gear = new Map<GearId, THREE.Group>();
+  const kit = (id: GearId, f: (g: StaticBuilder, own: THREE.Group) => void) => { const own = new THREE.Group(), k = new StaticBuilder(); f(k, own); k.flush(own); own.visible = false; group.add(own); gear.set(id, own); };
+  kit('panel', k => { k.box(m.paint, [0.64, 0.03, 0.64], [0.7, H - 0.02, -0.5], { r: 0.006 }); k.box(m.tube, [0.6, 0.004, 0.6], [0.7, H - 0.037, -0.5]); });
+  kit('coffee', k => {
+    k.box(m.steel, [0.22, 0.02, 0.34], [-X + 0.12, 1.42, -1.25], { r: 0.003, tile: 0.2 }); k.box(m.black, [0.19, 0.3, 0.2], [-X + 0.12, 1.58, -1.25], { r: 0.012 });
+    k.box(m.steel, [0.02, 0.1, 0.15], [-X + 0.222, 1.65, -1.25], { r: 0.004 }); k.cyl(m.white, 0.032, 0.07, [-X + 0.19, 1.47, -1.25]); k.cyl(m.teal, 0.012, 0.012, [-X + 0.236, 1.66, -1.29], { rot: [0, 0, Math.PI / 2] });
+  });
+  kit('plant', (k, own) => {
+    k.cyl(m.white, 0.13, 0.26, [E - 0.24, 0.13, 0.42], { r2: 0.16, seg: 32 }); k.cyl(m.card, 0.012, 0.75, [E - 0.24, 0.55, 0.42]);
+    const leaf = new THREE.SphereGeometry(0.1, 10, 6).scale(1, 0.06, 0.5).translate(0.11, 0, 0), green = new THREE.MeshStandardMaterial({ color: 0x2f5138, roughness: 0.35 });
+    for (let i = 0; i < 17; i++) { const l = new THREE.Mesh(leaf, green); l.position.set(E - 0.24, 0.42 + i * 0.034, 0.42); l.rotation.set(0, i * 2.4, 0.5 - i * 0.012, 'YXZ'); l.castShadow = true; own.add(l); }
+  });
+  kit('poster', (k, own) => {
+    k.box(m.black, [0.46, 0.62, 0.02], [-1.15, 1.6, Z - 0.012]);
+    const art = canvasTexture(400, 560, g => { g.fillStyle = '#d9d2c0'; g.fillRect(0, 0, 400, 560); for (const [x, y, r, c] of [[200, 210, 128, '#3f6d6a'], [140, 300, 84, '#b7664a'], [268, 318, 62, '#d0a052']] as const) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.fillStyle = '#262a2b'; for (let i = 0; i < 5; i++) g.fillRect(60, 440 + i * 16, 280 - i * 34, 4); });
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.58), new THREE.MeshStandardMaterial({ map: art, roughness: 0.7 })); p.position.set(-1.15, 1.6, Z - 0.0235); p.rotation.y = Math.PI; own.add(p);
+  });
+  kit('rug', (k, own) => {
+    const t = canvasTexture(512, 340, g => { g.fillStyle = '#38484b'; g.fillRect(0, 0, 512, 340); g.strokeStyle = '#a7a08c'; g.lineWidth = 8; g.strokeRect(24, 24, 464, 292); g.fillStyle = '#7d5a48'; for (let i = 0; i < 9; i++) { g.save(); g.translate(64 + i * 48, 170); g.rotate(Math.PI / 4); g.fillRect(-22, -22, 44, 44); g.restore(); } for (let i = 0; i < 9000; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.07)'; g.fillRect(Math.random() * 512, Math.random() * 340, 2, 1); } });
+    const r = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.012, 1.1), new THREE.MeshStandardMaterial({ map: t, roughness: 1 })); r.position.set(0.3, 0.006, -0.1); r.receiveShadow = true; own.add(r);
+  });
+  let bright = false;
   const live: Workshop = {
-    group, colliders, lamp, tube,
-    setLamp(on) { lampOn = on; lamp.intensity = on ? 1.05 : 0; m.bulb.emissiveIntensity = on ? 5 : 0.02; },
-    setTube(on) { tubeOn = on; tube.intensity = on ? 15 : 0; m.tube.emissiveIntensity = on ? 1.6 : 0.03; },
+    group, colliders,
+    light(min) {
+      const k = dayK(min);
+      L.reset();
+      L.lamp.intensity = lampOn ? 1.05 : 0;
+      L.key.position.set(0, 2.3, 0.25); L.key.target.position.set(0, 0, 0.2); L.key.color.setHex(0xe8edec); L.key.intensity = (tubeOn ? 15 : 0) + (bright ? 9 : 0);
+      if (tier) { L.a.position.set(tier === 1 ? 3.9 : 5.6, 1.75, 0.1); L.a.color.setHex(0xe8edec); L.a.intensity = tubeOn ? (tier === 1 ? 6.5 : 13) : 0; }
+      else { L.a.position.set(-1.78, 1.05, -0.35); L.a.color.setHex(0x9fc4c2); L.a.intensity = 0.16; }
+      L.b.position.set(-X + 0.12, 2, 0.1); L.b.color.setHex(0xb4c8d2); L.b.intensity = 0.05 + 1.8 * k;
+      L.hemi.color.setHex(0xc2c9c9); L.hemi.groundColor.setHex(0x6a6660); L.hemi.intensity = 0.4 + 0.5 * k + (bright ? 0.35 : 0) + (tubeOn ? 0.2 : 0);
+    },
+    setGear(own) { for (const [id, g] of gear) g.visible = own.includes(id); bright = own.includes('panel'); },
+    setLamp(on) { lampOn = on; m.bulb.emissiveIntensity = on ? 5 : 0.02; },
+    setTube(on) { tubeOn = on; m.tube.emissiveIntensity = on ? 1.6 : 0.03; },
     setTime(min) {
       hourHand.rotation.z = -(min / 720) * Math.PI * 2; minHand.rotation.z = -((min % 60) / 60) * Math.PI * 2;
-      const h = min / 60, k = Math.max(0, Math.min(1, Math.min((h - 6.5) / 2, (19.5 - h) / 2)));
-      sky.color.setRGB(0.012 + 0.3 * k, 0.018 + 0.38 * k, 0.03 + 0.43 * k); day.intensity = 0.05 + 1.8 * k; hemi.intensity = 0.5 + 0.65 * k;
+      const k = dayK(min);
+      sky.color.setRGB(0.012 + 0.3 * k, 0.018 + 0.38 * k, 0.03 + 0.43 * k); (outside.material as THREE.MeshBasicMaterial).color.setRGB(0.02 + 0.62 * k, 0.025 + 0.68 * k, 0.04 + 0.72 * k);
     },
     setMeter(v, a) { lcd.redraw(g => drawMeter(g, v, a)); },
     setCable(on) { plugged.visible = on; idle.visible = !on; },
-    setStock(n) { stock.redraw(g => drawLabel(g, n)); },
+    setDoor(k) { door.rotation.y = k * 1.45; },
+    setStock(s) { for (const k of DRAWERS) labels.get(k)!.redraw(g => drawLabel(g, k, s[k])); },
   };
   live.setLamp(lampOn); live.setTube(tubeOn);
   return live;
 }
 
-function drawLabel(g: CanvasRenderingContext2D, n: number) {
+export const DRAWERS: SpareKind[] = ['port', 'battery', 'cover', 'speaker'];
+function drawLabel(g: CanvasRenderingContext2D, k: string, n: number) {
   g.fillStyle = '#d9dfdf'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#172022'; g.font = `500 30px ${FONT}`;
-  g.fillText('X1 port', 12, 42); g.textAlign = 'right'; g.fillText(`x${n}`, 244, 42); g.textAlign = 'left';
+  g.fillText(k, 12, 42); g.textAlign = 'right'; g.fillText(`x${n}`, 244, 42); g.textAlign = 'left';
 }
 function drawMeter(g: CanvasRenderingContext2D, v: string, a: string) {
   g.fillStyle = '#081213'; g.fillRect(0, 0, 384, 192); g.fillStyle = '#8fd0ca'; g.textAlign = 'right';

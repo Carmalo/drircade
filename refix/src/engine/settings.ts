@@ -11,12 +11,13 @@ export interface Settings {
   headBob: boolean;
   assist: Assist;
   hints: boolean;
+  hands: boolean;
   master: number; effects: number; ambience: number; ui: number;
 }
 
 export const DEFAULTS: Settings = {
   quality: 'medium', scale: 1, shadows: true, fov: 68, sensitivity: 1, invertY: false, headBob: true,
-  assist: 'standard', hints: true, master: 0.8, effects: 0.9, ambience: 0.5, ui: 0.6,
+  assist: 'standard', hints: true, hands: true, master: 0.8, effects: 0.9, ambience: 0.5, ui: 0.6,
 };
 
 const KEY = 'refix:settings';

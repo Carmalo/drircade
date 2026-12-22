@@ -10,6 +10,11 @@ export class Player {
   private vx = 0; private vz = 0;
   private stride = 0;
   bob = 0;
+  /** Eye height, lower when seated. */
+  eye = EYE;
+  seated = false;
+  /** Slower when hungry or thirsty. */
+  pace = 1;
   onStep: () => void = () => {};
 
   look(dx: number, dy: number, sens: number, invert: boolean) {
@@ -21,9 +26,11 @@ export class Player {
     this.px = this.x; this.pz = this.z;
     let f = 0, r = 0;
     if (input) { f = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']); r = input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']); }
-    const len = Math.hypot(f, r) || 1, v = input?.held('ShiftLeft', 'ShiftRight') ? BRISK : WALK;
+    const len = Math.hypot(f, r) || 1, v = input?.held('ShiftLeft', 'ShiftRight') ? BRISK : WALK, seat = this.seated ? 1.16 : EYE;
+    this.eye += (seat - this.eye) * Math.min(1, dt * 7);
+    if (this.seated) { this.vx = this.vz = this.bob = 0; return; }
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
-    const tx = ((-s * f + c * r) / len) * v, tz = ((-c * f - s * r) / len) * v, k = 1 - Math.exp(-dt * 11);
+    const tx = ((-s * f + c * r) / len) * v * this.pace, tz = ((-c * f - s * r) / len) * v * this.pace, k = 1 - Math.exp(-dt * 11);
     this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k;
     this.x += this.vx * dt; this.z += this.vz * dt;
     const want = { x: this.x, z: this.z };

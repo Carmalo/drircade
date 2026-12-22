@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BENCH_SPOT } from '../world/workshop.ts';
-import { EYE, type Player } from './player.ts';
+import type { Player } from './player.ts';
 
 export type View = 'walk' | 'bench' | 'close';
 interface Pose { pos: THREE.Vector3; quat: THREE.Quaternion; fov: number }
@@ -9,7 +9,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Three cameras in one: eyes, leaning over the bench, and close-up. Moves between them are eased. */
 export class CameraRig {
-  readonly cam = new THREE.PerspectiveCamera(68, 1, 0.01, 14);
+  readonly cam = new THREE.PerspectiveCamera(68, 1, 0.01, 140);
   view: View = 'walk';
   /** Focus in bench millimetres. */
   private focus = { bench: new THREE.Vector3(14, 0, 4), close: new THREE.Vector3() };
@@ -47,7 +47,7 @@ export class CameraRig {
   private solve(p: Player, alpha: number, bob: boolean) {
     const g = this.goal;
     if (this.view === 'walk') {
-      g.pos.set(p.px + (p.x - p.px) * alpha, EYE - (bob ? p.bobOffset() : 0), p.pz + (p.z - p.pz) * alpha);
+      g.pos.set(p.px + (p.x - p.px) * alpha, p.eye - (bob ? p.bobOffset() : 0), p.pz + (p.z - p.pz) * alpha);
       g.quat.setFromEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ')); g.fov = this.fov;
       return;
     }
@@ -64,7 +64,8 @@ export class CameraRig {
     if (this.t >= 1) { c.position.copy(g.pos); c.quaternion.copy(g.quat); }
     else { c.position.lerpVectors(this.from.pos, g.pos, k); c.quaternion.slerpQuaternions(this.from.quat, g.quat, k); }
     const fov = this.from.fov + (g.fov - this.from.fov) * k;
-    if (Math.abs(c.fov - fov) > 1e-3) { c.fov = fov; c.updateProjectionMatrix(); }
+    const near = this.view === 'walk' && this.t >= 1 ? 0.04 : 0.01; // more depth precision when nothing is close
+    if (Math.abs(c.fov - fov) > 1e-3 || c.near !== near) { c.fov = fov; c.near = near; c.updateProjectionMatrix(); }
     c.updateMatrixWorld();
   }
   resize() { this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); }

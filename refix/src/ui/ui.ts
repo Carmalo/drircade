@@ -1,10 +1,12 @@
-import { SLOTS, BODY, PARTS } from '../repair/layout.ts';
+import { DEVICES, full, type Device } from '../repair/layout.ts';
 import { TOOLS, type ToolId } from '../repair/tools.ts';
 import type { Gauge } from '../repair/workbench.ts';
 import type { Settings } from '../engine/settings.ts';
 import { DEFAULTS } from '../engine/settings.ts';
 import type { SaveMeta } from '../engine/save.ts';
 import type { Pace } from '../engine/clock.ts';
+import { answer, count, euro, FOODS, FOOD_IDS, haggle, inStock, level, levelProgress, PART_NAME, QUESTIONS, quotes, room, unlocks, type Bill, type FoodId, type Job, type Life, type Line, type Paid, type Question, type Quote, type Stock } from '../sim/life.ts';
+import { TRAITS } from '../sim/people.ts';
 
 type Child = Node | string | null | false;
 type Props = Record<string, any>;
@@ -22,13 +24,13 @@ export function h(tag: string, props: Props = {}, ...kids: Child[]): HTMLElement
 export interface UIHooks {
   tool(id: ToolId): void; pace(p: Pace): void; test(): void; stand(): void; close(): void;
   resume(): void; newGame(): void; load(slot: string): void; save(slot: string): Promise<void>; quit(): void;
-  freshUnit(): void; settings(s: Settings): void; info(slot: string): Promise<SaveMeta | null>; click(): void; overlayClosed(): void;
+  eat(id: FoodId): void; settings(s: Settings): void; info(slot: string): Promise<SaveMeta | null>; click(): void; overlayClosed(): void;
 }
 export const SLOT_NAMES: [string, string][] = [['auto', 'Autosave'], ['1', 'Slot 1'], ['2', 'Slot 2'], ['3', 'Slot 3']];
 
 const CONTROLS: [string, string[][]][] = [
-  ['On your feet', [['W A S D', 'Walk'], ['Shift', 'Walk faster'], ['Mouse', 'Look'], ['E', 'Use, pick up, put down'], ['Scroll or R', 'Rotate what you hold'], ['G', 'Drop it']]],
-  ['At the bench', [['1 to 5', 'Choose a tool'], ['Left button', 'Use the tool, hold to press'], ['Drag or scroll', 'Turn a screw, right is tighter'], ['Q E or scroll', 'Rotate a held part'], ['Space', 'Close-up on the cursor'], ['Right drag', 'Orbit the camera'], ['W A S D', 'Slide the camera'], ['T', 'Bench test'], ['E', 'Stand up']]],
+  ['On your feet', [['W A S D', 'Walk'], ['Shift', 'Walk faster'], ['Mouse', 'Look'], ['E', 'Use, pick up, put down'], ['Scroll or R', 'Rotate what you hold'], ['G', 'Drop it'], ['Tab', 'Your bag: eat and drink']]],
+  ['At the bench', [['1 to 6', 'Choose a tool'], ['Left button', 'Use the tool, hold to press'], ['Drag or scroll', 'Turn a screw, right is tighter'], ['Q E or scroll', 'Rotate a held part'], ['Space', 'Close-up on the cursor'], ['Right drag', 'Orbit the camera'], ['W A S D', 'Slide the camera'], ['T', 'Bench test'], ['E', 'Stand up']]],
   ['Anywhere', [['P', 'Clock: pause, normal, fast'], ['H', 'Show or hide the hint'], ['Esc', 'Step back, then pause']]],
 ];
 
@@ -36,6 +38,10 @@ export class UI {
   private hud = h('div', { id: 'hud' });
   private clock = h('span', { className: 'num' });
   private paces: HTMLButtonElement[] = [];
+  private cash = h('span', { className: 'num cash' });
+  private meters = [meter('Food', FORK), meter('Water', DROP)];
+  private lv = h('span', { className: 'lv' }, h('b', { className: 'num' }), h('span', { className: 'track' }, h('i')));
+  private curtain = h('div', { id: 'curtain' });
   private prompt = h('div', { id: 'prompt' });
   private cap = h('div', { id: 'caption' });
   private log = h('div', { id: 'log' });
@@ -67,14 +73,23 @@ export class UI {
       h('button', { onclick: on.close }, h('kbd', {}, 'Space'), 'Close-up'), h('button', { onclick: on.test }, h('kbd', {}, 'T'), 'Bench test'), h('button', { onclick: on.stand }, h('kbd', {}, 'E'), 'Stand up')), this.use);
     this.dial = h('div', { id: 'dial' });
     this.dial.innerHTML = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle class="v" cx="24" cy="24" r="20" pathLength="100"/><line class="m" x1="24" y1="0.5" x2="24" y2="8"/></svg><span></span>';
-    this.hud.append(h('div', { id: 'time' }, this.clock, pace), h('div', { id: 'dot' }), this.prompt, h('div', { id: 'left' }, this.hint, this.log), this.saved, this.bar, this.cap, this.dial);
-    root.append(this.hud, this.overlay);
+    this.hud.append(h('div', { id: 'time' }, this.lv, this.cash, ...this.meters.map(m => m.el), this.clock, pace), h('div', { id: 'dot' }), this.prompt, h('div', { id: 'left' }, this.hint, this.log), this.saved, this.bar, this.cap, this.dial);
+    root.append(this.hud, this.overlay, this.curtain);
   }
 
   private text(el: HTMLElement, key: string, v: string) { if (this.last[key] !== v) { this.last[key] = v; el.textContent = v; el.classList.toggle('on', !!v); } }
 
   setClock(day: number, t: string, p: Pace) { this.text(this.clock, 'clock', `Day ${day}  ${t}`); const k = String(p); if (this.last.pace !== k) { this.last.pace = k; [0, 1, 4].forEach((v, i) => this.paces[i].classList.toggle('sel', v === p)); } }
+  setLife(l: Life) {
+    const n = level(l), g = `${n}/${Math.round(levelProgress(l) * 100)}`;
+    if (this.last.lv !== g) { this.last.lv = g; this.lv.querySelector('b')!.textContent = `Lv ${n}`; this.lv.querySelector('i')!.style.width = `${levelProgress(l) * 100}%`; this.lv.title = `Level ${n}`; }
+    this.text(this.cash, 'cash', euro(l.money)); this.cash.classList.toggle('low', l.money < 0);
+    [l.food, l.water].forEach((v, i) => { const m = this.meters[i], w = String(Math.round(v)); if (this.last['m' + i] === w) return; this.last['m' + i] = w; m.bar.style.width = `${w}%`; m.el.classList.toggle('low', v < 25); m.el.title = `${m.name} ${w}%`; });
+  }
+  /** Black out, run f, come back. */
+  fade(f: () => void) { this.curtain.classList.add('on'); setTimeout(() => { f(); requestAnimationFrame(() => this.curtain.classList.remove('on')); }, 320); }
   setView(v: 'walk' | 'bench' | 'close' | 'title') { document.body.dataset.view = v; }
+  setTools(heat: boolean) { this.tools.get('heat')!.style.display = heat ? '' : 'none'; }
   setTool(id: ToolId) { for (const [k, b] of this.tools) b.classList.toggle('sel', k === id); this.text(this.use, 'use', TOOLS.find(t => t.id === id)!.use); }
   setHint(t: string) { this.text(this.hint, 'hint', t); }
   setPrompt(key: string, t: string) {
@@ -104,25 +119,27 @@ export class UI {
   }
   flashSaved(t: string) { this.saved.textContent = t; this.saved.classList.add('on'); setTimeout(() => this.saved.classList.remove('on'), 1600); }
 
+  closeOverlay() { this.on.overlayClosed(); }
+
   // --- overlays ---
 
-  private show(name: string, ...kids: Child[]) {
+  show(name: string, ...kids: Child[]) {
     this.open = name; document.body.classList.add('menu');
     this.overlay.className = `on ${name}`;
     this.overlay.replaceChildren(...(kids.filter(Boolean) as Node[]));
     (this.overlay.querySelector('[data-first]') as HTMLElement | null)?.focus();
   }
   hide() { this.open = null; document.body.classList.remove('menu'); this.overlay.className = ''; this.overlay.replaceChildren(); }
-  private btn(t: string, f: () => void, p: Props = {}) { return h('button', { ...p, onclick: () => { this.on.click(); f(); } }, t); }
+  btn(t: string, f: () => void, p: Props = {}) { return h('button', { ...p, onclick: () => { this.on.click(); f(); } }, t); }
 
   async title(canContinue: boolean) {
     this.setView('title');
     this.show('title', h('div', { className: 'side' },
       h('div', { className: 'mark' }, svgMark(), h('h1', {}, 'REFIX')),
-      h('p', { className: 'lead' }, 'A small repair shop, one bench, and an Orion X1 with a charging problem.'),
+      h('p', { className: 'lead' }, 'A small repair shop on a narrow street. Fix phones, pay the rent, eat something, get home before you drop.'),
       h('nav', {},
         canContinue && this.btn('Continue', () => this.on.load('auto'), { 'data-first': '', className: 'main' }),
-        this.btn('New workshop', () => canContinue ? this.confirm('Start over?', 'This replaces the autosave. Slots 1 to 3 stay as they are.', 'Start new workshop', () => this.on.newGame(), () => this.title(canContinue)) : this.on.newGame(), canContinue ? {} : { 'data-first': '', className: 'main' }),
+        this.btn('New workshop', () => canContinue ? this.confirm('Start over?', 'You go back to day 1. This replaces the autosave. Slots 1 to 3 stay as they are.', 'Start new workshop', () => this.on.newGame(), () => this.title(canContinue)) : this.on.newGame(), canContinue ? {} : { 'data-first': '', className: 'main' }),
         this.btn('Load', () => void this.slots('load', () => this.title(canContinue))),
         this.btn('Settings', () => this.settings(() => this.title(canContinue))),
         this.btn('Controls', () => this.controls(() => this.title(canContinue)))),
@@ -137,10 +154,10 @@ export class UI {
       this.btn('Settings', () => this.settings(back)), this.btn('Controls', () => this.controls(back)), this.btn('Quit to title', () => this.on.quit()))));
   }
 
-  private panel(title: string, back: (() => void) | null, ...kids: Child[]) {
+  panel(title: string, back: (() => void) | null, ...kids: Child[]) {
     return h('section', { className: 'panel' }, h('header', {}, h('h2', {}, title), back && this.btn('Back', back, { className: 'quiet' })), ...kids);
   }
-  private confirm(title: string, text: string, yes: string, ok: () => void, no: () => void) {
+  confirm(title: string, text: string, yes: string, ok: () => void, no: () => void) {
     this.show('sub', this.panel(title, null, h('p', {}, text), h('div', { className: 'row' }, this.btn(yes, ok, { className: 'main' }), this.btn('Cancel', no, { 'data-first': '' }))));
   }
 
@@ -178,7 +195,7 @@ export class UI {
     this.show('sub', this.panel('Settings', back, h('div', { className: 'opts' },
       h('h3', {}, 'Repairs'),
       pick('Assistance', 'assist', [['guided', 'Guided'], ['standard', 'Standard'], ['manual', 'Manual']], 'Guided limits torque and stops slips. Manual drops the labels and outlines.'),
-      pick('Hints', 'hints', yn),
+      pick('Hints', 'hints', yn), pick('Show hands', 'hands', yn),
       h('h3', {}, 'Graphics'),
       pick('Quality', 'quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]), pick('Shadows', 'shadows', yn),
       slide('Resolution scale', 'scale', 0.5, 1, 0.05, pct), slide('Field of view', 'fov', 55, 90, 1, v => `${v}°`),
@@ -189,23 +206,98 @@ export class UI {
       h('div', { className: 'row' }, this.btn('Reset to defaults', () => { Object.assign(c, DEFAULTS); push(); this.settings(back); }, { className: 'quiet' })))));
   }
 
-  serviceSheet() {
-    const close = () => this.on.overlayClosed();
-    this.show('sheet', this.panel('Orion X1 service sheet', close, h('div', { className: 'sheet' }, screwMap(),
-      h('div', {}, h('p', {}, 'Four screw lengths. They are not interchangeable: a long screw in a connector plate hole goes through the main board.'),
-        h('table', {}, ...(['cover', 'plate', 'speaker', 'port'] as const).map(k => { const s = SLOTS.filter(o => o.part === k); return h('tr', {}, h('td', {}, PARTS[k].name), h('td', { className: 'num' }, `${s.length} x`), h('td', { className: 'num' }, `${s[0].len.toFixed(1)} mm`)); })),
-        h('ul', {}, h('li', {}, 'Unplug the battery before any other connector. Plug it back in last.'), h('li', {}, 'The port flex runs up the right side to its connector beside the battery one.'), h('li', {}, 'Cover clips: middle of each side, top, and bottom left.')),
-        h('div', { className: 'row' }, this.btn('Get a fresh practice unit', () => this.confirm('Swap for a fresh unit?', 'The phone on hand and its loose parts are cleared. A new X1 goes on the intake shelf and the spare drawer is refilled.', 'Swap it', () => this.on.freshUnit(), () => this.serviceSheet())))))));
+  /** What you are carrying to eat and drink. */
+  bag(l: Life) {
+    const ids = FOOD_IDS.filter(id => l.bag[id]);
+    this.show('sheet', this.panel('Your bag', () => this.on.overlayClosed(),
+      h('p', { className: 'dim' }, `Food ${Math.round(l.food)}%, water ${Math.round(l.water)}%.`),
+      ids.length ? h('div', { className: 'slots' }, ...ids.map(id => { const f = FOODS[id]; const gain = [f.food > 0 && `food +${f.food}`, f.drink && `water ${f.drink > 0 ? '+' : ''}${f.drink}`].filter(Boolean).join(', ');
+        return h('div', { className: 'slot' }, h('b', {}, `${f.name}${l.bag[id]! > 1 ? ` x${l.bag[id]}` : ''}`), h('span', {}, gain), this.btn(f.drinkable ? 'Drink' : 'Eat', () => { this.on.eat(id); this.bag(l); }, { className: 'quiet' })); }))
+        : h('p', {}, 'Empty. The grocery down the street is open from 8 to 21. There is tap water at home.')));
   }
 
-  report(r: { boots: boolean; charge: string; issues: string[]; slips: [string, number][]; spares: number; minutes: number }) {
+  /** Self checkout. */
+  till(l: Life, total: number, pay: () => string | null, change: (id: FoodId, n: number) => void) {
+    const draw = (err = '') => {
+      const ids = FOOD_IDS.filter(id => l.basket[id]);
+      this.show('sheet', this.panel('Self checkout', () => this.on.overlayClosed(),
+        ids.length ? h('table', {}, ...ids.map(id => h('tr', {}, h('td', {}, FOODS[id].name), h('td', {}, this.btn('-', () => { change(id, -1); draw(); }, { className: 'step', ariaLabel: 'One less' }), h('span', { className: 'num qty' }, String(l.basket[id])), this.btn('+', () => { change(id, 1); draw(); }, { className: 'step', ariaLabel: 'One more' })), h('td', { className: 'num' }, euro(FOODS[id].price * l.basket[id]!))))) : h('p', {}, 'Your basket is empty.'),
+        h('p', { className: 'total' }, `Total ${euro(FOOD_IDS.reduce((a, id) => a + FOODS[id].price * (l.basket[id] ?? 0), 0))}`, h('span', { className: 'dim' }, `  You have ${euro(l.money)}`)),
+        err ? h('p', { className: 'no' }, err) : null,
+        h('div', { className: 'row' }, this.btn('Pay', () => { const e = pay(); e ? draw(e) : this.on.overlayClosed(); }, { className: 'main', disabled: !count(l.basket) }))));
+    };
+    void total; draw();
+  }
+
+  /** A customer at the counter. `asked` counts new questions for XP. */
+  talk(l: Life, j: Job, on: { asked(): void; accept(price: number): void; refuse(): void; leave(): void }) {
+    const d = DEVICES[j.model], sharp = l.skills.ask > 0, heard: [string, string][] = [], q = quotes(j), names: Record<Quote, string> = { low: 'Friendly price', fair: 'Fair price', high: 'Premium price' };
+    let line = j.text, counter = 0;
+    const draw = () => {
+      const full_ = !room(l), left = (Object.keys(QUESTIONS) as Question[]).filter(k => !heard.some(([a]) => a === k));
+      this.show('talk', h('section', { className: 'talk' },
+        h('header', {}, h('b', {}, j.who), h('span', {}, `${TRAITS[j.trait].name}, with a ${full(j.model)}`)),
+        h('p', { className: 'line' }, line),
+        ...heard.map(([k, a]) => h('p', { className: 'heard' }, h('span', {}, QUESTIONS[k as Question]), ` ${a}`)),
+        left.length && !counter ? h('div', { className: 'asks' }, ...left.map(k => this.btn(QUESTIONS[k], () => { heard.push([k, answer(j, k, sharp)]); on.asked(); draw(); }))) : null,
+        full_ ? h('p', { className: 'no' }, 'You have no room for another phone right now.') : null,
+        h('div', { className: 'row' },
+          ...(j.warranty ? [this.btn('Take it back, no charge', () => on.accept(0), { className: 'main', disabled: full_ })]
+            : counter ? [this.btn(`Agree on ${euro(counter)}`, () => on.accept(counter), { className: 'main', disabled: full_ })]
+            : (Object.keys(names) as Quote[]).map(k => this.btn(`${names[k]}, ${euro(q[k])}`, () => { const r = haggle(j, q[k]); if (r === null) on.accept(q[k]); else if (r) { counter = r; line = `That's more than I had in mind. I could do ${euro(r)}.`; draw(); } else on.leave(); }, { className: k === 'fair' ? 'main' : '', disabled: full_ }))),
+          this.btn('Turn it down', () => on.refuse()))));
+      void d;
+    };
+    draw();
+  }
+
+  /** Parts cabinet: take one part out at a time. */
+  cabinet(l: Life, take: (s: Stock) => void) {
+    const mine = l.job?.model, rows = [...l.stock].sort((a, b) => +(b.model === mine) - +(a.model === mine) || a.model.localeCompare(b.model));
+    this.show('sheet', this.panel('Parts cabinet', () => this.on.overlayClosed(),
+      l.job ? h('p', { className: 'dim' }, `On the bench: ${full(l.job.model)}. ${(['port', 'battery', 'cover', 'speaker'] as const).filter(k => inStock(l, l.job!.model, k)).length ? 'Matching parts are on top.' : 'You have no parts for it. Order some on the computer.'}`) : null,
+      rows.length ? h('div', { className: 'slots' }, ...rows.map(s => h('div', { className: `slot${s.model === mine ? ' match' : ''}` }, h('b', {}, `${full(s.model)} ${PART_NAME[s.kind].toLowerCase()}`), h('span', {}, `${s.grade}, ${s.n} left`), this.btn('Take one', () => take(s), { className: 'quiet' })))) : h('p', {}, 'Empty.')));
+  }
+
+  levelUp(ns: number[], next: () => void) {
+    const n = ns[ns.length - 1], got = ns.flatMap(unlocks);
+    this.show('sheet', this.panel(`Level ${n}`, null, h('p', {}, `You have ${ns.length} new skill point${ns.length > 1 ? 's' : ''}. Spend ${ns.length > 1 ? 'them' : 'it'} on the workshop computer, under Skills.`),
+      got.length ? h('h3', {}, 'New for you') : null, got.length ? h('ul', {}, ...got.map(t => h('li', {}, t))) : null, h('div', { className: 'row' }, this.btn('Carry on', next, { className: 'main', 'data-first': '' }))));
+  }
+
+  receipt(who: string, b: Bill, p: Paid, next: () => void) {
+    this.show('sheet', this.panel(`${who} picked up the phone`, null,
+      h('table', {}, h('tr', {}, h('td', {}, 'Repair'), h('td', { className: 'num' }, euro(b.base))), ...b.lines.map(([t, n]) => h('tr', {}, h('td', {}, t), h('td', { className: 'num ' + (n < 0 ? 'no' : 'ok') }, euro(n))))),
+      h('p', { className: 'total' }, `Paid ${euro(b.total)}`, h('span', { className: 'dim' }, `  Rated ${b.stars.toFixed(1)} out of 5`)),
+      h('p', { className: 'xp' }, h('b', {}, `+${p.xp} XP`), ` ${p.parts.map(([t, n]) => `${t} ${n}`).join(', ')}`), h('div', { className: 'row' }, this.btn('Carry on', next, { className: 'main', 'data-first': '' }))));
+  }
+
+  dayEnd(day: number, lines: Line[], money: number, fainted: string | null, next: () => void) {
+    const sum = lines.reduce((a, x) => a + x.amount, 0);
+    this.show('night', this.panel(fainted ? 'You passed out' : `End of day ${day}`, null, fainted ? h('p', {}, fainted) : null,
+      h('table', {}, ...lines.map(x => h('tr', {}, h('td', {}, x.text), h('td', { className: 'num ' + (x.amount < 0 ? 'no' : 'ok') }, euro(x.amount))))),
+      h('p', { className: 'total' }, `${sum < 0 ? 'Down' : 'Up'} ${euro(Math.abs(sum))}`, h('span', { className: 'dim' }, `  You have ${euro(money)}`)),
+      h('div', { className: 'row' }, this.btn(`Start day ${day + 1}`, next, { className: 'main', 'data-first': '' }))));
+  }
+
+  report(r: { boots: boolean; charge: string; sound: boolean; health: number | null; suspects: string[] | null; issues: string[]; slips: [string, number][]; spares: number; minutes: number }) {
     const list = (items: string[], none: string) => items.length ? h('ul', {}, ...items.map(t => h('li', {}, t))) : h('p', { className: 'ok' }, none);
     this.show('sheet', this.panel('Bench test', () => this.on.overlayClosed(), h('dl', { className: 'read' },
       h('dt', {}, 'Power'), h('dd', { className: r.boots ? 'ok' : 'no' }, r.boots ? 'Boots' : 'No response'), h('dt', {}, 'Charging'), h('dd', { className: r.charge.startsWith('Steady') ? 'ok' : 'no' }, r.charge),
+      h('dt', {}, 'Sound'), h('dd', { className: r.sound ? 'ok' : 'no' }, r.sound ? 'Clear' : r.boots ? 'Silent' : 'Can\'t test it'),
+      h('dt', {}, 'Battery health'), h('dd', { className: r.health == null || r.health < 80 ? 'no' : 'ok' }, r.health == null ? 'Can\'t read it' : `${r.health}%`),
       h('dt', {}, 'Workshop time on it'), h('dd', {}, `${Math.floor(r.minutes / 60)} h ${r.minutes % 60} min`), h('dt', {}, 'Spare screws used'), h('dd', {}, String(r.spares))),
+      r.suspects?.length ? h('h3', {}, 'Could be') : null, r.suspects?.length ? h('ul', {}, ...r.suspects.map(t => h('li', {}, t))) : null,
       h('h3', {}, 'Assembly check'), list(r.issues, 'Everything fitted, right screws, all snug.'),
       h('h3', {}, 'Slip-ups'), list(r.slips.map(([t, n]) => n > 1 ? `${t} (${n} times)` : t), 'None.')));
   }
+}
+
+const FORK = '<path d="M5 1.5v4a2 2 0 0 0 4 0v-4M7 1.5v13M12 14.5v-13c-2 1-2.6 3.4-2.6 6H12"/>', DROP = '<path d="M8 1.5c3 3.6 4.6 5.9 4.6 8a4.6 4.6 0 0 1-9.2 0c0-2.1 1.6-4.4 4.6-8Z"/>';
+function meter(name: string, icon: string) {
+  const bar = h('i'), el = h('span', { className: 'meter', role: 'img', ariaLabel: name });
+  el.innerHTML = `<svg viewBox="0 0 16 16">${icon}</svg>`; el.append(h('span', { className: 'track' }, bar));
+  return { name, el, bar };
 }
 
 function svgMark() {
@@ -215,9 +307,11 @@ function svgMark() {
 }
 
 /** Drawn from the same slot data the game uses, so it can't disagree with the phone. */
-function screwMap() {
+export function screwMap(dv: Device) {
   const d = h('div', { className: 'map' }), hue: Record<string, string> = { cover: '#c9d2d3', plate: '#7fc4be', speaker: '#d0a968', port: '#c98474' };
-  const w = BODY.w, l = BODY.l, r = (k: keyof typeof PARTS) => { const p = PARTS[k]; return `<rect x="${p.x - p.w / 2}" y="${p.z - p.l / 2}" width="${p.w}" height="${p.l}" rx="2" fill="none" stroke="${hue[k]}" stroke-width=".5" stroke-dasharray="2 1.4"/>`; };
-  d.innerHTML = `<svg viewBox="${-w / 2 - 3} ${-l / 2 - 3} ${w + 6} ${l + 6}"><rect x="${-w / 2}" y="${-l / 2}" width="${w}" height="${l}" rx="11" fill="#141a1b" stroke="#58686a" stroke-width=".7"/><rect x="-33" y="-23.5" width="52" height="68" rx="2" fill="#1c2425"/><text x="-7" y="12" text-anchor="middle" fill="#7d8c8d" font-size="5">Battery</text><path d="M22 62 L27 55 V-30" fill="none" stroke="#6b4c2a" stroke-width="3.4"/>${r('plate')}${r('speaker')}${r('port')}${SLOTS.map(s => `<circle cx="${s.x}" cy="${s.z}" r="2.1" fill="${hue[s.part]}"/><text x="${s.part === 'cover' ? s.x : s.x + (s.x > 15 ? -3.4 : 3.4)}" y="${s.part === 'cover' ? s.z + (s.z > 0 ? -3.6 : 7) : s.z + 1.6}" text-anchor="${s.part === 'cover' ? 'middle' : s.x > 15 ? 'end' : 'start'}" font-size="4.4" fill="${hue[s.part]}">${s.len.toFixed(1)}</text>`).join('')}</svg>`;
+  const { w, l, r: rad } = dv.body, r = (k: 'plate' | 'speaker' | 'port') => { const p = dv.parts[k]; return dv.kinds.includes(k) ? `<rect x="${p.x - p.w / 2}" y="${p.z - p.l / 2}" width="${p.w}" height="${p.l}" rx="2" fill="none" stroke="${hue[k]}" stroke-width=".5" stroke-dasharray="2 1.4"/>` : ''; };
+  const b = dv.parts.battery, m = dv.side, f = dv.conns.flex, p = dv.parts.port;
+  const label = (s: Device['slots'][number]) => { const cover = s.part === 'cover', right = s.x > 15 || (s.part === 'plate' && s.x > w / 2 - 16), corner = cover && Math.abs(s.z) > l / 2 - 10; return `<text x="${cover && corner ? s.x : s.x + (right ? -3.4 : 3.4)}" y="${cover && corner ? s.z + (s.z > 0 ? -3.6 : 7) : s.z + 1.6}" text-anchor="${cover && corner ? 'middle' : right ? 'end' : 'start'}" font-size="4.4" fill="${hue[s.part]}">${s.len.toFixed(1)}</text>`; };
+  d.innerHTML = `<svg viewBox="${-w / 2 - 3} ${-l / 2 - 3} ${w + 6} ${l + 6}"><rect x="${-w / 2}" y="${-l / 2}" width="${w}" height="${l}" rx="${rad}" fill="#141a1b" stroke="#58686a" stroke-width=".7"/><rect x="${b.x - b.w / 2}" y="${b.z - b.l / 2}" width="${b.w}" height="${b.l}" rx="2" fill="#1c2425"/><text x="${b.x}" y="${b.z + 2}" text-anchor="middle" fill="#8d9c9d" font-size="5">Battery${dv.glue ? ', glued' : ''}</text><path d="M${20.5 * m} ${p.z - 3} L${f.x} ${p.z - 11} V${f.z + 3}" fill="none" stroke="#7b5832" stroke-width="3.4"/>${r('plate')}${r('speaker')}${r('port')}${dv.sealed ? `<rect x="${-w / 2 + 1.6}" y="${-l / 2 + 1.6}" width="${w - 3.2}" height="${l - 3.2}" rx="${rad - 1.5}" fill="none" stroke="#d8cf9c" stroke-width="1.1" stroke-dasharray="3 1.5"/>` : ''}${dv.clips.map(c => `<circle cx="${c.x * 0.985}" cy="${c.z * 0.99}" r="1.4" fill="none" stroke="#8d9c9d" stroke-width=".6"/>`).join('')}${dv.slots.map(s => `<circle cx="${s.x}" cy="${s.z}" r="2.1" fill="${hue[s.part]}"/>${label(s)}`).join('')}</svg>`;
   return d;
 }

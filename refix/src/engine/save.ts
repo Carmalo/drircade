@@ -1,7 +1,9 @@
 // Save slots. A save is written to a new generation, read back and checked, and only then
 // does the slot pointer move. The previous generation stays as a backup.
 
-export const SCHEMA = 1;
+import { from1 } from '../sim/migrate.ts';
+
+export const SCHEMA = 2;
 
 export interface SaveMeta { slot: string; savedAt: number; day: number; minutes: number }
 interface Pointer extends SaveMeta { gen: number; prev: number | null }
@@ -14,7 +16,7 @@ export interface KV {
 }
 
 /** migrations[n] turns a version n body into version n + 1. */
-const migrations: Record<number, (old: any) => any> = {};
+const migrations: Record<number, (old: any) => any> = { 1: from1 };
 
 export function crc32(s: string) {
   let c = ~0;

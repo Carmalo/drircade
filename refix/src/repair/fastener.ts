@@ -34,6 +34,8 @@ export interface TurnInput {
   offset: number;
   /** Torque-limiting clutch from the assist setting. */
   clutch: boolean;
+  /** Extra pressure needed: shaky hands raise it, a better driver lowers it. */
+  extra?: number;
 }
 
 export function neededPressure(sc: Screw, tightening: boolean, offset: number) {
@@ -46,7 +48,7 @@ export function turnScrew(sc: Screw, slot: Slot, i: TurnInput): TurnEvent {
   if (sc.wear >= 1) return 'slip';
   const tight = i.turns > 0;
   const speed = Math.abs(i.turns) / Math.max(i.dt, 1e-3);
-  if (i.pressure < neededPressure(sc, tight, i.offset) || speed > 7) {
+  if (i.pressure < Math.min(0.97, neededPressure(sc, tight, i.offset) + (i.extra ?? 0)) || speed > 7) {
     sc.wear = Math.min(1, sc.wear + (sc.torque > 0.05 ? 0.3 : 0.1));
     return sc.wear >= 1 ? 'stripped' : 'slip';
   }
