@@ -164,7 +164,7 @@ function dress(id: string, work: boolean) {
   const c = H.cast[id], s = shape(c), wear = [...(work ? c.work : c.wear)], hidden = new Uint8Array(H.n), parts: { g: THREE.BufferGeometry; kind: string; name: string; dye: number }[] = [];
   for (const [n] of wear) if (H.items[n].hide) for (const i of arr(H.items[n].hide!)) hidden[i] = 1;
   const [head, rest] = bodyParts(s, hidden); parts.push({ g: head, kind: 'head', name: id, dye: 0 }, { g: rest, kind: 'skin', name: id, dye: 0 });
-  for (const [n, dye] of wear) { const over = wear.map(([o]) => H.under[`${n}/${o}`]).find(Boolean); parts.push({ g: itemGeometry(s, H.items[n], over ? arr(over) as Uint16Array : null, false, wear.some(([o]) => H.under[`${o}/${n}`]) ? 0.011 : 0), kind: 'cloth', name: n, dye }); }
+  for (const [n, dye] of wear) { const over = wear.map(([o]) => H.under[`${n}/${o}`]).find(Boolean); parts.push({ g: itemGeometry(s, H.items[n], over ? arr(over) as Uint16Array : null, false, wear.some(([o]) => (o === 'wool' || o === 'tucked') && H.under[`${o}/${n}`]) ? 0.011 : 0), kind: 'cloth', name: n, dye }); }
   let low = Infinity; for (const p of parts) { const a = p.g.attributes.position.array; for (let i = 1; i < a.length; i += 3) low = Math.min(low, a[i]); } s.floor = low;
   for (const n of ['eyes', 'cornea', 'teeth', 'tongue', 'lashes', c.brow]) parts.push({ g: itemGeometry(s, H.items[n], null, n !== 'eyes' && n !== 'cornea'), kind: n === c.brow ? 'brow' : n, name: n, dye: c.hairColor });
   if (c.hair) parts.push({ g: itemGeometry(s, H.items[c.hair], null, false), kind: 'hair', name: c.hair, dye: c.hairColor });

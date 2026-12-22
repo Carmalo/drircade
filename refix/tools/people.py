@@ -312,6 +312,11 @@ for t in TOPS:
         for x, y, z in tr: adj[x] |= {y, z}; adj[y] |= {x, z}; adj[z] |= {x, y}
         under[f'{inner}/{outer}'] = put(np.flatnonzero(k).astype('<u2'))
 
+for shoe in ('brogues', 'loafers', 'boots'):  # socks and shafts stay inside the trouser leg
+    for q in (True, False):
+        v = fit(shoe, ref[q]); k = covered(v, normals(v, items[shoe][5]), fit('wool', ref[q]), items['wool'][5], 1.2, .6); y = v[:, 1]; m = k if q else m & k
+    under[f'{shoe}/wool'] = put(np.flatnonzero(m & (y > y.min() + .9)).astype('<u2'))
+
 show = np.zeros(len(bodyF), bool); corner = [np.array([c[0] for c in q]) for q in bodyF]
 for c in CAST:
     for o in (OUT_[c['id']], uniform(c)):
