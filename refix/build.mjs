@@ -1,6 +1,7 @@
 // Bundles src/main.ts and the static page into ../appfiles/refix/ (what the arcade publishes).
 import { build } from 'esbuild';
-import { copyFile, mkdir, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -19,6 +20,10 @@ await build({
   sourcemap: dev ? 'inline' : false,
   legalComments: 'none',
 });
-for (const f of ['index.html', 'game.css']) await copyFile(path.join(here, 'static', f), path.join(out, f));
+await copyFile(path.join(here, 'static/game.css'), path.join(out, 'game.css'));
+// The server lets browsers keep css for a week, so each build links its files under a new address.
+let page = await readFile(path.join(here, 'static/index.html'), 'utf8');
+for (const f of ['game.css', 'game.js']) page = page.replace(`"${f}"`, `"${f}?v=${createHash('md5').update(await readFile(path.join(out, f))).digest('hex').slice(0, 8)}"`);
+await writeFile(path.join(out, 'index.html'), page);
 const { size } = await stat(path.join(out, 'game.js'));
 console.log(`built appfiles/refix (game.js ${Math.round(size / 1024)} KB${dev ? ', dev' : ''})`);
