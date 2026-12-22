@@ -39,6 +39,13 @@ Ticked means it works and was tested. Last update: 2026-12-22.
 - [x] Technicians with skill and wages, working at their own benches
 - [x] Rent, wages, end-of-day accounts
 
+## Phones
+- [x] Touch detected by itself: joystick, look, tap to use, bag and pause buttons
+- [x] Whole repair by finger on all six models, sideways and upright
+- [x] Layouts for every screen at 844x390, 667x375 and 390x780
+- [x] Smaller textures, fewer passers-by, lower resolution
+- [ ] Timed on a real phone (so far only an emulated one)
+
 ## Not started
 - [ ] Rivals, contracts, robberies and other events
 - [ ] Automation robots, free construction

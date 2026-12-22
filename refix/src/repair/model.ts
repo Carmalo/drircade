@@ -163,7 +163,10 @@ export function addSpare(s: PhoneState, kind: SpareKind, x: number, z: number, g
   if (kind === 'port') p.port = { worn: dud, torn: false, burnt: false };
   if (kind === 'battery') p.health = dud ? 71 : grade === 'original' ? 100 : 92;
   if (kind === 'speaker') p.mute = dud;
-  Object.assign(p, freeSpot(s, kind, x, z));
+  const spot = freeSpot(s, kind, x, z), old = s.parts.filter(q => q.at === 'bench' && q.kind === kind);
+  // Too far to the side to notice? Then the old one gets shoved over there instead.
+  if (Math.hypot(spot.x - x, spot.z - z) > 45 && old.length) { const o = old[old.length - 1], was = { x: o.x, z: o.z }; Object.assign(o, spot); Object.assign(p, was); }
+  else Object.assign(p, spot);
   s.parts.push(p);
   return p;
 }

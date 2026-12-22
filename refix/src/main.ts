@@ -6,7 +6,7 @@ import { Input } from './engine/input.ts';
 import { Loop } from './engine/loop.ts';
 import { Renderer } from './engine/renderer.ts';
 import { openStore, type SaveStore } from './engine/save.ts';
-import { loadSettings, storeSettings } from './engine/settings.ts';
+import { isPhone, loadSettings, storeSettings } from './engine/settings.ts';
 import { CameraRig } from './player/cameraRig.ts';
 import { Player } from './player/player.ts';
 import * as M from './repair/model.ts';
@@ -24,7 +24,8 @@ import { buildHome, buildMarket } from './world/interiors.ts';
 import { Items, onShelf, startItems, type Fixture, type Focus, type Item } from './world/items.ts';
 import { Lights } from './world/lights.ts';
 import { makeEnvironment, makeMaterials, makeTownMaterials } from './world/materials.ts';
-import { loadPeople, warm } from './world/human.ts';
+import { Touch } from './engine/touch.ts';
+import { loadPeople, travelLight, warm } from './world/human.ts';
 import { Person, Walker } from './world/person.ts';
 import type { Place, PlaceId } from './world/place.ts';
 import { buildStreet, DOORS } from './world/street.ts';
@@ -57,7 +58,7 @@ async function start() {
 
   const bench = new Workbench(view, new ToolRack(mats), rig.cam, audio, cfg, {
     say: (t, bad) => ui.say(t, bad),
-    mistake: () => { dirty = true; },
+    mistake: () => { dirty = true; if (ui.touch) navigator.vibrate?.(60); },
     changed: () => { dirty = true; renderer.dirtyShadows(); },
   });
   bench.space.position.copy(BENCH_SPOT); bench.space.scale.setScalar(0.001);
@@ -66,8 +67,10 @@ async function start() {
 
   const ui = new UI(document.getElementById('ui')!, cfg, {
     tool: id => setTool(id), pace: setPace, test: runTest, stand: () => goto('walk'), close: closeUp,
-    resume, newGame: () => { fresh(); begin(); void save('auto'); },
-    load: slot => void load(slot), save: slot => save(slot, true), quit,
+    use: () => { if (phase === 'play' && rig.view === 'walk') interact(); }, take: () => { if (phase === 'play') pickPhone(); }, drop: () => { if (phase === 'play') putDown(true); },
+    bag: openBag, pause: () => pause(), spin: d => rig.view === 'walk' ? (items.held && (items.held.yaw += d * Math.PI / 8)) : bench.rotate(d),
+    resume, newGame: () => { bigScreen(); fresh(); begin(); void save('auto'); },
+    load: slot => { bigScreen(); void load(slot); }, save: slot => save(slot, true), quit,
     eat: id => { if (!L.eat(life, id)) return; L.FOODS[id].drinkable ? audio.gulp() : audio.crunch(); dirty = true; },
     settings: s => { storeSettings(s); renderer.apply(s); audio.apply(s); bench.applySettings(s); bench.showHands = s.hands; rig.fov = s.fov; },
     info: slot => store.info(slot), click: () => { audio.unlock(); audio.click(); }, overlayClosed: () => { ui.hide(); resume(); },
@@ -268,7 +271,7 @@ async function start() {
     });
   }
   function stepCrowd(dt: number) {
-    const want = clock.minutes < 21 * 60 ? 6 : 2;
+    const want = (clock.minutes < 21 * 60 ? 6 : 2) - (isPhone() ? 2 : 0);
     while (crowd.length < want) {
       const p = PEOPLE[(crowd.length * 4 + clock.day) % PEOPLE.length], w = new Walker(p.look, (Math.random() - 0.5) * 32, (Math.random() - 0.5) * 3);
       w.speed = 0.95 + Math.random() * 0.45; street.group.add(w.person.group); crowd.push(w);
@@ -358,12 +361,22 @@ async function start() {
   }
 
   /** Free the mouse for a menu. */
-  function open() { phase = 'paused'; wantLock = false; input.unlock(); }
+  function open() { touch.clear(); phase = 'paused'; wantLock = false; input.unlock(); }
 
   function begin() { if (!life.job && items.phoneItem.where !== 'away') items.phoneItem.where = 'away'; rig.to('walk'); bench.leave(); bench.showHands = cfg.hands; ui.setView('walk'); ui.setTool(bench.tool); ui.hide(); phase = 'play'; audio.unlock(); renderer.dirtyShadows(); grabMouse(); dirty = false; }
-  function grabMouse() { if (rig.view === 'walk') { wantLock = true; void input.lock().then(ok => { if (!ok) looking = false; }); } }
+  function grabMouse() { if (ui.touch) return; if (rig.view === 'walk') { wantLock = true; void input.lock().then(ok => { if (!ok) looking = false; }); } }
+  function openBag() { if (phase !== 'play' || bench.busy || test) return; open(); ui.bag(life); }
+  function pickPhone() {
+    if (items.held || !(focus?.k === 'fixture' && focus.f.id === 'bench') || !onMat() || !M.canCarry(bench.state)) return;
+    items.phoneItem.where = 'hand'; audio.lay(); items.moved = true; dirty = true;
+  }
+  /** Phones: hide the browser bars and turn sideways, where the browser allows it. */
+  function bigScreen() {
+    if (!ui.touch || document.fullscreenElement) return;
+    try { void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => (screen.orientation as unknown as { lock?(o: string): Promise<void> }).lock?.('landscape')).catch(() => {}); } catch { /* iPhones can't, and that's fine */ }
+  }
   function resume() { ui.hide(); phase = 'play'; audio.unlock(); grabMouse(); }
-  function pause() { if (phase !== 'play') return; bench.up(); phase = 'paused'; wantLock = false; input.unlock(); ui.pause(); if (dirty) void save('auto'); }
+  function pause() { if (phase !== 'play') return; touch.clear(); bench.up(); phase = 'paused'; wantLock = false; input.unlock(); ui.pause(); if (dirty) void save('auto'); }
   function quit() { void save('auto').then(() => ui.title(true)); phase = 'title'; titleShot(); }
   function titleShot() { show('shop'); clearGuest(true); rig.to('bench'); bench.leave(); }
 
@@ -423,11 +436,16 @@ async function start() {
   const fixtures = () => here.id !== 'shop' ? here.fixtures : [...(guest && guest.state !== 'out' ? [visitor] : []), ...here.fixtures, ...(player.seated ? [] : [stool]), ...(life.gear.includes('coffee') ? [coffee] : [])];
 
   const aim = { o: new THREE.Vector3(), d: new THREE.Vector3() };
-  const takeAim = () => { aim.o.copy(rig.cam.position); rig.cam.getWorldDirection(aim.d); };
+  const takeAim = () => { aim.o.copy(rig.cam.position); if (poke) aim.d.set(poke.x / innerWidth * 2 - 1, 1 - poke.y / innerHeight * 2, 0.5).unproject(rig.cam).sub(aim.o).normalize(); else rig.cam.getWorldDirection(aim.d); };
+  /** Where a finger just tapped. Unset, the middle of the screen counts. */
+  let poke: { x: number; y: number } | null = null;
+  function tap(x: number, y: number) {
+    poke = { x, y }; lookAround(); interact(); poke = null;
+  }
 
   function lookAround() {
     takeAim();
-    if (!input.locked && !looking) { ui.setPrompt('', 'Click to look around'); focus = here.id === 'shop' && !items.held ? items.focus(aim.o, aim.d, fixtures()) : focus; return; }
+    if (!ui.touch && !input.locked && !looking) { ui.setPrompt('', 'Click to look around'); focus = here.id === 'shop' && !items.held ? items.focus(aim.o, aim.d, fixtures()) : focus; return; }
     const held = items.held;
     if (held) {
       const { p, surface } = items.dropPoint(aim.o, aim.d), mat = surface && overMat(p);
@@ -469,21 +487,36 @@ async function start() {
 
   // --- input ---
 
+  const touch = new Touch(document.getElementById('stage')!, document.getElementById('ui')!, {
+    mode: () => phase !== 'play' ? null : rig.view === 'walk' ? 'walk' : 'bench',
+    look: (dx, dy) => player.look(dx * 2.1, dy * 2.1, cfg.sensitivity, cfg.invertY),
+    tap: (x, y) => { audio.unlock(); tap(x, y); },
+    grab: (x, y) => { audio.unlock(); return !rig.moving && !test && bench.press(x, y); },
+    work: (dx, dy, x, y) => { bench.cursor.set(x, y); bench.move(dx, dy); },
+    letGo: () => bench.up(), still: () => bench.still, slide: (dx, dy) => rig.drag(dx, dy), zoom: k => rig.scale(k), tilt: (dx, dy) => rig.turn(dx, dy),
+    closeUp: (x, y) => { if (bench.busy) return; bench.cursor.set(x, y); closeUp(); },
+  });
+  input.stick = touch.stick;
+  function setTouch(on: boolean) {
+    if (on === ui.touch) return;
+    ui.setTouch(on); rig.touch = bench.finger = on; if (!on) touch.clear();
+    if (renderer.touch !== on) { renderer.touch = on; renderer.apply(cfg); }
+  }
+  input.onKind = on => setTouch(on);
+
   const overlay = () => ui.open === 'sheet' || ui.open === 'os';
   input.onKey = (code, e) => {
     if ((code === 'Escape' || (code === 'Tab' && overlay())) && ui.open) { e.preventDefault(); if (overlay()) { ui.hide(); resume(); } else if (ui.open === 'pause') resume(); return; }
     if (phase !== 'play' || e.metaKey || e.ctrlKey) return;
     audio.unlock();
-    if (code === 'Tab' || code === 'KeyI') { if (bench.busy || test) return; open(); ui.bag(life); return; }
+    if (code === 'Tab' || code === 'KeyI') { openBag(); return; }
     if (code === 'KeyP') { setPace(({ 0: 1, 1: 4, 4: 0 } as const)[clock.pace]); return; }
     if (code === 'KeyH') { cfg.hints = !cfg.hints; storeSettings(cfg); return; }
     if (rig.view === 'walk') {
       if (code === 'KeyE') interact();
       else if (code === 'KeyG') putDown(true);
       else if (code === 'KeyR') {
-        const f = focus;
-        if (items.held) { items.held.yaw += Math.PI / 8; }
-        else if (f?.k === 'fixture' && f.f.id === 'bench' && onMat() && M.canCarry(bench.state)) { items.phoneItem.where = 'hand'; audio.lay(); items.moved = true; dirty = true; }
+        if (items.held) items.held.yaw += Math.PI / 8; else pickPhone();
       } else if (code === 'Escape') pause();
       return;
     }
@@ -518,7 +551,9 @@ async function start() {
     else if (!bench.wheel(-d)) rig.zoom(d);
   };
   input.onLock = on => { if (on) looking = false; else if (wantLock && phase === 'play' && rig.view === 'walk') pause(); };
-  addEventListener('resize', () => { renderer.apply(cfg); rig.resize(); });
+  let resized = 0;
+  addEventListener('resize', () => { clearTimeout(resized); resized = window.setTimeout(() => { renderer.apply(cfg); rig.resize(); }, ui.touch ? 120 : 0); });
+  addEventListener('blur', () => touch.clear());
   document.addEventListener('visibilitychange', () => { if (document.hidden && phase === 'play') { if (dirty) void save('auto'); pause(); } });
   player.onStep = () => audio.step();
   items.onLand = () => { audio.thud(); renderer.dirtyShadows(); };
@@ -536,7 +571,7 @@ async function start() {
   let rollSound = 0;
   function step(dt: number) {
     if (phase !== 'play') { player.px = player.x; player.pz = player.z; if (talking && guest) { // keep them alive, and their face clear of the panel
-        const { w } = guest, k = Math.min(1, dt * 5), dy = Math.atan2(-(w.x - player.x), -(w.z - player.z)) - player.yaw; player.yaw += Math.atan2(Math.sin(dy), Math.cos(dy)) * k; player.pitch += (-0.2 - player.pitch) * k; w.person.look = rig.cam.position;
+        const { w } = guest, k = Math.min(1, dt * 5), dy = Math.atan2(-(w.x - player.x), -(w.z - player.z)) - player.yaw, beside = ui.touch && innerWidth > innerHeight, to = Math.atan2(Math.sin(dy), Math.cos(dy)) - (beside ? 0.42 : 0); player.yaw += to * k; player.pitch += ((beside ? -0.06 : ui.touch ? -0.42 : -0.2) - player.pitch) * k; w.person.look = rig.cam.position;
         w.person.update(dt, 0); renderer.dirtyShadows(); } return; }
     const min = clock.tick(dt);
     passTime(min); if (phase !== 'play') return;
@@ -544,7 +579,7 @@ async function start() {
     items.step(dt); tickTest(dt); if (phase !== 'play') return;
     const walking = rig.view === 'walk', low = L.shake(life);
     player.pace = 1 - low * 0.4; bench.shake = low;
-    if (player.seated && walking && (input.axis(['KeyS', 'KeyA'], ['KeyW', 'KeyD']) || input.held('KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'))) getUp();
+    if (player.seated && walking && (input.axis(['KeyS', 'KeyA'], ['KeyW', 'KeyD']) || input.held('KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown') || Math.hypot(input.stick.x, input.stick.y) > 0.3)) getUp();
     player.step(dt, walking ? input : null, here.colliders);
     if (here.id === 'shop') {
       const ox = chair.x, oz = chair.z;
@@ -554,6 +589,10 @@ async function start() {
     if (here.outdoors && clock.minutes < 19 * 60) audio.bird(dt);
     if (!walking) {
       rig.pan(input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']), input.axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']), dt);
+      if (ui.touch && bench.holding) { // dragging a part to the edge brings more bench into view
+        const { x, y } = bench.cursor, e = 56, side = (v: number, max: number) => v < e ? (v - e) / e : v > max - e ? (v - max + e) / e : 0;
+        rig.pan(side(x, innerWidth) * 0.8, side(y, innerHeight - 50) * 0.8, dt);
+      }
       if (!rig.moving && !test) bench.update(dt);
     }
     sinceSave += dt;
@@ -573,6 +612,7 @@ async function start() {
       }
       if (items.held || items.moved) { renderer.dirtyShadows(); items.moved = false; }
       ui.setHint(cfg.hints ? hint() : '');
+      if (ui.touch) ui.setPad({ held: rig.view === 'walk' && !!items.held, take: rig.view === 'walk' && !items.held && focus?.k === 'fixture' && focus.f.id === 'bench' && onMat() && M.canCarry(bench.state), spin: cfg.assist !== 'guided' ? bench.holding : false });
     }
     const m = Math.floor(clock.minutes);
     if (m !== lastMinute) {
@@ -604,16 +644,15 @@ async function start() {
 
   store = await openStore();
   fresh();
+  if (isPhone()) { travelLight(); setTouch(true); }
   loadPeople().then(() => warm(PEOPLE[0].look)).catch(() => {});
   renderer.apply(cfg); audio.apply(cfg); rig.fov = cfg.fov; bench.showHands = cfg.hands; rig.resize();
   // Title backdrop: the bench with the phone laid out on it.
   bench.load(M.newPhone([])); items.phoneItem.where = 'bench'; titleShot(); rig.update(player, 1, 10, false); dirty = false;
   const loop = new Loop(step, draw);
-  const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
   document.getElementById('boot')?.remove();
-  if (touchOnly) { document.getElementById('ui')!.innerHTML = '<div id="nope"><h1>REFIX</h1><p>This one needs a mouse and keyboard. Open it on a computer.</p></div>'; draw(1, 0); return; }
   await ui.title(!!(await store.info('auto')));
-  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { refix: { Person, THREE, L, bench, rig, chair, places, travel, show, nightfall, desktop, passTime, serve, gain, rebuild, syncStaff, layOutPhone, clearBench, takePart, PEOPLE, get guest() { return guest; }, get staff() { return staff; }, get crowd() { return crowd; }, get here() { return here; }, get life() { return life; }, player, items, clock, store, shop, loop, renderer, scene, cfg, M, ui, input, get phase() { return phase; }, save, load, goto, get dirty() { return dirty; } } });
+  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { refix: { Person, THREE, L, bench, rig, chair, places, travel, show, nightfall, desktop, passTime, serve, gain, rebuild, syncStaff, layOutPhone, clearBench, takePart, PEOPLE, get guest() { return guest; }, get staff() { return staff; }, get crowd() { return crowd; }, get here() { return here; }, get life() { return life; }, player, items, clock, store, shop, loop, renderer, scene, cfg, M, ui, input, get phase() { return phase; }, save, load, goto, touch, get dirty() { return dirty; } } });
   loop.start();
 }
 

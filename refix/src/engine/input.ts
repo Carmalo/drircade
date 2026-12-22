@@ -7,11 +7,16 @@ export class Input {
   onWheel: (dir: number) => void = () => {};
   onLock: (locked: boolean) => void = () => {};
   buttons = new Set<number>();
+  /** Walking stick on a touch screen, y down. */
+  stick = { x: 0, y: 0 };
+  /** Called with true when a finger is used, false for a real mouse or keyboard. */
+  onKind: (touch: boolean) => void = () => {};
   private el: HTMLElement;
 
   constructor(el: HTMLElement) {
     this.el = el;
     addEventListener('keydown', e => {
+      if (/^(Key|Arrow|Digit)/.test(e.code)) this.onKind(false);
       if ((e.target as HTMLElement)?.matches?.('input, select')) return;
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code) && !document.body.classList.contains('menu')) e.preventDefault();
       if (!e.repeat) this.onKey(e.code, e);
@@ -19,9 +24,10 @@ export class Input {
     });
     addEventListener('keyup', e => this.down.delete(e.code));
     addEventListener('blur', () => { this.down.clear(); for (const b of [...this.buttons]) { this.buttons.delete(b); this.onButton(b, false); } });
-    addEventListener('pointermove', e => this.onMove(e.movementX, e.movementY, e.clientX, e.clientY));
-    el.addEventListener('pointerdown', e => { this.buttons.add(e.button); this.onMove(0, 0, e.clientX, e.clientY); this.onButton(e.button, true); });
-    addEventListener('pointerup', e => { if (this.buttons.delete(e.button)) this.onButton(e.button, false); });
+    addEventListener('pointerdown', e => this.onKind(e.pointerType !== 'mouse'), { capture: true });
+    addEventListener('pointermove', e => e.pointerType === 'mouse' && this.onMove(e.movementX, e.movementY, e.clientX, e.clientY));
+    el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; this.buttons.add(e.button); this.onMove(0, 0, e.clientX, e.clientY); this.onButton(e.button, true); });
+    addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && this.buttons.delete(e.button)) this.onButton(e.button, false); });
     addEventListener('contextmenu', e => { if (!(e.target as HTMLElement)?.closest?.('a')) e.preventDefault(); });
     let acc = 0;
     el.addEventListener('wheel', e => { // trackpads send many small deltas, so count up to a notch

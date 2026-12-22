@@ -2,7 +2,8 @@ import { DEVICES, full, type Device } from '../repair/layout.ts';
 import { TOOLS, type ToolId } from '../repair/tools.ts';
 import type { Gauge } from '../repair/workbench.ts';
 import type { Settings } from '../engine/settings.ts';
-import { DEFAULTS } from '../engine/settings.ts';
+import { defaults } from '../engine/settings.ts';
+import { forFingers } from '../engine/touch.ts';
 import type { SaveMeta } from '../engine/save.ts';
 import type { Pace } from '../engine/clock.ts';
 import { answer, count, euro, FOODS, FOOD_IDS, haggle, inStock, level, levelProgress, PART_NAME, QUESTIONS, quotes, room, unlocks, type Bill, type FoodId, type Job, type Life, type Line, type Paid, type Question, type Quote, type Stock } from '../sim/life.ts';
@@ -23,6 +24,7 @@ export function h(tag: string, props: Props = {}, ...kids: Child[]): HTMLElement
 
 export interface UIHooks {
   tool(id: ToolId): void; pace(p: Pace): void; test(): void; stand(): void; close(): void;
+  use(): void; take(): void; drop(): void; bag(): void; pause(): void; spin(dir: number): void;
   resume(): void; newGame(): void; load(slot: string): void; save(slot: string): Promise<void>; quit(): void;
   eat(id: FoodId): void; settings(s: Settings): void; info(slot: string): Promise<SaveMeta | null>; click(): void; overlayClosed(): void;
 }
@@ -34,7 +36,16 @@ const CONTROLS: [string, string[][]][] = [
   ['Anywhere', [['P', 'Clock: pause, normal, fast'], ['H', 'Show or hide the hint'], ['Esc', 'Step back, then pause']]],
 ];
 
+const TOUCH_CONTROLS: [string, string[][]][] = [
+  ['On your feet', [['Left thumb', 'Walk. Push all the way to go faster'], ['Right thumb', 'Look around'], ['Tap', 'Use, pick up or talk to what you tap'], ['Big button', 'Use what is in the middle of the screen'], ['Bag', 'Eat and drink']]],
+  ['At the bench', [['Tool, then touch', 'Work on what you touch'], ['Hold a screw', 'Slide right to tighten, left to loosen. Keep holding and it keeps turning'], ['Hold a clip or plug', 'Slide up slowly to pry it'], ['Drag a part', 'Move it, let go over its place'], ['Heat gun', 'Hold on the seam, slide up or down for distance'], ['One finger on the mat', 'Slide the view'], ['Pinch', 'Zoom'], ['Two fingers together', 'Tilt the view'], ['Double tap', 'Close-up, and back']]],
+];
+
 export class UI {
+  /** Fingers instead of a mouse. */
+  touch = false;
+  private pad: HTMLElement;
+  private padUse: HTMLButtonElement; private padTake: HTMLButtonElement; private padDrop: HTMLButtonElement; private padSpin: HTMLElement;
   private hud = h('div', { id: 'hud' });
   private clock = h('span', { className: 'num' });
   private paces: HTMLButtonElement[] = [];
@@ -74,12 +85,17 @@ export class UI {
     this.dial = h('div', { id: 'dial' });
     this.dial.innerHTML = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle class="v" cx="24" cy="24" r="20" pathLength="100"/><line class="m" x1="24" y1="0.5" x2="24" y2="8"/></svg><span></span>';
     this.hud.append(h('div', { id: 'time' }, this.lv, this.cash, ...this.meters.map(m => m.el), this.clock, pace), h('div', { id: 'dot' }), this.prompt, h('div', { id: 'left' }, this.hint, this.log), this.saved, this.bar, this.cap, this.dial);
+    const pad = (cls: string, t: string, f: () => void, html = '') => { const b = h('button', { className: cls, ariaLabel: t, onclick: f }) as HTMLButtonElement; if (html) b.innerHTML = html; else b.textContent = t; return b; };
+    this.padUse = pad('use', '', on.use); this.padTake = pad('take', 'Take phone', on.take); this.padDrop = pad('drop', 'Let go', on.drop);
+    this.padSpin = h('div', { className: 'spin' }, pad('', 'Turn left', () => on.spin(1), icon('<path d="M3 8a5.5 5.5 0 1 0 2-4.2M5 1v3.2h3.2"/>')), pad('', 'Turn right', () => on.spin(-1), icon('<path d="M13 8a5.5 5.5 0 1 1-2-4.2M11 1v3.2H7.8"/>')));
+    this.pad = h('div', { id: 'pad' }, h('div', { className: 'corner' }, pad('', 'Pause', on.pause, icon('<path d="M5.5 3v10M10.5 3v10"/>')), pad('bag', 'Bag', on.bag, icon('<path d="M3 5.500h10l.8 8.500H2.200zM5.5 7V4.500a2.5 2.5 0 0 1 5 0V7"/>'))), this.padSpin, h('div', { className: 'thumb' }, this.padDrop, this.padTake, this.padUse));
+    this.hud.append(this.pad);
     root.append(this.hud, this.overlay, this.curtain);
   }
 
   private text(el: HTMLElement, key: string, v: string) { if (this.last[key] !== v) { this.last[key] = v; el.textContent = v; el.classList.toggle('on', !!v); } }
 
-  setClock(day: number, t: string, p: Pace) { this.text(this.clock, 'clock', `Day ${day}  ${t}`); const k = String(p); if (this.last.pace !== k) { this.last.pace = k; [0, 1, 4].forEach((v, i) => this.paces[i].classList.toggle('sel', v === p)); } }
+  setClock(day: number, t: string, p: Pace) { if (this.last.clock !== day + t) { this.last.clock = day + t; this.clock.replaceChildren(h('span', { className: 'day' }, `Day ${day}  `), t); } const k = String(p); if (this.last.pace !== k) { this.last.pace = k; [0, 1, 4].forEach((v, i) => this.paces[i].classList.toggle('sel', v === p)); } }
   setLife(l: Life) {
     const n = level(l), g = `${n}/${Math.round(levelProgress(l) * 100)}`;
     if (this.last.lv !== g) { this.last.lv = g; this.lv.querySelector('b')!.textContent = `Lv ${n}`; this.lv.querySelector('i')!.style.width = `${levelProgress(l) * 100}%`; this.lv.title = `Level ${n}`; }
@@ -91,30 +107,45 @@ export class UI {
   setView(v: 'walk' | 'bench' | 'close' | 'title') { document.body.dataset.view = v; }
   setTools(heat: boolean) { this.tools.get('heat')!.style.display = heat ? '' : 'none'; }
   setTool(id: ToolId) { for (const [k, b] of this.tools) b.classList.toggle('sel', k === id); this.text(this.use, 'use', TOOLS.find(t => t.id === id)!.use); }
-  setHint(t: string) { this.text(this.hint, 'hint', t); }
+  setHint(t: string) {
+    this.text(this.hint, 'hint', this.touch ? forFingers(t) : t);
+    // The advice names the tool it wants; mark it on a phone, where the bar is easy to lose
+    const want = this.touch ? TOOLS.find(q => t.startsWith(`${q.name}:`))?.id ?? '' : '';
+    if (this.last.want !== want) { this.last.want = want; for (const [k, b] of this.tools) b.classList.toggle('want', k === want); }
+  }
+  setTouch(on: boolean) { this.touch = on; document.body.classList.toggle('touch', on); }
+  /** Which thumb buttons make sense right now. */
+  setPad(s: { held: boolean; take: boolean; spin: boolean }) {
+    const k = `${+s.held}${+s.take}${+s.spin}`; if (this.last.pad === k) return; this.last.pad = k;
+    this.padDrop.hidden = !s.held; this.padTake.hidden = !s.take; this.padSpin.hidden = !s.spin;
+  }
   setPrompt(key: string, t: string) {
+    if (this.touch) t = forFingers(t);
     if (this.last.prompt === key + t) return;
+    this.padUse.textContent = t; this.padUse.hidden = !key || !t;
     this.last.prompt = key + t; this.prompt.replaceChildren(...(t ? [...(key ? [h('kbd', {}, key)] : []), t] : [])); this.prompt.classList.toggle('on', !!t);
   }
   cursor(x: number, y: number, caption: string, g: Gauge | null) {
-    this.text(this.cap, 'cap', g ? '' : caption);
+    this.text(this.cap, 'cap', g ? '' : this.touch ? forFingers(caption) : caption);
     const flip = x > innerWidth - 300 ? -1 : 1;
     this.cap.style.transform = `translate(${x + 18 * flip}px, ${y + 22}px)${flip < 0 ? ' translateX(-100%)' : ''}`;
     this.dial.classList.toggle('on', !!g);
     if (!g) return;
     this.dial.dataset.tone = g.tone;
-    this.dial.style.transform = `translate(${x - 74}px, ${y - 74}px)`;
+    // Above the finger on a touch screen, or it would be hidden under it
+    this.dial.style.transform = this.touch ? `translate(${Math.max(4, Math.min(innerWidth - 60, x - 28))}px, ${y > 170 ? y - 150 : y + 56}px)` : `translate(${x - 74}px, ${y - 74}px)`;
     this.dial.querySelector('.v')!.setAttribute('stroke-dasharray', `${Math.max(0, Math.min(1, g.value)) * 100} 100`);
     const m = this.dial.querySelector('.m') as SVGElement;
     m.style.display = g.mark == null ? 'none' : ''; if (g.mark != null) m.setAttribute('transform', `rotate(${g.mark * 360} 24 24)`);
     this.dial.lastElementChild!.textContent = g.text;
   }
   say(t: string, bad = false) {
+    if (this.touch) t = forFingers(t);
     const first = this.log.lastElementChild;
     if (first?.textContent === t) first.remove();
     const e = h('p', { className: bad ? 'bad' : '' }, t);
     this.log.append(e);
-    while (this.log.children.length > 3) this.log.firstElementChild!.remove();
+    while (this.log.children.length > (this.touch ? 2 : 3)) this.log.firstElementChild!.remove();
     setTimeout(() => e.classList.add('gone'), 5200); setTimeout(() => e.remove(), 5600);
   }
   flashSaved(t: string) { this.saved.textContent = t; this.saved.classList.add('on'); setTimeout(() => this.saved.classList.remove('on'), 1600); }
@@ -143,7 +174,7 @@ export class UI {
         this.btn('Load', () => void this.slots('load', () => this.title(canContinue))),
         this.btn('Settings', () => this.settings(() => this.title(canContinue))),
         this.btn('Controls', () => this.controls(() => this.title(canContinue)))),
-      h('p', { className: 'foot' }, 'Early build. Mouse and keyboard, best with sound on.')));
+      h('p', { className: 'foot' }, this.touch ? 'Early build. Best with the phone sideways and the sound on.' : 'Early build. Mouse and keyboard, best with sound on.')));
   }
 
   pause() {
@@ -176,7 +207,7 @@ export class UI {
   }
 
   private controls(back: () => void) {
-    this.show('sub', this.panel('Controls', back, h('div', { className: 'keys' }, ...CONTROLS.map(([t, rows]) =>
+    this.show('sub', this.panel('Controls', back, h('div', { className: 'keys' }, ...(this.touch ? TOUCH_CONTROLS : CONTROLS).map(([t, rows]) =>
       h('div', {}, h('h3', {}, t), h('dl', {}, ...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])))))));
   }
 
@@ -199,11 +230,11 @@ export class UI {
       h('h3', {}, 'Graphics'),
       pick('Quality', 'quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]), pick('Shadows', 'shadows', yn),
       slide('Resolution scale', 'scale', 0.5, 1, 0.05, pct), slide('Field of view', 'fov', 55, 90, 1, v => `${v}°`),
-      h('h3', {}, 'Mouse'),
+      h('h3', {}, this.touch ? 'Looking around' : 'Mouse'),
       slide('Sensitivity', 'sensitivity', 0.3, 2.5, 0.1, v => v.toFixed(1)), pick('Invert look', 'invertY', yn), pick('Head movement', 'headBob', yn),
       h('h3', {}, 'Sound'),
       slide('Master', 'master', 0, 1, 0.05, pct), slide('Tools and room', 'effects', 0, 1, 0.05, pct), slide('Ambience', 'ambience', 0, 1, 0.05, pct), slide('Interface', 'ui', 0, 1, 0.05, pct),
-      h('div', { className: 'row' }, this.btn('Reset to defaults', () => { Object.assign(c, DEFAULTS); push(); this.settings(back); }, { className: 'quiet' })))));
+      h('div', { className: 'row' }, this.btn('Reset to defaults', () => { Object.assign(c, defaults()); push(); this.settings(back); }, { className: 'quiet' })))));
   }
 
   /** What you are carrying to eat and drink. */
@@ -293,6 +324,7 @@ export class UI {
   }
 }
 
+const icon = (d: string) => `<svg viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`;
 const FORK = '<path d="M5 1.5v4a2 2 0 0 0 4 0v-4M7 1.5v13M12 14.5v-13c-2 1-2.6 3.4-2.6 6H12"/>', DROP = '<path d="M8 1.5c3 3.6 4.6 5.9 4.6 8a4.6 4.6 0 0 1-9.2 0c0-2.1 1.6-4.4 4.6-8Z"/>';
 function meter(name: string, icon: string) {
   const bar = h('i'), el = h('span', { className: 'meter', role: 'img', ariaLabel: name });

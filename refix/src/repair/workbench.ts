@@ -36,6 +36,8 @@ export interface BenchEvents {
 
 const SNAP_MM = 9, SNAP_YAW = 0.22, YAW_STEP = Math.PI / 36;
 
+const guided0 = (s: Settings) => s.assist === 'guided';
+
 export class Workbench {
   state: M.PhoneState = M.newPhone();
   tool: ToolId = 'hand';
@@ -63,6 +65,8 @@ export class Workbench {
   /** How much faster you can pry before something snaps. */
   touchy = 1;
   showHands = true;
+  /** Working with a finger: bigger targets, and the bit centres itself. */
+  finger = false;
   /** Heat gun nozzle distance, mm. */
   private reach = 32;
 
@@ -129,7 +133,7 @@ export class Workbench {
     let best: Target | null = null, bd = Infinity;
     for (const t of list) {
       const p = this.screen(t.x, t.y, t.z), d = Math.hypot(p.x - this.cursor.x, p.y - this.cursor.y);
-      const reach = Math.max(t.r * this.pxPerMm(t.x, t.y, t.z), 12);
+      const reach = Math.max(t.r * this.pxPerMm(t.x, t.y, t.z), this.finger ? 24 : 12);
       if (d < reach && d < bd) { bd = d; best = t; }
     }
     return best;
@@ -184,6 +188,17 @@ export class Workbench {
 
   // --- pointer ---
 
+  /** Holding something that a quick tap leaves as it was. */
+  get still() { const a = this.act; return a?.k === 'lever' || (a?.k === 'turn' && a.sc.torque > 0); }
+
+  /** A finger has no hover, so look again where it landed. True if there is something to do there. */
+  press(x: number, y: number) {
+    if (this.act) return false;
+    this.cursor.set(x, y); this.hover = this.find();
+    if (!this.hover) return false;
+    this.down(); return true;
+  }
+
   down() {
     const t = this.hover, s = this.state;
     if (this.act || !t) return;
@@ -228,7 +243,7 @@ export class Workbench {
         this.act = { k: 'lever', t, at: 0, pull: 0, speed: 0 };
       } else {
         const p = this.onPlane(t.y);
-        this.act = { k: 'press', t, at: 0, off: Math.hypot(p.x - t.x, p.z - t.z) / 5 };
+        this.act = { k: 'press', t, at: 0, off: this.finger ? 0 : Math.hypot(p.x - t.x, p.z - t.z) / 5 };
       }
     } else if (t.k === 'part') this.grab(t.p);
   }
@@ -236,7 +251,8 @@ export class Workbench {
   private startTurn(sc: Screw, slot: Slot, t: { x: number; y: number; z: number }) {
     const p = this.screen(t.x, t.y, t.z), px = Math.hypot(p.x - this.cursor.x, p.y - this.cursor.y);
     const off = Math.min(1, px / Math.max(12, 2.2 * this.pxPerMm(t.x, t.y, t.z)));
-    this.act = { k: 'turn', sc, slot, off: this.set.assist === 'guided' ? 0 : off, press: 0, drag: 0, turned: 0, cool: 0, done: false };
+    this.lean = 0;
+    this.act = { k: 'turn', sc, slot, off: this.set.assist === 'guided' || this.finger ? 0 : off, press: 0, drag: 0, turned: 0, cool: 0, done: false };
   }
 
   private grab(p: M.Part) {
@@ -261,9 +277,13 @@ export class Workbench {
   move(dx: number, dy: number) {
     const a = this.act;
     if (!a) return;
-    if (a.k === 'turn') a.drag += dx / 95;
+    if (a.k === 'turn') { if (this.finger) this.lean += dx; else a.drag += dx / 95; }
+    else if (a.k === 'heat') { if (this.finger) this.reach = Math.max(12, Math.min(60, this.reach - dy * 0.25)); }
     else if (a.k === 'lever') a.pull += (Math.abs(dx) + Math.abs(dy)) * 0.5 + Math.max(0, -dy) * 0.5;
   }
+
+  /** How far the finger has slid off the screw, px. Holding it there keeps the driver turning. */
+  private lean = 0;
 
   /** Returns true if the wheel was used by a tool, so the camera leaves it alone. */
   wheel(dir: number) {
@@ -382,6 +402,12 @@ export class Workbench {
 
   private tickTurn(a: Extract<Action, { k: 'turn' }>, dt: number) {
     a.press = Math.min(1, a.press + dt / 0.45);
+    if (this.finger) {
+      const way = Math.sign(this.lean), k = Math.max(0, Math.min(1, (Math.abs(this.lean) - 12) / 60));
+      if (a.press < Math.min(0.97, neededPressure(a.sc, way > 0, a.off) + 0.02 + (guided0(this.set) ? 0 : this.shake * 0.4 - this.grip))) return;
+      // Slows down as the screw seats, so there is time to feel it and stop
+      a.drag = way * k * dt * (way > 0 && a.sc.torque > 0 ? 0.34 : 1.9);
+    }
     a.cool -= dt;
     const guided = this.set.assist === 'guided';
     let n = Math.max(-0.1, Math.min(0.1, a.drag));

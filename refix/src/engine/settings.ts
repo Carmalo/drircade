@@ -22,8 +22,13 @@ export const DEFAULTS: Settings = {
 
 const KEY = 'refix:settings';
 
+/** Phones start on Low and with a steady hand. */
+export const PHONE: Partial<Settings> = { quality: 'low', assist: 'guided', headBob: false };
+export const isPhone = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+export const defaults = (): Settings => ({ ...DEFAULTS, ...(isPhone() ? PHONE : {}) });
+
 export function loadSettings(): Settings {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...DEFAULTS }; }
+  try { return { ...defaults(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return defaults(); }
 }
 export function storeSettings(s: Settings) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage blocked, keep them for this visit */ }

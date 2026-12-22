@@ -40,6 +40,8 @@ export class Desktop {
       h('div', { className: 'top' }, h('b', {}, 'Fieldnote'), h('span', {}, `Day ${t.day}, ${t.text}`), h('span', { className: 'num' }, `Level ${L.level(l)}`), h('span', { className: 'num cashline' }, L.euro(l.money)), this.ui.btn('Close', () => this.ui.closeOverlay(), { className: 'off' })),
       h('div', { className: 'rail' }, ...APPS.map(([id, name]) => this.ui.btn(id === 'skills' && l.points ? `${name} (${l.points})` : name, () => this.go(id), { className: id === this.app ? 'sel' : '' }))), app));
     if (same) app.scrollTop = keep;
+    const sel = document.querySelector<HTMLElement>('.rail .sel'), rail = sel?.parentElement;
+    if (sel && rail) rail.scrollLeft = sel.offsetLeft - rail.offsetLeft - (rail.clientWidth - sel.offsetWidth) / 2;
   }
 
   private jobs(l: L.Life, day: number) {

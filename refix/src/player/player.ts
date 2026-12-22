@@ -26,7 +26,11 @@ export class Player {
     this.px = this.x; this.pz = this.z;
     let f = 0, r = 0;
     if (input) { f = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']); r = input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']); }
-    const len = Math.hypot(f, r) || 1, v = input?.held('ShiftLeft', 'ShiftRight') ? BRISK : WALK, seat = this.seated ? 1.16 : EYE;
+    let len = Math.hypot(f, r) || 1, v = input?.held('ShiftLeft', 'ShiftRight') ? BRISK : WALK;
+    const push = input ? Math.hypot(input.stick.x, input.stick.y) : 0;
+    // The stick is gradual, and pushing it all the way walks faster
+    if (push > 0) { f = -input!.stick.y; r = input!.stick.x; len = push; v = push > 0.93 ? BRISK : WALK * Math.min(1, push * 1.25); }
+    const seat = this.seated ? 1.16 : EYE;
     this.eye += (seat - this.eye) * Math.min(1, dt * 7);
     if (this.seated) { this.vx = this.vz = this.bob = 0; return; }
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);

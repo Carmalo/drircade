@@ -103,18 +103,29 @@ function itemGeometry(s: Shape, it: Item, drop: Uint16Array | null, face: boolea
 // ------------------------------------------------------------------ materials
 const loader = new THREE.TextureLoader();
 const texCache = new Map<string, { t: Promise<THREE.Texture>; used: number; at: number }>();
-let clock = 0, sharp = 8;
+let clock = 0, sharp = 8, lite = false;
+/** Phones have little memory: quarter-size pictures, and fewer kept around. */
+export const travelLight = () => { lite = true; sharp = 4; };
+async function picture(url: string): Promise<THREE.Texture> {
+  if (lite) try {
+    const r = await fetch(url); if (!r.ok) throw new Error(String(r.status));
+    const blob = await r.blob(), full = await createImageBitmap(blob), w = full.width >> 1, h = full.height >> 1; full.close();
+    const b = await createImageBitmap(blob, { resizeWidth: Math.max(64, w), resizeHeight: Math.max(64, h), resizeQuality: 'high', premultiplyAlpha: 'none', imageOrientation: 'flipY', colorSpaceConversion: 'none' });
+    const t = new THREE.Texture(b as unknown as HTMLImageElement); t.flipY = false; t.needsUpdate = true; t.addEventListener('dispose', () => b.close()); return t;
+  } catch { /* older Safari: fall through to the plain way */ }
+  return loader.loadAsync(url);
+}
 export const setSharpness = (n: number) => { sharp = Math.min(8, n); };
 function texture(name: string, data = false) {
   let e = texCache.get(name);
-  if (!e) { e = { used: 0, at: 0, t: loader.loadAsync(`${BASE}${name}.webp`).then(t => { t.colorSpace = data ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = sharp; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }) }; texCache.set(name, e); }
+  if (!e) { e = { used: 0, at: 0, t: picture(`${BASE}${name}.webp`).then(t => { t.colorSpace = data ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = sharp; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }) }; texCache.set(name, e); }
   e.used++; e.at = ++clock; return e.t;
 }
 /** Pictures nobody is wearing stay around for a while, then make room. */
 function letGo(names: string[]) {
   for (const n of names) { const e = texCache.get(n); if (e) e.used--; }
   const idle = [...texCache].filter(([, e]) => e.used <= 0).sort((a, b) => a[1].at - b[1].at);
-  for (const [n, e] of idle.slice(0, Math.max(0, idle.length - 24))) { texCache.delete(n); void e.t.then(t => t.dispose()); }
+  for (const [n, e] of idle.slice(0, Math.max(0, idle.length - (lite ? 6 : 24)))) { texCache.delete(n); void e.t.then(t => t.dispose()); }
 }
 
 /** The ceiling tube is a single point to the renderer, so a head right under it burns out. Ease that off. */

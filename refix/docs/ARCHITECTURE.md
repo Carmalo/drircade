@@ -36,6 +36,7 @@ To play locally: `python3 -m http.server` in `appfiles/`, then open `http://loca
 
 - **Rules are separate from rendering.** `model.ts` and `fastener.ts` never import Three.js, so a whole repair can be tested in Node. `life.ts` is the same for the business, so ten days of trading run in milliseconds. A new phone is one entry in `DEVICES`.
 - **Units.** The world is in metres. Phone and bench space are in millimetres under a 0.001 scale group, with the origin at the phone's spot on the mat.
+- **Touch.** `engine/touch.ts` turns fingers into the same calls the mouse makes. `setTouch()` in `main.ts` switches HUD, camera and render caps, and it follows whichever input was used last. Sliding off a held screw works like a joystick, so nobody runs out of screen. A double tap only zooms when the first tap changed nothing (`Workbench.still`).
 - **Fixed step.** Simulation runs at 60 Hz. The player is interpolated when drawing.
 - **Collision** is an upright capsule against axis-aligned boxes. Dropped items fall onto the box below them. No physics engine.
 - **Static geometry is merged** into one mesh per material. Shadow maps redraw only when something moved, but every frame at the bench, because the tool does.

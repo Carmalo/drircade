@@ -9,7 +9,11 @@ const PRESET = {
   high: { ratio: 1, cap: 2, shadow: 4096, effects: true, samples: 4 },
 };
 
+/** Phone screens pack three times the pixels, so the same settings aim for fewer of them. */
+const TOUCH_CAP = { low: 1.6, medium: 1.9, high: 2.2 };
+
 export class Renderer {
+  touch = false;
   readonly gl: THREE.WebGLRenderer;
   private lights: THREE.Light[] = [];
   private post: Post | null = null;
@@ -35,7 +39,7 @@ export class Renderer {
     if (this.last && (this.last.quality !== s.quality || this.last.scale !== s.scale || this.last.shadows !== s.shadows)) this.pacer.reset();
     this.last = { ...s };
     const p = PRESET[s.quality], gl = this.gl, ease = EASE[this.pacer.level];
-    gl.setPixelRatio(Math.min(devicePixelRatio * p.ratio, p.cap) * s.scale * ease.scale);
+    gl.setPixelRatio((this.touch ? Math.min(devicePixelRatio, TOUCH_CAP[s.quality]) : Math.min(devicePixelRatio * p.ratio, p.cap)) * s.scale * ease.scale);
     gl.setSize(innerWidth, innerHeight);
     gl.shadowMap.enabled = s.shadows;
     for (const l of this.lights) {
@@ -45,7 +49,7 @@ export class Renderer {
     }
     this.post?.dispose(); this.aoFor = '';
     const size = gl.getDrawingBufferSize(new THREE.Vector2());
-    this.post = new Post(gl, this.scene, this.cam, size.x, size.y, p.samples, p.effects && ease.effects);
+    this.post = new Post(gl, this.scene, this.cam, size.x, size.y, this.touch ? 4 : p.samples, p.effects && ease.effects);
     this.dirtyShadows();
   }
 
