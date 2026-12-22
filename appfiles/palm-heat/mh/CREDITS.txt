@@ -1,0 +1,11 @@
+Palm Heat characters
+
+Bodies, body shapes, skin textures, eyes, eyebrows, hair, clothes and shoes come from
+MakeHuman (http://www.makehumancommunity.org), released under CC0 1.0 (public domain)
+by Data Collection AB, Joel Palmius and Jonas Hauquier. Some hairstyles and outfits come
+from the MakeHuman community asset packs, also CC0 1.0, by Margaret Toigo, culturalibre
+and RehmanPolanski. https://creativecommons.org/publicdomain/zero/1.0/
+
+They were re-fitted, rigged to Palm Heat's skeleton, simplified and packed into
+mh.bin / mh.json and a texture atlas for the game. Caps, bucket hats, helmets, shades,
+phones and backpacks are Palm Heat's own.
