@@ -5,6 +5,9 @@ import type { Materials } from './materials.ts';
 import { canvasTexture } from './textures.ts';
 import { BENCH_SPOT, ROOM } from './workshop.ts';
 
+/** The intake shelf, where finished work goes back. */
+export const onShelf = (i: Item) => i.where === 'world' && Math.abs(i.x + 0.35) < 0.36 && i.z > ROOM.z - 0.4 && Math.abs(i.y - 1.0125) < 0.05;
+
 export type ItemKind = 'phone' | 'bag' | 'mug' | 'box';
 export interface Item { id: string; kind: ItemKind; where: 'world' | 'hand' | 'bench'; x: number; y: number; z: number; yaw: number }
 const SPEC: Record<ItemKind, { name: string; w: number; h: number; d: number }> = {
@@ -43,7 +46,10 @@ export class Items {
     for (const o of this.mesh.values()) o.removeFromParent();
     this.mesh.clear(); this.fall.clear();
     this.list = list;
-    for (const i of list) this.build(i);
+    for (const i of list) {
+      if (this.buried(i)) { const home = startItems().find(q => q.kind === i.kind) ?? startItems()[0]; Object.assign(i, { x: home.x, y: home.y, z: home.z }); }
+      this.build(i);
+    }
     this.place();
   }
   private build(i: Item) {
@@ -68,6 +74,21 @@ export class Items {
       put(new THREE.BoxGeometry(s.w, 0.004, s.d), new THREE.MeshStandardMaterial({ map: t, metalness: 0.55, roughness: 0.35 }), 0, 0.002);
     }
     return g;
+  }
+
+  /** Stuck inside a cabinet or bench, where it can't be seen or reached. */
+  private buried(i: Item) {
+    const y = i.y + SPEC[i.kind].h / 2;
+    return i.where === 'world' && this.boxes.some(b => i.x > b.x0 && i.x < b.x1 && i.z > b.z0 && i.z < b.z1 && y > b.y0 && y < b.y1);
+  }
+  /** Plain words for where something was left. */
+  whereIs(i: Item) {
+    if (onShelf(i)) return 'on the intake shelf by the door';
+    if (i.y < 0.1) return 'on the floor';
+    if (i.x < -1.5 && i.z < 0.3) return 'on the computer desk';
+    if (i.x < -1.8) return 'on the storage shelves';
+    if (i.x > 1.7) return 'on the parts cabinet';
+    return i.z < -1.1 ? 'on the workbench, but not on the green mat' : 'on the chair';
   }
 
   hitbox(i: Item): Box {
@@ -95,7 +116,16 @@ export class Items {
     const p = o.clone().addScaledVector(d, up ? t : Math.max(0.15, Math.min(0.6, t - 0.22)));
     return { p, surface: up };
   }
-  drop(i: Item, at: THREE.Vector3) {
+  drop(i: Item, at: THREE.Vector3, from: THREE.Vector3) {
+    // Never let go of something on the far side of a cabinet door.
+    const dir = at.clone().sub(from).setY(0), far = dir.length();
+    if (far > 1e-4) {
+      dir.divideScalar(far);
+      const o = { x: from.x, y: at.y + 0.02, z: from.z };
+      let t = far;
+      for (const b of this.boxes) { const h = rayBox(o, dir, b); if (!h.up && h.t < t) t = Math.max(0, h.t - 0.03); }
+      if (t < far) { at.x = from.x + dir.x * t; at.z = from.z + dir.z * t; }
+    }
     Object.assign(i, { where: 'world', x: at.x, y: Math.max(0, at.y), z: at.z });
     const h = SPEC[i.kind], r = Math.max(h.w, h.d) / 2;
     i.x = Math.max(-ROOM.x + r, Math.min(ROOM.x - r, i.x)); i.z = Math.max(-ROOM.z + r, Math.min(ROOM.z - r, i.z));

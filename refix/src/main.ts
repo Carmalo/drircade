@@ -14,13 +14,13 @@ import { PhoneView } from './repair/phoneView.ts';
 import { ToolRack, TOOLS, type ToolId } from './repair/tools.ts';
 import { Workbench } from './repair/workbench.ts';
 import { UI } from './ui/ui.ts';
-import { Items, startItems, type Fixture, type Focus, type Item } from './world/items.ts';
+import { Items, onShelf, startItems, type Fixture, type Focus, type Item } from './world/items.ts';
 import { makeEnvironment, makeMaterials } from './world/materials.ts';
 import { BENCH_SPOT, buildWorkshop, ROOM } from './world/workshop.ts';
 
 interface SaveData {
   phone: M.PhoneState; items: Item[]; player: { x: number; z: number; yaw: number; pitch: number };
-  clock: { day: number; minutes: number }; stock: number; lamp: boolean; tube: boolean; started: number;
+  clock: { day: number; minutes: number }; stock: number; lamp: boolean; tube: boolean; started: number; passed?: boolean;
 }
 
 async function start() {
@@ -37,7 +37,7 @@ async function start() {
   scene.add(shop.group, items.root);
 
   let phase: 'title' | 'play' | 'paused' = 'title';
-  let stock = 3, lampOn = true, tubeOn = true, started = 480, dirty = false, sinceSave = 0, focus: Focus = null, looking = false, wantLock = false;
+  let stock = 3, lampOn = true, tubeOn = true, started = 480, dirty = false, passed = false, sinceSave = 0, focus: Focus = null, looking = false, wantLock = false;
   let test: { t: number; r: M.Reading } | null = null;
   let store: SaveStore;
 
@@ -59,7 +59,12 @@ async function start() {
 
   // --- state ---
 
+  /** Charges, closed up, and the bench test has shown it. */
+  const works = () => M.testPhone(bench.state).charge === 'steady' && !M.isOpen(bench.state);
+  const finished = () => passed && works();
+
   function newUnit() {
+    passed = false;
     bench.load(M.newPhone());
     const keep = items.list.filter(i => i.kind === 'mug' || i.kind === 'box');
     items.load([startItems()[0], ...keep]);
@@ -75,7 +80,7 @@ async function start() {
   function snapshot(): SaveData {
     return {
       phone: M.settle(bench.state), items: items.list.map(i => i.where === 'hand' ? { ...i, where: 'world', x: player.x, y: 0, z: player.z } : { ...i }),
-      player: { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch }, clock: { day: clock.day, minutes: clock.minutes }, stock, lamp: lampOn, tube: tubeOn, started,
+      player: { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch }, clock: { day: clock.day, minutes: clock.minutes }, stock, lamp: lampOn, tube: tubeOn, started, passed,
     };
   }
   async function save(slot: string, loud = false) {
@@ -88,7 +93,7 @@ async function start() {
     if (!r) { ui.say('That save can\'t be read.', true); return; }
     const d = r.data as SaveData;
     Object.assign(player, d.player, { px: d.player.x, pz: d.player.z }); Object.assign(clock, d.clock);
-    bench.load(d.phone); items.load(d.items); stock = d.stock; started = d.started; shop.setStock(stock); lights(d.lamp, d.tube);
+    bench.load(d.phone); items.load(d.items); stock = d.stock; started = d.started; passed = d.passed ?? works(); shop.setStock(stock); lights(d.lamp, d.tube);
     begin();
     if (r.fromBackup) ui.say('The latest save was damaged, so this is the one before it.', true);
   }
@@ -128,6 +133,7 @@ async function start() {
     test = null; shop.setCable(false); shop.setMeter('--', '--'); renderer.dirtyShadows(); audio.chime(r.charge === 'steady');
     const s = bench.state, n = new Map<string, number>();
     for (const m of s.mistakes) n.set(M.MISTAKES[m], (n.get(M.MISTAKES[m]) ?? 0) + 1);
+    passed = works(); dirty = true;
     phase = 'paused';
     ui.report({ boots: r.boots, charge: { steady: 'Steady, 5.0 V at 1.85 A', unstable: 'Drops in and out, never above 0.45 A', none: 'No current drawn' }[r.charge], issues: M.assemblyIssues(s), slips: [...n], spares: s.sparesUsed, minutes: Math.floor(clock.day * 1440 + clock.minutes - started) });
   }
@@ -173,7 +179,8 @@ async function start() {
       if (i.kind === 'phone') { i.where = 'bench'; i.yaw = 0; done(); return; }
       if (i.kind === 'bag' && onMat()) { items.remove(i); M.addPort(bench.state, -112, 24 + (bench.state.parts.length - 4) * 26); bench.refresh(); ui.say('New port assembly is on the mat, left of the phone.'); done(); return; }
     }
-    items.drop(i, p); dirty = true;
+    items.drop(i, p, aim.o); dirty = true;
+    if (i.kind === 'phone' && finished() && onShelf(i)) { audio.chime(true); ui.say('Orion X1 repaired and back on the shelf. Nice work.'); }
     function done() { audio.lay(); dirty = true; items.moved = true; }
   }
 
@@ -182,7 +189,7 @@ async function start() {
     if (!focus) return;
     if (focus.k === 'item') { focus.item.where = 'hand'; focus.item.yaw = 0; audio.lay(); items.moved = true; return; }
     switch (focus.f.id) {
-      case 'bench': if (onMat()) goto('bench'); else ui.say('Bring the phone over from the intake shelf by the door.'); break;
+      case 'bench': if (onMat()) goto('bench'); else ui.say(`The phone is ${items.whereIs(items.phoneItem)}.`); break;
       case 'lamp': lights(!lampOn, tubeOn); audio.toggle(); renderer.dirtyShadows(); break;
       case 'switch': lights(lampOn, !tubeOn); audio.toggle(); renderer.dirtyShadows(); break;
       case 'computer': phase = 'paused'; wantLock = false; input.unlock(); audio.click(); ui.serviceSheet(); break;
@@ -279,9 +286,14 @@ async function start() {
     renderer.render(scene, rig.cam);
   }
   function hint() {
-    if (items.held?.kind === 'phone') return 'Take it to the green mat on the workbench.';
+    if (items.held?.kind === 'phone') return finished() ? 'Fixed. Put it back on the intake shelf by the door.' : 'Take it to the green mat on the workbench.';
     if (items.held?.kind === 'bag') return 'Open it on the bench mat, next to the phone.';
-    if (!onMat()) return 'There\'s an Orion X1 on the intake shelf by the door. It charges on and off.';
+    const phone = items.phoneItem;
+    if (finished()) {
+      if (onMat()) return rig.view === 'walk' ? 'It works. Look at the bench, press R to pick the phone up and take it back to the intake shelf.' : 'It works. Stand up and take the phone back to the intake shelf.';
+      return onShelf(phone) ? 'That one is done. For another, get a fresh practice unit from the computer.' : `The finished Orion X1 is ${items.whereIs(phone)}. Take it back to the intake shelf by the door.`;
+    }
+    if (!onMat()) return onShelf(phone) ? 'There\'s an Orion X1 on the intake shelf by the door. It charges on and off.' : `The Orion X1 is ${items.whereIs(phone)}. Take it to the green mat on the workbench.`;
     const next = M.nextHint(bench.state);
     return rig.view === 'walk' ? 'Sit down at the bench to work on the phone.' : next;
   }
