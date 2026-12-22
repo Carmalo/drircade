@@ -221,3 +221,12 @@ test('the picture eases down only when that helps', () => {
   assert.equal(run([33.3, 33.3, 33.3, 33.3]), 0, 'a browser held at 30 fps keeps full quality');
   const p = new Pacer(); for (let i = 0; i < 500; i++) p.feed(500); assert.equal(p.level, 0, 'a hidden tab is ignored');
 });
+
+test('being broke is never the end', () => {
+  const l = L.newLife(); l.money = -63; l.food = 1;
+  L.endDay(l, 1, true, half); assert.equal(l.money, -75); // rent, but no clinic bill
+  assert.equal(L.borrow(l, 2), 125); assert.equal(l.money, 50); assert.equal(L.borrow(l, 2), 0);
+  assert.equal(L.orderParts(l, 2, 480, [{ model: 'x1', kind: 'battery', n: 1 }], 'halden'), null);
+  const j = L.alex(9, 2); L.accept(l, j, 50); const before = l.money, b = L.bill(l, j, M.newPhone([]), 2)!;
+  L.settle(l, j, b, 2, half); assert.ok(Math.abs(l.money - before - b.total * 0.7) < 0.01); assert.ok(l.loan! < 125);
+});

@@ -38,6 +38,7 @@ Ticked means it works and was tested. Last update: 2026-12-22.
 - [x] Three shop sizes, the room really grows
 - [x] Technicians with skill and wages, working at their own benches
 - [x] Rent, wages, end-of-day accounts
+- [x] Interest-free bank loan when broke, paid back from repairs
 
 ## Phones
 - [x] Touch detected by itself: joystick, look, tap to use, bag and pause buttons

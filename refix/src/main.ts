@@ -79,6 +79,7 @@ async function start() {
     now: () => ({ day: clock.day, minutes: clock.minutes, text: clock.text }),
     untouched: () => onShelf(items.phoneItem) && !tested && !bench.state.mistakes.length && bench.state.screws.every(c => c.at.k === 'slot') && !bench.state.clips.includes('open'),
     start: id => { if (life.job) { life.job.by = undefined; const back = life.job; life.job = null; L.nextJob(life, id); life.queue.unshift(back); } else L.nextJob(life, id); clearBench(); layOutPhone(); ui.say(`${life.job!.who}'s ${full(life.job!.model)} is on the intake shelf.`); },
+    borrow: () => borrow(),
     writeOff: () => { L.writeOff(life, clock.day); clearBench(); next(); dirty = true; },
     order: (w, sup) => { const e = L.orderParts(life, clock.day, clock.minutes, w, sup); if (!e) { audio.till(); dirty = true; } return e; },
     buy: id => { const e = L.buyGear(life, clock.day, clock.minutes, id); if (!e) { audio.till(); dirty = true; } return e; },
@@ -95,7 +96,7 @@ async function start() {
     take: id => { life.basket[id] = (life.basket[id] ?? 0) + 1; audio.lay(); dirty = true; },
     basket: id => life.basket[id] ?? 0,
     tillLabel: () => L.count(life.basket) ? `Pay ${L.euro(L.basketTotal(life))}` : 'Self checkout. Your basket is empty',
-    till: () => { open(); ui.till(life, 0, () => { const e = L.checkout(life, clock.day); if (!e) { audio.till(); ui.say('Paid. It\'s all in your bag, press Tab.'); dirty = true; } return e; }, (id, n) => { life.basket[id] = Math.max(0, (life.basket[id] ?? 0) + n); if (!life.basket[id]) delete life.basket[id]; }); },
+    till: () => { open(); ui.till(life, 0, () => { const e = L.checkout(life, clock.day); if (!e) { audio.till(); ui.say('Paid. It\'s all in your bag, press Tab.'); dirty = true; } return e; }, (id, n) => { life.basket[id] = Math.max(0, (life.basket[id] ?? 0) + n); if (!life.basket[id]) delete life.basket[id]; }, borrow); },
     leave: () => { if (L.count(life.basket)) { ui.say('Pay for your basket first, or empty it at the checkout.'); return; } travel('street', 'market'); },
   });
   const home = buildHome(mats, town, lights, {
@@ -319,9 +320,12 @@ async function start() {
     if (d.chair) Object.assign(chair, d.chair);
     shop.setStock(stockCount()); lights2(d.lamp, d.tube); applyGear(); syncStaff(true); show(d.zone); stand(d.player.x, d.player.z, d.player.yaw); player.pitch = d.player.pitch;
     begin();
+    if (life.money < 0) ui.say('You\'re out of money. The bank lends you some: workshop computer, Accounts, or the grocery checkout.', true);
     if (r.fromBackup) ui.say('The latest save was damaged, so this is the one before it.', true);
     if (finished() && onShelf(items.phoneItem)) collect();
   }
+
+  function borrow() { if (L.borrow(life, clock.day)) { audio.till(); dirty = true; } }
 
   // --- day and night ---
 
@@ -332,7 +336,7 @@ async function start() {
     clock.day++; clock.minutes = fainted ? 10 * 60 : L.WAKE; clock.pace = 1; lateTold = false; warned = 0;
     ui.fade(() => {
       rig.to('walk'); ui.setView('walk'); syncStaff(); show('home'); stand(1.1, 0.15, 0.6);
-      ui.dayEnd(day, lines, life.money, fainted, () => { ui.hide(); resume(); });
+      ui.dayEnd(day, lines, life, fainted, () => { ui.hide(); resume(); }, borrow);
       void save('auto');
     });
   }

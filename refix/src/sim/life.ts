@@ -73,6 +73,8 @@ export interface Tech { id: number; name: string; look: Look; trait: TraitId; sk
 
 export interface Life {
   money: number; food: number; water: number;
+  /** Still owed to the bank. */
+  loan?: number;
   /** Minutes spent with a meter at zero. */
   empty: number;
   bag: Partial<Record<FoodId, number>>;
@@ -194,6 +196,15 @@ export function pay(l: Life, day: number, text: string, amount: number) {
   l.money = cents(l.money + amount);
   l.ledger.push({ day, text, amount: cents(amount) });
   if (l.ledger.length > 90) l.ledger.shift();
+}
+export const BROKE = 15, LOAN_TO = 50, LOAN_CUT = 0.3;
+/** A free loan whenever the wallet can't cover a part and a meal, so there is always a way back. */
+export const canBorrow = (l: Life) => l.money < BROKE;
+export function borrow(l: Life, day: number) {
+  if (!canBorrow(l)) return 0;
+  const n = cents(LOAN_TO - l.money);
+  pay(l, day, 'Bank loan', n); l.loan = cents((l.loan ?? 0) + n);
+  return n;
 }
 export const rent = (l: Life) => TIERS[l.tier].rent;
 export const wages = (l: Life) => Math.round(l.staff.reduce((a, t) => a + t.wage, 0) * (1 - l.skills.payroll * 0.08));
@@ -320,6 +331,7 @@ export function ready(l: Life, j: Job, b: Bill, now: number, r: Rnd = Math.rando
 export interface Paid { xp: number; parts: [string, number][] }
 export function settle(l: Life, j: Job, b: Bill, day: number, r: Rnd = Math.random): Paid {
   if (b.total) pay(l, day, `${full(j.model)} for ${j.who}`, b.total);
+  if (l.loan && b.total) { const back = Math.min(l.loan, cents(b.total * LOAN_CUT)); pay(l, day, 'Loan repayment', -back); l.loan = cents(l.loan - back); }
   l.ratings.push(b.stars); if (l.ratings.length > 20) l.ratings.shift();
   l.repairs++;
   const up = b.stars - 3, marked = b.lines.some(x => x[1] < 0), mine = !j.by || j.by === 'you';
@@ -400,7 +412,8 @@ export function work(l: Life, day: number, minutes: number, dt: number, r: Rnd =
 
 /** Bed or collapse. Returns the day's money lines, rent and wages included. */
 export function endDay(l: Life, day: number, fainted: boolean, r: Rnd = Math.random): Line[] {
-  if (fainted) pay(l, day, 'Clinic visit', -FAINT_BILL);
+  const clinic = Math.min(FAINT_BILL, Math.max(0, l.money)); // they never charge what you haven't got
+  if (fainted && clinic) pay(l, day, 'Clinic visit', -clinic);
   pay(l, day, 'Rent and power', -rent(l));
   if (l.staff.length) pay(l, day, 'Wages', -wages(l));
   // Anyone you never served gave up. Finished phones get collected in the morning.

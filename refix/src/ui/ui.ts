@@ -6,7 +6,7 @@ import { defaults } from '../engine/settings.ts';
 import { forFingers } from '../engine/touch.ts';
 import type { SaveMeta } from '../engine/save.ts';
 import type { Pace } from '../engine/clock.ts';
-import { answer, count, euro, FOODS, FOOD_IDS, haggle, inStock, level, levelProgress, PART_NAME, QUESTIONS, quotes, room, unlocks, type Bill, type FoodId, type Job, type Life, type Line, type Paid, type Question, type Quote, type Stock } from '../sim/life.ts';
+import { canBorrow, LOAN_TO, answer, count, euro, FOODS, FOOD_IDS, haggle, inStock, level, levelProgress, PART_NAME, QUESTIONS, quotes, room, unlocks, type Bill, type FoodId, type Job, type Life, type Line, type Paid, type Question, type Quote, type Stock } from '../sim/life.ts';
 import { TRAITS } from '../sim/people.ts';
 
 type Child = Node | string | null | false;
@@ -237,6 +237,11 @@ export class UI {
       h('div', { className: 'row' }, this.btn('Reset to defaults', () => { Object.assign(c, defaults()); push(); this.settings(back); }, { className: 'quiet' })))));
   }
 
+  /** Offered wherever an empty wallet would stop you. */
+  loan(l: Life, take: () => void, cls = 'quiet') {
+    return canBorrow(l) ? h('div', { className: 'loan' }, h('p', {}, `Short on money? The bank lends you ${euro(LOAN_TO - l.money)}, no interest. 30% of each repair pays it back.`), this.btn('Take the loan', take, { className: cls })) : null;
+  }
+
   /** What you are carrying to eat and drink. */
   bag(l: Life) {
     const ids = FOOD_IDS.filter(id => l.bag[id]);
@@ -248,13 +253,13 @@ export class UI {
   }
 
   /** Self checkout. */
-  till(l: Life, total: number, pay: () => string | null, change: (id: FoodId, n: number) => void) {
+  till(l: Life, total: number, pay: () => string | null, change: (id: FoodId, n: number) => void, borrow: () => void) {
     const draw = (err = '') => {
       const ids = FOOD_IDS.filter(id => l.basket[id]);
       this.show('sheet', this.panel('Self checkout', () => this.on.overlayClosed(),
         ids.length ? h('table', {}, ...ids.map(id => h('tr', {}, h('td', {}, FOODS[id].name), h('td', {}, this.btn('-', () => { change(id, -1); draw(); }, { className: 'step', ariaLabel: 'One less' }), h('span', { className: 'num qty' }, String(l.basket[id])), this.btn('+', () => { change(id, 1); draw(); }, { className: 'step', ariaLabel: 'One more' })), h('td', { className: 'num' }, euro(FOODS[id].price * l.basket[id]!))))) : h('p', {}, 'Your basket is empty.'),
         h('p', { className: 'total' }, `Total ${euro(FOOD_IDS.reduce((a, id) => a + FOODS[id].price * (l.basket[id] ?? 0), 0))}`, h('span', { className: 'dim' }, `  You have ${euro(l.money)}`)),
-        err ? h('p', { className: 'no' }, err) : null,
+        err ? h('p', { className: 'no' }, err) : null, this.loan(l, () => { borrow(); draw(); }),
         h('div', { className: 'row' }, this.btn('Pay', () => { const e = pay(); e ? draw(e) : this.on.overlayClosed(); }, { className: 'main', disabled: !count(l.basket) }))));
     };
     void total; draw();
@@ -303,11 +308,12 @@ export class UI {
       h('p', { className: 'xp' }, h('b', {}, `+${p.xp} XP`), ` ${p.parts.map(([t, n]) => `${t} ${n}`).join(', ')}`), h('div', { className: 'row' }, this.btn('Carry on', next, { className: 'main', 'data-first': '' }))));
   }
 
-  dayEnd(day: number, lines: Line[], money: number, fainted: string | null, next: () => void) {
+  dayEnd(day: number, lines: Line[], l: Life, fainted: string | null, next: () => void, borrow: () => void) {
     const sum = lines.reduce((a, x) => a + x.amount, 0);
     this.show('night', this.panel(fainted ? 'You passed out' : `End of day ${day}`, null, fainted ? h('p', {}, fainted) : null,
       h('table', {}, ...lines.map(x => h('tr', {}, h('td', {}, x.text), h('td', { className: 'num ' + (x.amount < 0 ? 'no' : 'ok') }, euro(x.amount))))),
-      h('p', { className: 'total' }, `${sum < 0 ? 'Down' : 'Up'} ${euro(Math.abs(sum))}`, h('span', { className: 'dim' }, `  You have ${euro(money)}`)),
+      h('p', { className: 'total' }, `${sum < 0 ? 'Down' : 'Up'} ${euro(Math.abs(sum))}`, h('span', { className: 'dim' }, `  You have ${euro(l.money)}`)),
+      this.loan(l, () => { borrow(); this.dayEnd(day, lines, l, fainted, next, borrow); }),
       h('div', { className: 'row' }, this.btn(`Start day ${day + 1}`, next, { className: 'main', 'data-first': '' }))));
   }
 

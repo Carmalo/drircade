@@ -12,7 +12,7 @@ export interface OSHooks {
   untouched(): boolean;
   start(id: number): void; writeOff(): void;
   order(w: L.Want[], s: L.SupplierId): string | null; buy(id: L.GearId): string | null;
-  upgrade(): void; hire(id: number): string | null; dismiss(id: number): void; learn(id: SkillId): void;
+  borrow(): void; upgrade(): void; hire(id: number): string | null; dismiss(id: number): void; learn(id: SkillId): void;
 }
 type App = 'jobs' | 'parts' | 'gear' | 'shop' | 'team' | 'skills' | 'money' | 'sheet';
 const APPS: [App, string][] = [['jobs', 'Jobs'], ['parts', 'Parts'], ['gear', 'Equipment'], ['shop', 'Workshop'], ['team', 'Team'], ['skills', 'Skills'], ['money', 'Accounts'], ['sheet', 'Service sheets']];
@@ -73,7 +73,7 @@ export class Desktop {
       h('table', {}, ...KINDS.map(k => h('tr', {}, h('td', {}, L.PART_NAME[k], h('small', {}, `${L.inStock(l, this.model, k)} in the cabinet`)), h('td', { className: 'num' }, L.euro(L.partPrice(l, { model: this.model, kind: k }, this.supplier))),
         h('td', {}, this.ui.btn('-', () => step(key(this.model, k), -1), { className: 'step', ariaLabel: 'One less' }), h('span', { className: 'num qty' }, String(this.cart.get(key(this.model, k)) ?? 0)), this.ui.btn('+', () => step(key(this.model, k), 1), { className: 'step', ariaLabel: 'One more' }))))),
       wants.length ? h('p', { className: 'dim' }, wants.map(w => `${w.n} x ${full(w.model)} ${L.PART_NAME[w.kind].toLowerCase()}`).join(', ')) : null,
-      h('div', { className: 'buy' }, h('b', {}, `Total ${L.euro(total)}`), this.ui.btn('Place order', () => this.do(() => { const e = this.on.order(wants, this.supplier); if (!e) this.cart.clear(); return e; }, 'Ordered. It will be left inside the workshop door.'), { className: 'go', disabled: !wants.length })), ...this.pending(l)].filter(Boolean) as Node[];
+      this.loan(l), h('div', { className: 'buy' }, h('b', {}, `Total ${L.euro(total)}`), this.ui.btn('Place order', () => this.do(() => { const e = this.on.order(wants, this.supplier); if (!e) this.cart.clear(); return e; }, 'Ordered. It will be left inside the workshop door.'), { className: 'go', disabled: !wants.length })), ...this.pending(l)].filter(Boolean) as Node[];
   }
 
   private gear(l: L.Life) {
@@ -112,9 +112,12 @@ export class Desktop {
         return h('div', { className: `skill${own ? ' own' : ''}` }, h('b', {}, s.name, h('span', { className: 'num' }, ` ${own}/${s.max}`)), h('p', {}, s.about), this.ui.btn(b ?? 'Learn', () => this.do(() => this.on.learn(id)), { className: 'go', disabled: !!b })); }))))].filter(Boolean) as Node[];
   }
 
+  private loan(l: L.Life) { return this.ui.loan(l, () => this.do(() => this.on.borrow(), 'The money is in your account.'), 'go'); }
+
   private money(l: L.Life) {
     return [h('h2', {}, 'Accounts'), h('p', { className: 'dim' }, `Every night: rent and power ${L.euro(L.rent(l))}${l.staff.length ? `, wages ${L.euro(L.wages(l))}` : ''}. ${l.repairs} repairs so far.`),
-      l.ledger.length ? h('table', {}, ...[...l.ledger].reverse().slice(0, 40).map(x => h('tr', {}, h('td', {}, x.text, h('small', {}, `Day ${x.day}`)), h('td', { className: 'num ' + (x.amount < 0 ? 'no' : 'ok') }, L.euro(x.amount))))) : h('p', {}, 'No money in or out yet.')];
+      l.loan ? h('p', {}, `You owe the bank ${L.euro(l.loan)}. 30% of each repair goes to it.`) : null, this.loan(l),
+      l.ledger.length ? h('table', {}, ...[...l.ledger].reverse().slice(0, 40).map(x => h('tr', {}, h('td', {}, x.text, h('small', {}, `Day ${x.day}`)), h('td', { className: 'num ' + (x.amount < 0 ? 'no' : 'ok') }, L.euro(x.amount))))) : h('p', {}, 'No money in or out yet.')].filter(Boolean) as Node[];
   }
 
   private sheet() {
