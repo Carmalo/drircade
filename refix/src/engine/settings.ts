@@ -24,7 +24,7 @@ const KEY = 'refix:settings';
 
 /** Phones start on Low and with a steady hand. */
 export const PHONE: Partial<Settings> = { quality: 'low', assist: 'guided', headBob: false };
-export const isPhone = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+export const isPhone = () => typeof matchMedia !== 'undefined' && (matchMedia('(pointer: coarse)').matches || /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent));
 export const defaults = (): Settings => ({ ...DEFAULTS, ...(isPhone() ? PHONE : {}) });
 
 export function loadSettings(): Settings {

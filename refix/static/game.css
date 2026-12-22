@@ -336,3 +336,9 @@ body:not([data-view=walk]) #pad .thumb, body:not([data-view=walk]) #pad .bag { d
 }
 @media (max-height: 520px) { .touch:not([data-view=walk]) #log p:not(:last-child) { display: none; } }
 @media (max-width: 760px) and (max-height: 520px) { .touch #overlay.talk { padding-top: var(--t); } .touch .talk .line { font-size: 15px; } }
+/* a small window with a mouse: drop the key labels so every button fits, and keep the hint off the clock */
+@media (max-width: 1000px) {
+  #bar kbd { display: none; }
+  #bar { overflow-x: auto; }
+  body:not(.touch) #left { top: 72px; }
+}

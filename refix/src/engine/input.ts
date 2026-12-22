@@ -11,6 +11,8 @@ export class Input {
   stick = { x: 0, y: 0 };
   /** Called with true when a finger is used, false for a real mouse or keyboard. */
   onKind: (touch: boolean) => void = () => {};
+  /** On a phone a mouse (screen mirroring, a paired trackpad) counts as a finger. */
+  phone = false;
   private el: HTMLElement;
 
   constructor(el: HTMLElement) {
@@ -25,8 +27,8 @@ export class Input {
     addEventListener('keyup', e => this.down.delete(e.code));
     addEventListener('blur', () => { this.down.clear(); for (const b of [...this.buttons]) { this.buttons.delete(b); this.onButton(b, false); } });
     addEventListener('pointerdown', e => this.onKind(e.pointerType !== 'mouse'), { capture: true });
-    addEventListener('pointermove', e => e.pointerType === 'mouse' && this.onMove(e.movementX, e.movementY, e.clientX, e.clientY));
-    el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; this.buttons.add(e.button); this.onMove(0, 0, e.clientX, e.clientY); this.onButton(e.button, true); });
+    addEventListener('pointermove', e => e.pointerType === 'mouse' && !this.phone && this.onMove(e.movementX, e.movementY, e.clientX, e.clientY));
+    el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || this.phone) return; this.buttons.add(e.button); this.onMove(0, 0, e.clientX, e.clientY); this.onButton(e.button, true); });
     addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && this.buttons.delete(e.button)) this.onButton(e.button, false); });
     addEventListener('contextmenu', e => { if (!(e.target as HTMLElement)?.closest?.('a')) e.preventDefault(); });
     let acc = 0;

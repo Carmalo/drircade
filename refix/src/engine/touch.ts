@@ -29,12 +29,14 @@ export class Touch {
   private f: Finger[] = [];
   private on: TouchHooks;
   private pair: { d: number; cx: number; cy: number; kind: 'zoom' | 'tilt' | null } | null = null;
+  /** Treat a mouse as a finger too. */
+  mouse = false;
   private last = { x: 0, y: 0, at: -1e9 };
 
   constructor(stage: HTMLElement, root: HTMLElement, on: TouchHooks) {
     this.on = on;
     this.el = document.createElement('div'); this.el.id = 'stick'; this.knob = document.createElement('i'); this.el.append(this.knob); root.append(this.el);
-    const mine = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
+    const mine = (e: PointerEvent) => e.pointerType !== 'mouse' || this.mouse;
     stage.addEventListener('pointerdown', e => { if (mine(e)) { e.preventDefault(); try { stage.setPointerCapture(e.pointerId); } catch { /* already gone */ } this.down(e); } });
     stage.addEventListener('pointermove', e => { if (mine(e)) this.move(e); });
     for (const n of ['pointerup', 'pointercancel'] as const) stage.addEventListener(n, e => { if (mine(e)) this.up(e, n === 'pointercancel'); });

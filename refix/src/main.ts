@@ -502,7 +502,9 @@ async function start() {
     ui.setTouch(on); rig.touch = bench.finger = on; if (!on) touch.clear();
     if (renderer.touch !== on) { renderer.touch = on; renderer.apply(cfg); }
   }
-  input.onKind = on => setTouch(on);
+  // A phone stays a phone, whatever else is plugged in. Laptops with a touch screen follow the last thing used.
+  input.phone = touch.mouse = isPhone();
+  input.onKind = on => setTouch(on || input.phone);
 
   const overlay = () => ui.open === 'sheet' || ui.open === 'os';
   input.onKey = (code, e) => {
