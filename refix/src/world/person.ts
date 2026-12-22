@@ -1,139 +1,157 @@
-// People: blended volumes meshed per body segment, hung on joints and animated by hand.
+// How people stand, walk, look and talk. The bodies come from human.ts.
 import * as THREE from 'three';
-import type { Hair, Look } from '../sim/people.ts';
-import { surface, type P3 } from './surface.ts';
-import { grain } from './textures.ts';
+import type { Look } from '../sim/people.ts';
+import { faceIndex, figure, type Face, type Figure } from './human.ts';
 
-const smin = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-const smax = (a: number, b: number, k: number) => -smin(-a, -b, k);
-const egg = (p: P3, x: number, y: number, z: number, a: number, b: number, c: number) => { const u = (p[0] - x) / a, v = (p[1] - y) / b, w = (p[2] - z) / c, k = Math.hypot(u, v, w), g = Math.hypot(u / a, v / b, w / c); return g < 1e-6 ? -Math.min(a, b, c) : (k * (k - 1)) / g; };
-const cap = (p: P3, ax: number, ay: number, az: number, bx: number, by: number, bz: number, ra: number, rb: number) => {
-  const dx = bx - ax, dy = by - ay, dz = bz - az, px = p[0] - ax, py = p[1] - ay, pz = p[2] - az, t = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)));
-  return Math.hypot(px - dx * t, py - dy * t, pz - dz * t) - (ra + (rb - ra) * t);
-};
-const fold = (p: P3, k: number) => (Math.sin(p[1] * 38 + Math.sin(p[0] * 17 + p[2] * 13 + p[1] * 9) * 2.6 + p[0] * 8) * 0.5 + Math.sin(p[1] * 61 - p[0] * 33 + p[2] * 29) * Math.sin(p[1] * 13 + p[0] * 21) * 0.5) * k * 0.8;
-
-function head(q: P3) {
-  const p: P3 = [Math.abs(q[0]), q[1], q[2]];
-  let d = egg(p, 0, 0.188, -0.01, 0.077, 0.096, 0.095);
-  d = smin(d, egg(p, 0, 0.12, 0.016, 0.061, 0.062, 0.066), 0.055); d = smin(d, egg(p, 0.034, 0.138, 0.044, 0.03, 0.034, 0.032), 0.04); d = smin(d, egg(p, 0.045, 0.108, 0.006, 0.02, 0.028, 0.03), 0.04);
-  d = smin(d, cap(p, 0, 0.199, 0.074, 0.04, 0.196, 0.066, 0.012, 0.009), 0.022);
-  d = -smin(-d, egg(p, 0.031, 0.173, 0.098, 0.017, 0.011, 0.018), 0.012);
-  d = smin(d, cap(p, 0, 0.178, 0.086, 0, 0.146, 0.103, 0.006, 0.0105), 0.014); d = smin(d, egg(p, 0.009, 0.143, 0.094, 0.008, 0.007, 0.009), 0.008);
-  d = smin(d, egg(p, 0, 0.111, 0.068, 0.026, 0.016, 0.017), 0.02); d = smin(d, egg(p, 0, 0.078, 0.066, 0.02, 0.015, 0.015), 0.03);
-  d = smin(d, egg(p, 0.078, 0.166, -0.008, 0.008, 0.029, 0.017), 0.008);
-  return smin(d, cap(p, 0, -0.05, -0.02, 0, 0.09, -0.012, 0.047, 0.043), 0.03);
-}
-const HAIR: Record<Exclude<Hair, 'bald'>, (p: P3) => number> = {
-  short: p => smax(smax(egg(p, 0, 0.2, -0.016, 0.086, 0.1, 0.103), p[2] - (0.03 + (p[1] - 0.2) * 1.25), 0.012), 0.125 - p[1] - Math.max(0, -p[2]) * 0.2, 0.012) + Math.sin(p[0] * 260 + p[2] * 90) * 0.0008,
-  curly: p => smax(smax(egg(p, 0, 0.212, -0.02, 0.1, 0.108, 0.113), p[2] - (0.04 + (p[1] - 0.205) * 1.2), 0.015), 0.118 - p[1], 0.02) + Math.sin(p[0] * 150) * Math.sin(p[1] * 150) * Math.sin(p[2] * 150) * 0.007,
-  long: p => { const top = smax(egg(p, 0, 0.2, -0.016, 0.088, 0.102, 0.105), p[2] - (0.028 + (p[1] - 0.2) * 1.25), 0.012), back = smax(egg(p, 0, 0.085, -0.045, 0.098, 0.17, 0.068), p[2] - 0.012 + Math.max(0, 0.055 - Math.abs(p[0])) * 1.1, 0.012); return smin(top, back, 0.03) + Math.sin(p[0] * 210 + Math.sin(p[1] * 40)) * 0.0014; },
-  bun: p => smin(HAIR.short(p), egg(p, 0, 0.262, -0.098, 0.042, 0.038, 0.04), 0.015) + Math.sin(p[1] * 180 + p[0] * 160) * 0.0006,
-};
-const torso = (p: P3) => {
-  // A loose top: straight sides, open hem, a collar standing off the neck
-  let d = egg(p, 0, 0.33, 0, 0.18, 0.24, 0.118); d = smin(d, egg(p, 0, 0.08, 0.004, 0.172, 0.3, 0.122), 0.09); d = smin(d, cap(p, 0, 0.462, -0.01, Math.sign(p[0] || 1) * 0.158, 0.424, -0.01, 0.062, 0.062), 0.07);
-  d = smin(d, cap(p, 0, 0.45, -0.014, 0, 0.51, -0.012, 0.082, 0.064), 0.04);
-  d = smax(d, -cap(p, 0, 0.47, -0.012, 0, 0.6, -0.008, 0.05, 0.056), 0.006); d = smax(d, -egg(p, 0, -0.17, 0, 0.162, 0.13, 0.112), 0.006);
-  return smax(smax(d, p[1] - 0.522, 0.006), -0.125 - p[1], 0.006) + fold(p, 0.0045 * (1.2 - p[1]));
-};
-const hips = (p: P3) => smin(egg(p, 0, -0.045, 0, 0.152, 0.115, 0.108), cap(p, -0.08, -0.08, 0, 0.08, -0.08, 0, 0.082, 0.082), 0.05);
-const upper = (p: P3) => smin(cap(p, 0, -0.03, 0, 0, -0.285, 0, 0.055, 0.05), egg(p, 0, 0.002, 0, 0.055, 0.052, 0.058), 0.03) + fold(p, 0.004);
-const fore = (p: P3) => smax(cap(p, 0, 0, 0, 0, -0.245, 0.004, 0.05, 0.039), -0.238 - p[1], 0.005) + fold(p, 0.0042);
-const palm = (p: P3) => {
-  let d = cap(p, 0, -0.225, 0.003, 0, -0.262, 0.004, 0.024, 0.024); d = smin(d, egg(p, 0, -0.3, 0.006, 0.017, 0.046, 0.039), 0.02);
-  for (let i = 0; i < 4; i++) { const z = 0.031 - i * 0.0175, l = [0.058, 0.066, 0.061, 0.046][i]; d = smin(d, cap(p, 0, -0.335, z, 0.012, -0.338 - l, z * 0.85, 0.0088, 0.0068), 0.007); }
-  return smin(d, cap(p, 0, -0.285, 0.03, 0.012, -0.332, 0.056, 0.0115, 0.0085), 0.012);
-};
-const thigh = (p: P3) => cap(p, 0, 0, 0, 0, -0.42, 0, 0.088, 0.066) + fold(p, 0.0045);
-const shin = (p: P3) => smax(cap(p, 0, 0, 0, 0, -0.41, -0.006, 0.067, 0.062), -0.402 - p[1], 0.006) + fold(p, 0.0048);
-const shoe = (p: P3) => smax(smin(cap(p, 0, 0, -0.012, 0, -0.03, -0.01, 0.045, 0.047), cap(p, 0, -0.03, -0.03, 0, -0.036, 0.135, 0.042, 0.037), 0.03), -0.062 - p[1], 0.006);
-
-/** Where the face is, straight ahead at a given height. */
-const front = (y: number) => { let z = 0.13; while (head([0, y, z]) > 0 && z > 0) z -= 0.0005; return z; };
-
-type Seg = 'head' | 'torso' | 'hips' | 'upper' | 'fore' | 'palm' | 'thigh' | 'shin' | 'shoe' | `hair-${Exclude<Hair, 'bald'>}`;
-const cache = new Map<Seg, THREE.BufferGeometry>();
-function seg(id: Seg): THREE.BufferGeometry {
-  let g = cache.get(id); if (g) return g;
-  const make = (f: (p: P3) => number, lo: P3, hi: P3, step: number) => surface(f, lo, hi, step, 0.09);
-  if (id.startsWith('hair-')) g = make(HAIR[id.slice(5) as Exclude<Hair, 'bald'>], [-0.125, -0.1, -0.16], [0.125, 0.34, 0.125], 0.0075);
-  else g = ({
-    head: () => make(head, [-0.1, -0.06, -0.12], [0.1, 0.3, 0.13], 0.0052), torso: () => make(torso, [-0.25, -0.15, -0.155], [0.25, 0.56, 0.155], 0.012), hips: () => make(hips, [-0.19, -0.19, -0.13], [0.19, 0.1, 0.13], 0.014),
-    upper: () => make(upper, [-0.08, -0.36, -0.08], [0.08, 0.08, 0.08], 0.011), fore: () => make(fore, [-0.065, -0.27, -0.065], [0.065, 0.065, 0.065], 0.01), palm: () => make(palm, [-0.035, -0.42, -0.05], [0.04, -0.19, 0.075], 0.0052),
-    thigh: () => make(thigh, [-0.11, -0.52, -0.11], [0.11, 0.11, 0.11], 0.014), shin: () => make(shin, [-0.085, -0.43, -0.085], [0.085, 0.085, 0.085], 0.013), shoe: () => make(shoe, [-0.06, -0.08, -0.09], [0.06, 0.055, 0.19], 0.009),
-  } as Record<string, () => THREE.BufferGeometry>)[id]();
-  cache.set(id, g!);
-  return g!;
-}
-
-let weave: THREE.Texture | null = null;
 export type Pose = 'stand' | 'talk' | 'work';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
+const X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
+const turn = (axis: THREE.Vector3, a: number) => Q().setFromAxisAngle(axis, a);
+const mix = (a: number, b: number, k: number) => a + (b - a) * k, ease = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+const TAU = Math.PI * 2;
+
+interface Arm { side: number; shoulder: THREE.Bone; share: THREE.Quaternion; upper: THREE.Bone; fore: THREE.Bone; twist: THREE.Bone; hand: THREE.Bone; hang: THREE.Quaternion; foreHang: THREE.Quaternion; swing: number; flex: number; out: number }
+interface Leg { side: number; hip: THREE.Bone; knee: THREE.Bone; foot: THREE.Bone; toe: THREE.Bone; hipAt: THREE.Vector3; thigh: THREE.Vector3; shin: THREE.Vector3; ball: THREE.Vector3; ankle: number }
 
 export class Person {
   readonly group = new THREE.Group();
-  private body = new THREE.Group();
-  private chest = new THREE.Group();
-  private neck = new THREE.Group();
-  private arms: [THREE.Group, THREE.Group][] = [];
-  private legs: [THREE.Group, THREE.Group, THREE.Group][] = [];
-  private lids: THREE.Mesh[] = [];
-  private mats: THREE.Material[] = [];
-  private t = Math.random() * 20;
-  private stride = 0;
+  /** Resolves once the body is on screen. */
+  readonly ready: Promise<void>;
+  private fig: Figure | null = null;
+  private gone = false;
+  private arms: Arm[] = [];
+  private legs: Leg[] = [];
+  private t = Math.random() * 50;
+  private phase = Math.random();
   private gait = 0;
+  private lean = Math.random() < 0.5 ? -1 : 1; private leanTo = this.lean; private shiftIn = 3 + Math.random() * 6;
+  private yaw = 0; private pitch = 0; private eyeYaw = 0; private eyePitch = 0;
+  private blinkIn = 1 + Math.random() * 3; private blink = 0; private dart = { x: 0, y: 0, in: 0 };
+  private speech = 0; private sound: Face | null = null; private soundIn = 0;
+  private face: Partial<Record<Face, number>> = {};
+  /** -1 cross, 0 neutral, 1 friendly */
+  mood = 0.35;
   pose: Pose = 'stand';
   /** World point to look at, if any. */
   look: THREE.Vector3 | null = null;
 
   constructor(o: Look) {
-    weave ??= grain(71, 2.6);
-    const std = (p: THREE.MeshStandardMaterialParameters) => { const m = new THREE.MeshStandardMaterial(p); this.mats.push(m); return m; };
-    const skin = std({ color: o.skin, roughness: 0.55 }), lip = std({ color: new THREE.Color(o.skin).multiply(new THREE.Color(0xc98a84)), roughness: 0.45 }), cloth = { roughness: 0.95, normalMap: weave, normalScale: new THREE.Vector2(0.5, 0.5) };
-    const top = std({ color: o.top, ...cloth }), legs = std({ color: o.legs, ...cloth }), hair = std({ color: o.hair, roughness: 0.6 }), shoes = std({ color: 0x1b1a19, roughness: 0.5 }), white = std({ color: 0xe9e6e0, roughness: 0.2 }), iris = std({ color: [0x4a2f1c, 0x35505c, 0x3f4d34][o.top % 3], roughness: 0.1 }), pupil = std({ color: 0x050505, roughness: 0.05 });
-    const add = (p: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; p.add(q); return q; };
-    const at = (p: THREE.Object3D, x: number, y: number, z: number) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
-    this.group.add(this.body); this.group.scale.set(o.broad * (o.height / 1.76), o.height / 1.76, (0.5 + o.broad / 2) * (o.height / 1.76));
-    add(this.body, seg('hips'), legs, 0, 0.93, 0);
-    this.chest.position.y = 0.95; this.body.add(this.chest); add(this.chest, seg('torso'), top);
-    this.neck.position.set(0, 0.525, -0.004); this.chest.add(this.neck); add(this.neck, seg('head'), skin);
-    if (o.style !== 'bald') add(this.neck, seg(`hair-${o.style}`), hair);
-    for (const s of [-1, 1]) {
-      const eye = at(this.neck, s * 0.031, 0.1715, 0.0725);
-      add(eye, new THREE.SphereGeometry(0.0128, 18, 14), white).castShadow = false; add(eye, new THREE.SphereGeometry(0.01295, 22, 8, 0, Math.PI * 2, 0, 0.52).rotateX(Math.PI / 2), iris).castShadow = false; add(eye, new THREE.SphereGeometry(0.0131, 16, 6, 0, Math.PI * 2, 0, 0.24).rotateX(Math.PI / 2), pupil).castShadow = false;
-      const lid = add(eye, new THREE.SphereGeometry(0.0138, 18, 8, 0, 6.3, 0, 1.35), skin); lid.rotation.x = -0.09; this.lids.push(lid);
-      const brow = add(this.neck, new THREE.CapsuleGeometry(0.0024, 0.024, 3, 8).rotateZ(Math.PI / 2), hair, s * 0.032, 0.1985, 0.0825); brow.rotation.set(0, s * 0.42, s * -0.04);
-      const sh = at(this.chest, s * 0.186, 0.418, -0.01); add(sh, seg('upper'), top); const el = at(sh, 0, -0.285, 0); add(el, seg('fore'), top); add(el, seg('palm'), skin).scale.x = -s;
-      sh.rotation.z = s * 0.1; this.arms.push([sh, el]);
-      const hip = at(this.body, s * 0.083, 0.9, 0); add(hip, seg('thigh'), legs); const kn = at(hip, 0, -0.42, 0); add(kn, seg('shin'), legs); const an = at(kn, 0, -0.418, 0); add(an, seg('shoe'), shoes); this.legs.push([hip, kn, an]);
+    this.ready = figure(o).then(f => {
+      if (this.gone) { f.dispose(); return; }
+      this.fig = f; this.group.add(f.root); this.rig(f); this.update(0, 0);
+    }, e => console.warn('person', e));
+  }
+
+  /** Far away, the small parts of the face are not worth drawing. */
+  set close(on: boolean) { if (this.fig && on !== this.near) { this.near = on; for (const m of this.fig.root.children) if (['lashes', 'teeth', 'tongue', 'cornea', 'soft'].includes(m.name)) m.visible = on; } }
+  private near = true;
+
+  /** Move the mouth for this many seconds. */
+  say(seconds: number) { this.speech = Math.max(this.speech, seconds); }
+
+  private rig(f: Figure) {
+    const at = (n: string) => f.joints[Object.keys(f.bones).indexOf(n)];
+    for (const [side, s] of [[1, 'L'], [-1, 'R']] as const) {
+      const sh = at('upperarm01.' + s), el = at('lowerarm01.' + s), wr = at('wrist.' + s);
+      const hang = Q().setFromUnitVectors(el.clone().sub(sh).normalize(), V(side * 0.23, -1, -0.02).normalize());
+      const now = wr.clone().sub(el).normalize().applyQuaternion(hang), foreHang = Q().setFromUnitVectors(now, V(side * 0.09, -1, 0.15).normalize()).multiply(hang);
+      this.arms.push({ side, shoulder: f.bones['shoulder01.' + s], share: Q().slerp(hang, 0.42), upper: f.bones['upperarm01.' + s], fore: f.bones['lowerarm01.' + s], twist: f.bones['lowerarm02.' + s], hand: f.bones['wrist.' + s], hang, foreHang, swing: 0, flex: 0, out: 0 });
+      const hip = at('upperleg01.' + s), kn = at('lowerleg01.' + s), an = at('foot.' + s), toe = at('toe1-1.' + s);
+      this.legs.push({ side, hip: f.bones['upperleg01.' + s], knee: f.bones['lowerleg01.' + s], foot: f.bones['foot.' + s], toe: f.bones['toe1-1.' + s], hipAt: hip.clone().sub(at('root')), thigh: kn.clone().sub(hip), shin: an.clone().sub(kn), ball: V(0, toe.y - an.y, toe.z - an.z), ankle: an.y });
     }
-    const mouth = (y: number, tube: number, z: number) => add(this.neck, new THREE.TorusGeometry(0.05, tube, 8, 20, 0.72).rotateZ(Math.PI / 2 - 0.36).rotateX(Math.PI / 2), lip, 0, y, z - 0.0502);
-    mouth(0.1128, 0.0026, front(0.1128)); mouth(0.1082, 0.0032, front(0.1082));
   }
 
   update(dt: number, moved: number) {
-    this.t += dt; this.stride += moved * 4.6;
-    const speed = moved / Math.max(dt, 1e-3); this.gait += (Math.min(1, speed / 0.9) - this.gait) * Math.min(1, dt * 7);
-    const k = this.gait, t = this.t, idle = 1 - k, breathe = Math.sin(t * 1.5);
-    this.legs.forEach(([hip, knee, foot], i) => {
-      const a = this.stride + i * Math.PI, sw = Math.sin(a), bend = Math.max(0, Math.cos(a));
-      hip.rotation.x = -sw * 0.42 * k; knee.rotation.x = (0.06 + bend * 0.85) * k; foot.rotation.x = (sw * 0.22 - bend * 0.3) * k;
-    });
-    this.body.position.y = -0.018 * k + Math.abs(Math.sin(this.stride)) * 0.02 * k - 0.004 * idle;
-    this.body.rotation.z = Math.sin(t * 0.45) * 0.012 * idle; this.chest.rotation.set(0.03 * k + breathe * 0.006 + (this.pose === 'work' ? 0.2 : 0), Math.sin(this.stride) * 0.09 * k, 0);
-    this.arms.forEach(([sh, el], i) => {
-      const sw = Math.sin(this.stride + (1 - i) * Math.PI), talk = this.pose === 'talk' && i === 1, work = this.pose === 'work';
-      const up = work ? -0.72 + Math.sin(t * 2.3 + i * 2) * 0.03 : talk ? -0.35 + Math.sin(t * 1.7) * 0.12 : 0, bend = work ? -1.05 + Math.sin(t * 3.1 + i) * 0.05 : talk ? -1.25 + Math.sin(t * 2.6) * 0.25 : -0.16;
-      sh.rotation.x += (up * idle - sw * 0.36 * k - sh.rotation.x) * Math.min(1, dt * 8); el.rotation.x += (bend * idle - (0.35 + Math.max(0, sw) * 0.3) * k - el.rotation.x) * Math.min(1, dt * 8);
-      sh.rotation.y = work ? (i ? -0.35 : 0.35) : 0;
-    });
-    let yaw = Math.sin(t * 0.31) * 0.16 * idle, pitch = Math.sin(t * 0.23) * 0.04;
-    if (this.pose === 'work') { yaw = Math.sin(t * 0.4) * 0.05; pitch = 0.42; }
-    if (this.look) { const v = this.group.worldToLocal(this.look.clone()); yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(v.x, v.z))); pitch = Math.max(-0.4, Math.min(0.5, -Math.atan2(v.y - 1.62, Math.hypot(v.x, v.z)))); }
-    const q = Math.min(1, dt * 6); this.neck.rotation.y += (yaw - this.neck.rotation.y) * q; this.neck.rotation.x += (pitch - this.neck.rotation.x) * q;
-    const blink = (t % 4.1) < 0.12; for (const l of this.lids) l.rotation.x = blink ? 1.2 : -0.09;
+    this.t += dt; const f = this.fig; if (!f) return;
+    const b = f.bones, t = this.t, root = b.root, rest = f.joints[0], leg = this.legs[0].thigh.length() + this.legs[0].shin.length();
+    const stride = leg * 1.38; this.phase = (this.phase + moved / stride) % 1;
+    const speed = moved / Math.max(dt, 1e-3); this.gait += ((speed > 0.05 ? 1 : 0) - this.gait) * Math.min(1, dt * 6);
+    const k = ease(this.gait), idle = 1 - k, p = this.phase, wave = (q: number, off = 0) => Math.cos(TAU * (p * q - off));
+    if ((this.shiftIn -= dt) < 0) { this.shiftIn = 5 + Math.random() * 9; this.leanTo = this.pose === 'work' ? 0 : -Math.sign(this.lean || 1) * (0.5 + Math.random() * 0.5); }
+    this.lean += (this.leanTo - this.lean) * Math.min(1, dt * 1.6);
+    const breathe = Math.sin(t * 1.55), work = this.pose === 'work', talk = this.pose === 'talk';
+
+    // Hips: over the standing leg when idle; up, down and across with each step
+    root.position.set(rest.x + (this.lean * 0.03 + Math.sin(t * 0.7) * 0.003) * idle + wave(1, 0.3) * 0.018 * k, rest.y - 0.008 * idle - (0.019 + wave(2) * 0.012) * k, rest.z + (Math.sin(t * 0.53) * 0.004 + (work ? 0.02 : 0)) * idle);
+    root.rotation.set(0.02 * k + (work ? 0.08 : 0) * idle, -wave(1) * 0.085 * k + this.lean * 0.03 * idle, this.lean * 0.035 * idle + wave(1, 0.27) * 0.04 * k);
+    b.spine05.rotation.set(0.01 * idle + (work ? 0.07 : 0) * idle, wave(1) * 0.05 * k, -root.rotation.z * 0.6);
+    b.spine03.rotation.set(0.015 * k + breathe * 0.006 + (work ? 0.12 : 0) * idle, wave(1) * 0.06 * k, -root.rotation.z * 0.5);
+    b.spine01.rotation.set(-breathe * 0.008 + (work ? 0.14 : 0) * idle, wave(1) * 0.06 * k + Math.sin(t * 0.37) * 0.015 * idle, 0);
+    for (const s of ['L', 'R']) b['clavicle.' + s].rotation.z = (s === 'L' ? 1 : -1) * (breathe * 0.008 - 0.02);
+
+    this.stepLegs(k, p, stride);
+    this.moveArms(dt, k, idle, talk, work);
+    this.turnHead(dt, idle, work);
+    if (this.near) this.moveFace(dt);
   }
-  dispose() { this.group.removeFromParent(); for (const m of this.mats) m.dispose(); this.group.traverse(o => { const g = (o as THREE.Mesh).geometry; if (g && ![...cache.values()].includes(g)) g.dispose(); }); }
+
+  private stepLegs(k: number, p: number, stride: number) {
+    const root = this.fig!.bones.root, inv = root.quaternion.clone().invert(), STANCE = 0.61, front = stride * 0.27;
+    for (const l of this.legs) {
+      const q = (p + (l.side > 0 ? 0 : 0.5)) % 1, down = q < STANCE, u = down ? q / STANCE : 1, w = down ? 0 : (q - STANCE) / (1 - STANCE);
+      // The foot on the ground moves back exactly as fast as the body moves forward, so it never slides
+      const back = front - STANCE * stride, z = down ? front - q * stride : mix(back, front, ease(w * 0.92 + 0.08 * w));
+      const off = down ? ease((u - 0.58) / 0.42) * 0.62 : 0.62 * Math.pow(1 - w, 1.4), strike = down ? Math.max(0, 1 - u / 0.16) * 0.3 : ease((w - 0.45) / 0.55) * 0.3, lift = Math.sin(Math.PI * w) * 0.045;
+      // Rolling onto the ball of the foot carries the ankle up and forward
+      const roll = l.ball.clone().sub(l.ball.clone().applyAxisAngle(X, off));
+      const step = V(l.side * 0.052, l.ankle + lift + roll.y + strike * 0.05, z + roll.z), stand = V(l.side * 0.098, l.ankle, l.side * 0.022 + (l.side * this.lean < 0 ? 0.035 : 0));
+      const goal = stand.lerp(step, k), pitch = (off - strike) * k, splay = mix(0.17, 0.09, k) * l.side;
+      const v = goal.sub(root.position).applyQuaternion(inv).sub(l.hipAt), a = l.thigh.length(), c = l.shin.length(), d = Math.min(v.length(), (a + c) * 0.9985), n = v.clone().normalize();
+      const bend = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - c * c) / (2 * a * d)))), pole = V(l.side * 0.12, 0, 1); pole.addScaledVector(n, -pole.dot(n)).normalize();
+      const td = n.clone().multiplyScalar(Math.cos(bend)).addScaledVector(pole, Math.sin(bend)), sd = n.multiplyScalar(d).addScaledVector(td, -a).normalize();
+      const thigh = Q().setFromUnitVectors(l.thigh.clone().normalize(), td), shin = Q().setFromUnitVectors(l.shin.clone().normalize(), sd);
+      l.hip.quaternion.copy(thigh); l.knee.quaternion.copy(thigh.invert().multiply(shin));
+      l.foot.quaternion.copy(shin.invert().multiply(inv).multiply(turn(Y, splay)).multiply(turn(X, pitch)));
+      l.toe.rotation.x = -off * k * 0.9;
+    }
+  }
+
+  private moveArms(dt: number, k: number, idle: number, talk: boolean, work: boolean) {
+    const t = this.t, q = Math.min(1, dt ? dt * 7 : 1);
+    for (const a of this.arms) {
+      const step = -a.side * Math.cos(TAU * this.phase), n = (f: number, o = 0) => Math.sin(t * f + o + a.side * 1.7) * 0.6 + Math.sin(t * f * 1.73 + o * 2) * 0.4;
+      let swing = n(0.4) * 0.02, flex = 0.1 + n(0.3, 2) * 0.03, out = 0;
+      if (talk) { const on = this.speech > 0 ? 1 : 0.35, lead = a.side < 0 ? 1 : 0.55; swing += (0.22 + n(1.9) * 0.14) * lead * on; flex += (0.95 + n(2.6, 1) * 0.3) * lead * on; out = 0.1 * on; }
+      if (work) { swing = 0.5 + n(1.3) * 0.03; flex = 1.02 + n(2.1, 1) * 0.06; out = -0.12; }
+      swing = swing * idle + (0.03 + step * 0.36) * k; flex = flex * idle + (0.24 + Math.max(0, step) * 0.34) * k;
+      a.swing += (swing - a.swing) * q; a.flex += (flex - a.flex) * q; a.out += (out * idle - a.out) * q;
+      const lift = turn(X, -a.swing).multiply(turn(Z, a.side * a.out)), up = lift.clone().multiply(a.hang), low = turn(X, -a.swing - a.flex).multiply(turn(Z, -a.side * Math.max(0, a.flex - 0.5) * 0.55)).multiply(a.foreHang);
+      a.shoulder.quaternion.copy(a.share); a.upper.quaternion.copy(a.share.clone().invert().multiply(up)); a.fore.quaternion.copy(up.invert().multiply(low));
+      const axis = a.hand.position.clone().normalize(); a.twist.quaternion.copy(turn(axis, a.side * mix(-0.05, work ? 0.5 : 0.5, Math.min(1, a.flex * 1.4)))); a.hand.quaternion.copy(turn(X, work ? 0.25 : 0.06));
+    }
+  }
+
+  private turnHead(dt: number, idle: number, work: boolean) {
+    const b = this.fig!.bones, t = this.t; let yaw = (Math.sin(t * 0.31) * 0.2 + Math.sin(t * 0.83) * 0.07) * idle, pitch = Math.sin(t * 0.23) * 0.04;
+    if (work) { yaw = Math.sin(t * 0.4) * 0.05; pitch = 0.3; }
+    if (this.look) { this.group.updateWorldMatrix(true, false); const v = this.group.worldToLocal(this.look.clone()), h = this.fig!.joints[6]; yaw = Math.atan2(v.x, v.z); pitch = -Math.atan2(v.y - h.y - this.fig!.root.position.y, Math.hypot(v.x, v.z)); }
+    if ((this.dart.in -= dt) < 0) this.dart = { x: (Math.random() - 0.5) * 0.09, y: (Math.random() - 0.5) * 0.05, in: 0.4 + Math.random() * 1.8 };
+    // The eyes get there first, the head follows most of the way
+    const cy = Math.max(-1.05, Math.min(1.05, yaw * 0.82)), cp = Math.max(-0.4, Math.min(0.5, pitch * 0.75)) + (this.speech > 0 ? Math.sin(t * 5.1) * 0.02 + Math.sin(t * 2.3) * 0.025 : 0), q = dt ? Math.min(1, dt * 4.5) : 1;
+    this.yaw += (cy - this.yaw) * q; this.pitch += (cp - this.pitch) * q;
+    b.neck01.rotation.set(this.pitch * 0.4, this.yaw * 0.4, 0); b.head.rotation.set(this.pitch * 0.6, this.yaw * 0.6, Math.sin(t * 0.43) * 0.02 + this.yaw * -0.06);
+    const ey = Math.max(-0.45, Math.min(0.45, yaw - this.yaw + this.dart.x)), ep = Math.max(-0.3, Math.min(0.35, pitch - this.pitch + this.dart.y)), e = dt ? Math.min(1, dt * 22) : 1;
+    this.eyeYaw += (ey - this.eyeYaw) * e; this.eyePitch += (ep - this.eyePitch) * e;
+    for (const s of ['L', 'R']) b['eye.' + s].rotation.set(this.eyePitch, this.eyeYaw, 0);
+  }
+
+  private moveFace(dt: number) {
+    const want: Partial<Record<Face, number>> = { smile: Math.max(0, this.mood) * 0.55, frown: Math.max(0, -this.mood) * 0.6, browDown: Math.max(0, -this.mood) * 0.5 + (this.pose === 'work' ? 0.25 : 0), browUp: 0.04 };
+    if (this.speech > 0) {
+      this.speech -= dt;
+      if ((this.soundIn -= dt) < 0) { this.sound = (['aa', 'ee', 'oh', 'mm', 'ee', 'aa', 'ff', null] as const)[Math.floor(Math.random() * 8)]; this.soundIn = 0.07 + Math.random() * 0.1; }
+      if (this.sound) want[this.sound] = 0.55 + Math.random() * 0.3;
+      want.browUp = 0.15 + Math.max(0, Math.sin(this.t * 1.7)) * 0.45;
+    }
+    if ((this.blinkIn -= dt) < 0) { this.blinkIn = Math.random() < 0.15 ? 0.25 : 2 + Math.random() * 4.5; this.blink = 0.17; }
+    this.blink = Math.max(0, this.blink - dt);
+    const shut = Math.sin(Math.PI * Math.min(1, this.blink / 0.17)), q = dt ? Math.min(1, dt * 16) : 1;
+    for (const f of ['smile', 'frown', 'browUp', 'browDown', 'aa', 'ee', 'oh', 'mm', 'ff'] as const) this.face[f] = (this.face[f] ?? 0) + ((want[f] ?? 0) - (this.face[f] ?? 0)) * q;
+    this.face.blink = Math.max(shut, Math.max(0, this.eyePitch + this.pitch * 0.2) * 0.9);
+    for (const m of this.fig!.faces) for (const f in this.face) m.morphTargetInfluences![faceIndex(f as Face)] = this.face[f as Face]!;
+  }
+
+  dispose() { this.gone = true; this.group.removeFromParent(); this.fig?.dispose(); this.fig = null; }
 }
 
 /** Someone who walks from point to point. */

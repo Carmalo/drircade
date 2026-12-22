@@ -40,7 +40,10 @@ To play locally: `python3 -m http.server` in `appfiles/`, then open `http://loca
 - **Collision** is an upright capsule against axis-aligned boxes. Dropped items fall onto the box below them. No physics engine.
 - **Static geometry is merged** into one mesh per material. Shadow maps redraw only when something moved, but every frame at the bench, because the tool does.
 - **Four places, one scene.** Workshop, street, grocery and home are separate groups, and only one is visible. `travel()` fades, swaps the group and its colliders, and re-aims the same six lights, so no shader is recompiled on the way through a door.
-- **People and hands** are meshed once from distance fields (surface nets, `surface.ts`) and posed by a small skeleton.
+- **People** are real human meshes. `tools/people.py` builds them offline from MakeHuman's CC0 bodies, skins, hair and clothes: one shape per townsperson, fitted clothes, a 28-bone skeleton and ten face shapes, packed into `appfiles/refix/people/`. Skin that clothes always cover is left out of the files.
+- `human.ts` unpacks them, dresses any body in any outfit and makes the skin, eye, hair and cloth materials. Pictures load when someone first appears and are dropped again when unused. `person.ts` moves them: the foot on the ground is held still with a two-bone leg solver, and the eyes, head, blinks, speech and mood are separate layers.
+- **A saved look finds its body** by skin and hair colour (`whoIs`), so saves from before the new people still work. Don't change those two colours in `sim/people.ts`.
+- **Tool hands** are meshed from distance fields (surface nets, `surface.ts`).
 - **The workshop is rebuilt** by `buildWorkshop(…, tier)` when it is upgraded. `ROOM` and `STATIONS` move with it.
 - **One render pass, then small ones** (`post.ts`). The scene is drawn and anti-aliased once. Contact shadows are computed at half size from its depth, glow at a quarter, and one pass combines them. EffectComposer was dropped: it resolved the full multisampled image after every step and cost about 70 ms a frame on an A18 Pro.
 - **Easing** (`pacer.ts`). On Low and Medium the resolution drops by itself when frames take longer than 20 ms, and goes back if that doesn't help.

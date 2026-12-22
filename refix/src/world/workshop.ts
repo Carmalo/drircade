@@ -313,7 +313,7 @@ export function buildWorkshop(m: Materials, L: Lights, tier = 0): Workshop {
       if (tier) { L.a.position.set(tier === 1 ? 3.9 : 5.6, 1.75, 0.1); L.a.color.setHex(0xe8edec); L.a.intensity = tubeOn ? (tier === 1 ? 6.5 : 13) : 0; }
       else { L.a.position.set(-1.78, 1.05, -0.35); L.a.color.setHex(0x9fc4c2); L.a.intensity = 0.16; }
       L.b.position.set(-X + 0.12, 2, 0.1); L.b.color.setHex(0xb4c8d2); L.b.intensity = 0.05 + 1.8 * k;
-      L.hemi.color.setHex(0xc2c9c9); L.hemi.groundColor.setHex(0x6a6660); L.hemi.intensity = 0.4 + 0.5 * k + (bright ? 0.35 : 0) + (tubeOn ? 0.2 : 0);
+      L.hemi.color.setHex(0xc2c9c9); L.hemi.groundColor.setHex(0x6a6660); L.hemi.intensity = 0.4 + 0.5 * k + (bright ? 0.35 : 0) + (tubeOn ? 0.5 : 0);
     },
     setGear(own) { for (const [id, g] of gear) g.visible = own.includes(id); bright = own.includes('panel'); },
     setLamp(on) { lampOn = on; m.bulb.emissiveIntensity = on ? 5 : 0.02; },

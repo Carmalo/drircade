@@ -22,6 +22,7 @@ Ticked means it works and was tested. Last update: 2026-12-22.
 
 ## Town and daily life
 - [x] Street with passers-by, day and night
+- [x] Fifteen people with their own face, age, build, hair and clothes; they walk, look, blink, talk and show their mood
 - [x] Grocery with shelves, basket and checkout
 - [x] Home: bed ends the day, free tap water
 - [x] Food and water meters, collapse when they run out or it gets too late
@@ -47,4 +48,4 @@ Ticked means it works and was tested. Last update: 2026-12-22.
 ## Release
 - [x] Hub card `source/games/66_refix.js`, then `python3 source/build.py`
 - [ ] Check auto ads don't cover the game
-- [ ] Safari and Firefox pass
+- [ ] Safari and Firefox pass (people need Safari 16.4 or newer)

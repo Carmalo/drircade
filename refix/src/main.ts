@@ -24,7 +24,8 @@ import { buildHome, buildMarket } from './world/interiors.ts';
 import { Items, onShelf, startItems, type Fixture, type Focus, type Item } from './world/items.ts';
 import { Lights } from './world/lights.ts';
 import { makeEnvironment, makeMaterials, makeTownMaterials } from './world/materials.ts';
-import { Walker } from './world/person.ts';
+import { loadPeople, warm } from './world/human.ts';
+import { Person, Walker } from './world/person.ts';
 import type { Place, PlaceId } from './world/place.ts';
 import { buildStreet, DOORS } from './world/street.ts';
 import { BENCH_SPOT, buildWorkshop, ROOM, STATIONS } from './world/workshop.ts';
@@ -197,7 +198,9 @@ async function start() {
   // --- people ---
 
   interface Guest { w: Walker; visit: L.Visit; state: 'in' | 'wait' | 'out'; waited: number }
-  let guest: Guest | null = null, doorOpen = 0;
+  let guest: Guest | null = null, doorOpen = 0, talking = false, nextUp: L.Visit | null = null;
+  const MOOD: Record<string, number> = { easy: 0.45, rushed: -0.1, careful: 0.1, tight: -0.05, generous: 0.8, grumpy: -0.75 };
+  const speak = (text: string) => guest?.w.person.say(Math.min(6, 0.6 + text.length / 15));
   const staff = new Map<number, Walker>(), crowd: Walker[] = [];
   const COUNTER = { x: 0.62, z: 0.95 }, GONE = [{ x: 1.15, z: 1.3 }, { x: 1.15, z: 2.75 }];
 
@@ -206,15 +209,17 @@ async function start() {
     if (putBack && guest.state !== 'out') life.visits.unshift(guest.visit);
     guest.w.person.dispose(); guest = null; doorOpen = 0; shop.setDoor(0);
   }
-  function sendOff() { if (guest) { guest.state = 'out'; guest.w.person.pose = 'stand'; guest.w.person.look = null; guest.w.path = [...GONE]; } }
+  function sendOff() { talking = false; if (guest) { guest.state = 'out'; guest.w.person.pose = 'stand'; guest.w.person.look = null; guest.w.path = [...GONE]; } }
   function stepGuests(dt: number, minutes: number) {
     const now = L.abs(clock.day, clock.minutes);
     // Nobody waits forever, whether or not you are there to see them go.
     const gone = life.visits.filter(v => v.kind === 'new' && v.at < now - 120);
     if (gone.length) { life.visits = life.visits.filter(v => !gone.includes(v)); for (const _ of gone) L.turnAway(life, true); ui.say(gone.length > 1 ? `${gone.length} customers gave up waiting.` : `${gone[0].job.who} gave up waiting and left.`, true); }
+    if (life.visits[0] && life.visits[0] !== nextUp) { nextUp = life.visits[0]; warm(nextUp.job.look); }
     if (here.id !== 'shop') return;
     if (!guest && life.visits[0]?.at <= now && clock.minutes < 20 * 60) {
       const visit = life.visits.shift()!, w = new Walker(visit.job.look, 1.15, 2.7);
+      w.person.mood = visit.job.warranty ? -0.8 : MOOD[visit.job.trait] ?? 0.3;
       w.yaw = Math.PI; w.path = [{ x: 1.15, z: 1.35 }, { ...COUNTER }]; people.add(w.person.group); audio.door(); audio.hello();
       guest = { w, visit, state: 'in', waited: 0 };
       ui.say(visit.kind === 'pickup' ? `${visit.job.who} is here to collect.` : `${visit.job.who} just came in${visit.job.warranty ? ', and doesn\'t look happy' : ''}.`);
@@ -247,18 +252,19 @@ async function start() {
   }
   function serve() {
     const g = guest; if (!g || g.state === 'out') return;
-    const { job, bill } = g.visit; open(); g.w.person.pose = 'talk';
+    const { job, bill } = g.visit; open(); g.w.person.pose = 'talk'; talking = true;
     if (g.visit.kind === 'pickup') {
-      const p = L.settle(life, job, bill!, clock.day); audio.till(); dirty = true;
+      const p = L.settle(life, job, bill!, clock.day); g.w.person.mood = bill!.stars >= 4 ? 0.9 : bill!.stars >= 3 ? 0.3 : -0.8; g.w.person.say(1.6); audio.till(); dirty = true;
       ui.receipt(job.who, bill!, p, () => { ui.hide(); resume(); sendOff(); gain(p.xp); void save('auto'); });
       return;
     }
     const done = () => { ui.hide(); resume(); sendOff(); };
+    speak(job.text);
     ui.talk(life, job, {
-      asked: () => { const up = L.earn(life, life.skills.ask ? 6 : 3); dirty = true; if (up.length) { audio.level(); ui.say(`Level ${up[up.length - 1]}. New skill point.`); } },
+      asked: () => { g.w.person.say(2.6); const up = L.earn(life, life.skills.ask ? 6 : 3); dirty = true; if (up.length) { audio.level(); ui.say(`Level ${up[up.length - 1]}. New skill point.`); } },
       accept: price => { const first = !life.job; L.accept(life, job, price); done(); audio.chime(true); if (first) { clearBench(); layOutPhone(); ui.say(`${job.who}'s ${full(job.model)} is on the intake shelf.`); } else ui.say(`Tagged and put with the ${life.queue.length} waiting.`); void save('auto'); },
       refuse: () => { L.turnAway(life); done(); dirty = true; },
-      leave: () => { L.turnAway(life); done(); ui.say(`${job.who} thinks that's far too much and walks out.`, true); dirty = true; },
+      leave: () => { L.turnAway(life); done(); g.w.person.mood = -0.9; ui.say(`${job.who} thinks that's far too much and walks out.`, true); dirty = true; },
     });
   }
   function stepCrowd(dt: number) {
@@ -271,6 +277,8 @@ async function start() {
     for (const w of crowd) {
       if (w.there) { if (Math.random() < 0.25) w.pause(2 + Math.random() * 5); w.path = [{ x: (w.x > 0 ? -1 : 1) * (6 + Math.random() * 12), z: (Math.random() - 0.5) * 3 }]; }
       const near = Math.hypot(player.x - w.x, player.z - w.z); if (near < 0.9) w.pause(0.4);
+      for (const o of crowd) if (o !== w) { const dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz); if (d < 0.7) w.z = Math.max(-1.9, Math.min(1.9, w.z + (dz < 0 ? -1 : 1) * dt * 0.7 * (1 - d / 0.7))); }
+      w.person.close = near < 7;
       w.person.look = near < 2.6 ? rig.cam.position : null; w.step(dt); shoo(w);
     }
     if (++tickN % 2) renderer.dirtyShadows();
@@ -527,7 +535,9 @@ async function start() {
   }
   let rollSound = 0;
   function step(dt: number) {
-    if (phase !== 'play') { player.px = player.x; player.pz = player.z; return; }
+    if (phase !== 'play') { player.px = player.x; player.pz = player.z; if (talking && guest) { // keep them alive, and their face clear of the panel
+        const { w } = guest, k = Math.min(1, dt * 5), dy = Math.atan2(-(w.x - player.x), -(w.z - player.z)) - player.yaw; player.yaw += Math.atan2(Math.sin(dy), Math.cos(dy)) * k; player.pitch += (-0.2 - player.pitch) * k; w.person.look = rig.cam.position;
+        w.person.update(dt, 0); renderer.dirtyShadows(); } return; }
     const min = clock.tick(dt);
     passTime(min); if (phase !== 'play') return;
     stepGuests(dt, min); if (here.outdoors) stepCrowd(dt);
@@ -594,6 +604,7 @@ async function start() {
 
   store = await openStore();
   fresh();
+  loadPeople().then(() => warm(PEOPLE[0].look)).catch(() => {});
   renderer.apply(cfg); audio.apply(cfg); rig.fov = cfg.fov; bench.showHands = cfg.hands; rig.resize();
   // Title backdrop: the bench with the phone laid out on it.
   bench.load(M.newPhone([])); items.phoneItem.where = 'bench'; titleShot(); rig.update(player, 1, 10, false); dirty = false;
@@ -602,7 +613,7 @@ async function start() {
   document.getElementById('boot')?.remove();
   if (touchOnly) { document.getElementById('ui')!.innerHTML = '<div id="nope"><h1>REFIX</h1><p>This one needs a mouse and keyboard. Open it on a computer.</p></div>'; draw(1, 0); return; }
   await ui.title(!!(await store.info('auto')));
-  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { refix: { THREE, L, bench, rig, chair, places, travel, show, nightfall, desktop, passTime, serve, gain, rebuild, syncStaff, layOutPhone, clearBench, takePart, PEOPLE, get guest() { return guest; }, get staff() { return staff; }, get crowd() { return crowd; }, get here() { return here; }, get life() { return life; }, player, items, clock, store, shop, loop, renderer, scene, cfg, M, ui, input, get phase() { return phase; }, save, load, goto, get dirty() { return dirty; } } });
+  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { refix: { Person, THREE, L, bench, rig, chair, places, travel, show, nightfall, desktop, passTime, serve, gain, rebuild, syncStaff, layOutPhone, clearBench, takePart, PEOPLE, get guest() { return guest; }, get staff() { return staff; }, get crowd() { return crowd; }, get here() { return here; }, get life() { return life; }, player, items, clock, store, shop, loop, renderer, scene, cfg, M, ui, input, get phase() { return phase; }, save, load, goto, get dirty() { return dirty; } } });
   loop.start();
 }
 
