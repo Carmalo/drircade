@@ -551,6 +551,7 @@ async function start() {
   }
   let lastMinute = -1;
   function draw(alpha: number, dt: number) {
+    if (phase === 'play') renderer.pace(dt * 1000);
     rig.update(player, alpha, dt, cfg.headBob);
     renderer.focus(rig.view);
     items.place(rig.cam);

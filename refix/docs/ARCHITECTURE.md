@@ -42,6 +42,8 @@ To play locally: `python3 -m http.server` in `appfiles/`, then open `http://loca
 - **Four places, one scene.** Workshop, street, grocery and home are separate groups, and only one is visible. `travel()` fades, swaps the group and its colliders, and re-aims the same six lights, so no shader is recompiled on the way through a door.
 - **People and hands** are meshed once from distance fields (surface nets, `surface.ts`) and posed by a small skeleton.
 - **The workshop is rebuilt** by `buildWorkshop(…, tier)` when it is upgraded. `ROOM` and `STATIONS` move with it.
+- **One render pass, then small ones** (`post.ts`). The scene is drawn and anti-aliased once. Contact shadows are computed at half size from its depth, glow at a quarter, and one pass combines them. EffectComposer was dropped: it resolved the full multisampled image after every step and cost about 70 ms a frame on an A18 Pro.
+- **Easing** (`pacer.ts`). On Low and Medium the resolution drops by itself when frames take longer than 20 ms, and goes back if that doesn't help.
 - **Time.** One real second is 0.4 game minutes. The day only changes when the player sleeps or collapses.
 - **Picking** works in screen space with a minimum radius, so 2 mm screws are clickable from the normal bench view.
 

@@ -5,6 +5,7 @@ import { DEVICES, MODELS, slotOf, type PartKind } from '../src/repair/layout.ts'
 const SLOTS = DEVICES.x1.slots, slotById = (id: string) => slotOf(DEVICES.x1, id);
 import * as M from '../src/repair/model.ts';
 import { memoryKV, SaveStore, crc32 } from '../src/engine/save.ts';
+import { Pacer } from '../src/engine/pacer.ts';
 import * as L from '../src/sim/life.ts';
 import { from1 } from '../src/sim/migrate.ts';
 import { boxAt, rayBox, resolveCapsule, supportBelow } from '../src/engine/collision.ts';
@@ -210,4 +211,13 @@ test('a new part never lands on top of one already lying on the bench', () => {
     const p = M.addSpare(s, k, k === 'cover' ? -205 : -112, 24), size = DEVICES[id].parts;
     for (const q of s.parts) if (q !== p) assert.ok(Math.abs(p.x - q.x) >= (size[k].w + size[q.kind].w) / 2 || Math.abs(p.z - q.z) >= (size[k].l + size[q.kind].l) / 2, `${id}: new ${k} is on the old ${q.kind}`);
   }
+});
+
+test('the picture eases down only when that helps', () => {
+  const run = (cost: number[]) => { const p = new Pacer(); for (let i = 0; i < 3000; i++) p.feed(cost[p.level]); return p.level; };
+  assert.equal(run([16.7, 16.7, 16.7, 16.7]), 0);
+  assert.equal(run([28, 18, 16.7, 16.7]), 1);
+  assert.equal(run([60, 45, 35, 17]), 3);
+  assert.equal(run([33.3, 33.3, 33.3, 33.3]), 0, 'a browser held at 30 fps keeps full quality');
+  const p = new Pacer(); for (let i = 0; i < 500; i++) p.feed(500); assert.equal(p.level, 0, 'a hidden tab is ignored');
 });
