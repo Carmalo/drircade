@@ -18,6 +18,7 @@ import * as L from './sim/life.ts';
 import { PEOPLE, traitOf } from './sim/people.ts';
 import * as N from './sim/neighbours.ts';
 import { SKILLS } from './sim/skills.ts';
+import { Handset } from './ui/handset.ts';
 import { Desktop } from './ui/os.ts';
 import { UI } from './ui/ui.ts';
 import { Chair } from './world/chair.ts';
@@ -67,16 +68,30 @@ async function start() {
   shop.group.add(items.root, bench.space, chair.group, people);
 
   const ui = new UI(document.getElementById('ui')!, cfg, {
-    tool: id => setTool(id), pace: setPace, test: runTest, stand: () => goto('walk'), close: closeUp,
+    tool: id => setTool(id), pace: setPace, test: runTest, stand: () => goto('walk'), close: closeUp, flip: () => { if (phase === 'play' && rig.view !== 'walk' && !test) { bench.flip(); if (rig.view === 'close') closeUp(); } }, phone: usePhone,
     use: () => { if (phase === 'play' && rig.view === 'walk') interact(); }, take: () => { if (phase === 'play') pickPhone(); }, drop: () => { if (phase === 'play') putDown(true); },
     bag: openBag, pause: () => pause(), spin: d => rig.view === 'walk' ? (items.held && (items.held.yaw += d * Math.PI / 8)) : bench.rotate(d),
     resume, newGame: () => { bigScreen(); fresh(); begin(); void save('auto'); },
     load: slot => { bigScreen(); void load(slot); }, save: slot => save(slot, true), quit,
     eat: id => { if (!L.eat(life, id)) return; L.FOODS[id].drinkable ? audio.gulp() : audio.crunch(); dirty = true; },
     settings: s => { storeSettings(s); renderer.apply(s); audio.apply(s); bench.applySettings(s); bench.showHands = s.hands; rig.fov = s.fov; },
-    info: slot => store.info(slot), click: () => { audio.unlock(); audio.click(); }, overlayClosed: () => { ui.hide(); resume(); },
+    info: slot => store.info(slot), click: () => { audio.unlock(); audio.click(); }, overlayClosed: () => { handset.close(); ui.hide(); resume(); },
   });
+  /** Work done on the phone or the computer takes time, and may undo or finish a repair. */
+  const softDone = (minutes: number) => { clock.minutes += minutes; if (!works()) passed = false; bench.refresh(); renderer.dirtyShadows(); dirty = true; };
+  const handset = new Handset(ui, {
+    state: () => bench.state, who: () => life.job?.who ?? 'Someone', time: () => clock.text, changed: softDone,
+    tone: () => audio.chime(true), buzz: () => { audio.buzz(); if (ui.touch) navigator.vibrate?.([120, 80, 120]); }, shutter: () => audio.tick(),
+  });
+  function usePhone() {
+    if (phase !== 'play' || bench.busy || test || !life.job || (rig.view === 'walk' && items.held?.kind !== 'phone')) return;
+    open(); audio.click(); handset.open();
+  }
   const desktop = new Desktop(ui, () => life, {
+    link: {
+      phone: () => life.job && !away() ? bench.state : null, changed: softDone, tick: () => audio.tick(), good: () => audio.chime(true), bad: () => audio.chime(false),
+      handIn: () => { const who = life.job?.who; if (!L.handIn(life, clock.day)) return; clearBench(); audio.till(); dirty = true; ui.hide(); resume(); gain(30, () => {}); ui.say(`The phone goes back to its real owner. ${who} won't be coming back for it.`); next(); void save('auto'); },
+    },
     now: () => ({ day: clock.day, minutes: clock.minutes, text: clock.text }),
     untouched: () => onShelf(items.phoneItem) && !tested && !bench.state.mistakes.length && bench.state.screws.every(c => c.at.k === 'slot') && !bench.state.clips.includes('open'),
     start: id => { if (life.job) { life.job.by = undefined; const back = life.job; life.job = null; L.nextJob(life, id); life.queue.unshift(back); } else L.nextJob(life, id); clearBench(); layOutPhone(); ui.say(`${life.job!.who}'s ${full(life.job!.model)} is on the intake shelf.`); },
@@ -124,7 +139,7 @@ async function start() {
     if (here.id === 'shop') here.light(clock.minutes);
     renderer.dirtyShadows();
   }
-  const stockCount = () => Object.fromEntries((['port', 'battery', 'cover', 'speaker'] as M.SpareKind[]).map(k => [k, L.kindTotal(life, k)])) as Record<M.SpareKind, number>;
+  const stockCount = () => Object.fromEntries(M.SPARE_KINDS.map(k => [k, L.kindTotal(life, k)])) as Record<M.SpareKind, number>;
   const places: Record<PlaceId, Place> = { shop: shopPlace, street, market, home };
   here = shopPlace;
   for (const p of Object.values(places)) { p.group.visible = false; scene.add(p.group); }
@@ -167,7 +182,7 @@ async function start() {
   }
   function layOutPhone() {
     const j = life.job!;
-    view.tint = j.tint; bench.load(M.newPhone(j.faults, j.model));
+    view.tint = j.tint; bench.load(M.newPhone(j.faults, j.model, j.stolen));
     Object.assign(items.phoneItem, startItems()[0]); passed = tested = false; started = L.abs(clock.day, clock.minutes); items.moved = true; dirty = true;
   }
   /** Put the next waiting phone out, if there is one. */
@@ -376,7 +391,7 @@ async function start() {
     if (!r) { ui.say('That save can\'t be read.', true); return; }
     const d = r.data as SaveData;
     clearGuest(false); life = d.life; Object.assign(clock, d.clock); rebuild(); view.tint = life.job?.tint ?? 0;
-    bench.load(d.phone); items.load(d.items); started = d.started; passed = d.passed ?? works(); tested = d.tested ?? passed; lateTold = false; warned = 0;
+    bench.load(M.modern(d.phone)); items.load(d.items); started = d.started; passed = d.passed ?? works(); tested = d.tested ?? passed; lateTold = false; warned = 0;
     if (d.chair) Object.assign(chair, d.chair);
     shop.setStock(stockCount()); lights2(d.lamp, d.tube); applyGear(); syncStaff(true); show(d.zone); stand(d.player.x, d.player.z, d.player.yaw); player.pitch = d.player.pitch;
     begin();
@@ -475,7 +490,11 @@ async function start() {
     for (const m of s.mistakes) n.set(M.MISTAKES[m], (n.get(M.MISTAKES[m]) ?? 0) + 1);
     tested = true; passed = works(); dirty = true;
     phase = 'paused';
-    ui.report({ boots: r.boots, sound: r.sound, health: r.health, suspects: life.skills.finder && !works() ? M.suspects(s) : null, charge: { steady: 'Steady, 5.0 V at 1.85 A', unstable: 'Drops in and out, never above 0.45 A', none: 'No current drawn' }[r.charge], issues: M.assemblyIssues(s), slips: [...n], spares: s.sparesUsed, minutes: Math.max(0, Math.floor(L.abs(clock.day, clock.minutes) - started)) });
+    const soft = M.todo(s.soft).map(t => t.sign).join('. '), cant = 'Can\'t test it', up = r.boots && !r.stuck;
+    ui.report({ boots: r.boots, power: [!r.boots ? 'No response' : r.stuck ? 'Stuck on the logo' : r.steady ? 'Boots' : 'Boots, then restarts by itself', r.boots && !r.stuck && r.steady], rows: [
+      ['Screen', !r.boots ? cant : r.screen ? 'Clear, touch works' : 'Cracked, part of it ignores touch', r.screen], ['Camera', !up ? cant : r.camera ? 'Sharp' : 'Black', r.camera], ['Vibration', !up ? cant : r.buzz ? 'Works' : 'Nothing', r.buzz],
+      ['Software', !r.boots ? cant : soft || 'Fine', r.boots && !soft],
+    ], sound: r.sound, health: r.health, suspects: life.skills.finder && !works() ? M.suspects(s) : null, charge: { steady: 'Steady, 5.0 V at 1.85 A', unstable: 'Drops in and out, never above 0.45 A', none: 'No current drawn' }[r.charge], issues: M.assemblyIssues(s), slips: [...n], spares: s.sparesUsed, minutes: Math.max(0, Math.floor(L.abs(clock.day, clock.minutes) - started)) });
   }
 
   // --- first person ---
@@ -541,8 +560,8 @@ async function start() {
       if (i.kind === 'bag' && onMat()) {
         const n = bench.state.parts.filter(q => q.at === 'bench').length, kind = i.part ?? 'port', model: ModelId = i.model ?? 'x1', grade = i.grade ?? 'original';
         if (model !== bench.state.model) { ui.say(`That's a ${full(model)} part. This is a ${full(bench.state.model)}.`); return; }
-        items.remove(i); M.addSpare(bench.state, kind, kind === 'cover' ? -205 : -112, kind === 'cover' ? 20 : 24 + (n % 3) * 26, grade, L.isDud(grade)); bench.refresh();
-        ui.say(`The new ${kind} is on the mat, left of the phone.`); done(); return;
+        items.remove(i); M.addSpare(bench.state, kind, kind === 'cover' || kind === 'screen' ? -205 : -112, kind === 'cover' || kind === 'screen' ? 20 : 24 + (n % 3) * 26, grade, L.isDud(grade)); bench.refresh();
+        ui.say(`The new ${kind === 'buzzer' ? 'vibration motor' : kind} is on the mat, left of the phone.`); done(); return;
       }
     }
     items.drop(i, p, aim.o); dirty = true;
@@ -578,9 +597,9 @@ async function start() {
   input.phone = touch.mouse = isPhone();
   input.onKind = on => setTouch(on || input.phone);
 
-  const overlay = () => ui.open === 'sheet' || ui.open === 'os';
+  const overlay = () => ui.open === 'sheet' || ui.open === 'os' || ui.open === 'handset';
   input.onKey = (code, e) => {
-    if ((code === 'Escape' || (code === 'Tab' && overlay())) && ui.open) { e.preventDefault(); if (overlay()) { ui.hide(); resume(); } else if (ui.open === 'pause') resume(); return; }
+    if ((code === 'Escape' || (code === 'Tab' && overlay())) && ui.open) { e.preventDefault(); if (overlay()) { handset.close(); ui.hide(); resume(); } else if (ui.open === 'pause') resume(); return; }
     if (phase !== 'play' || e.metaKey || e.ctrlKey) return;
     audio.unlock();
     if (code === 'Tab' || code === 'KeyI') { openBag(); return; }
@@ -589,16 +608,19 @@ async function start() {
     if (rig.view === 'walk') {
       if (code === 'KeyE') interact();
       else if (code === 'KeyG') putDown(true);
+      else if (code === 'KeyU') usePhone();
       else if (code === 'KeyR') {
         if (items.held) items.held.yaw += Math.PI / 8; else pickPhone();
       } else if (code === 'Escape') pause();
       return;
     }
-    const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(code);
+    const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'].indexOf(code);
     if (n >= 0) setTool(TOOLS[n].id);
+    else if (code === 'KeyF') { if (!test) { bench.flip(); if (rig.view === 'close') closeUp(); } }
+    else if (code === 'KeyU') usePhone();
     else if (code === 'KeyQ') bench.rotate(1);
     else if (code === 'KeyE') { if (bench.holding) bench.rotate(-1); else goto('walk'); }
-    else if (code === 'Space' || code === 'KeyF') closeUp();
+    else if (code === 'Space') closeUp();
     else if (code === 'KeyT') runTest();
     else if (code === 'Escape') { if (bench.busy) bench.up(); else if (rig.view === 'close') closeUp(); else pause(); }
   };
@@ -624,7 +646,7 @@ async function start() {
     if (rig.view === 'walk') { if (items.held) items.held.yaw += d * Math.PI / 12; }
     else if (!bench.wheel(-d)) rig.zoom(d);
   };
-  input.onLock = on => { if (on) looking = false; else if (wantLock && phase === 'play' && rig.view === 'walk') pause(); };
+  input.onLock = on => { if (on) { looking = false; if (!wantLock) input.unlock(); } else if (wantLock && phase === 'play' && rig.view === 'walk') pause(); };
   let resized = 0;
   addEventListener('resize', () => { clearTimeout(resized); resized = window.setTimeout(() => { renderer.apply(cfg); rig.resize(); }, ui.touch ? 120 : 0); });
   addEventListener('blur', () => touch.clear());
@@ -686,7 +708,7 @@ async function start() {
       }
       if (items.held || items.moved) { renderer.dirtyShadows(); items.moved = false; }
       ui.setHint(cfg.hints ? hint() : '');
-      if (ui.touch) ui.setPad({ held: rig.view === 'walk' && !!items.held, take: rig.view === 'walk' && !items.held && focus?.k === 'fixture' && focus.f.id === 'bench' && onMat() && M.canCarry(bench.state), spin: cfg.assist !== 'guided' ? bench.holding : false });
+      if (ui.touch) ui.setPad({ phone: rig.view === 'walk' && items.held?.kind === 'phone', held: rig.view === 'walk' && !!items.held, take: rig.view === 'walk' && !items.held && focus?.k === 'fixture' && focus.f.id === 'bench' && onMat() && M.canCarry(bench.state), spin: cfg.assist !== 'guided' ? bench.holding : false });
     }
     const m = Math.floor(clock.minutes);
     if (m !== lastMinute) {
@@ -703,7 +725,7 @@ async function start() {
     if (here.id === 'home') return clock.minutes >= L.BED ? 'Go to bed to end the day.' : 'Tap water is free. The workshop is down the street.';
     if (clock.minutes >= 22 * 60 && rig.view === 'walk') return 'It\'s late. Lock up and head home.';
     if (guest?.state === 'wait' && rig.view === 'walk') return guest.visit.kind === 'pickup' ? `${guest.visit.job.who} is here to pay. Hand the phone over.` : `${guest.visit.job.who} is waiting. Go and talk.`;
-    if (items.held?.kind === 'phone') return finished() ? 'Fixed. Put it back on the intake shelf by the door.' : 'Take it to the green mat on the workbench.';
+    if (items.held?.kind === 'phone') return finished() ? 'Fixed. Put it back on the intake shelf by the door.' : 'Take it to the green mat on the workbench. U switches the phone on in your hand.';
     if (items.held?.kind === 'bag') return 'Open it on the bench mat, next to the phone.';
     if (items.list.some(i => i.kind === 'delivery') && rig.view === 'walk') return 'There\'s a delivery by the door to unpack.';
     const phone = items.phoneItem;

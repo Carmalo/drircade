@@ -1,13 +1,15 @@
 // Fieldnote, the workshop computer. A light screen in a dark room, so it reads as a monitor.
 import { DEVICES, full, MODELS, type ModelId } from '../repair/layout.ts';
-import type { SpareKind } from '../repair/model.ts';
+import { SPARE_KINDS, type SpareKind } from '../repair/model.ts';
 import { debts, homeOf } from '../sim/neighbours.ts';
 import * as L from '../sim/life.ts';
 import { TRAITS } from '../sim/people.ts';
 import { learnBlock, SKILLS, TREES, type SkillId } from '../sim/skills.ts';
+import { PhoneLink, type LinkHooks } from './link.ts';
 import { h, screwMap, type UI } from './ui.ts';
 
 export interface OSHooks {
+  link: LinkHooks;
   now(): { day: number; minutes: number; text: string };
   /** Whether the phone on hand has been touched yet, so it can still be swapped for another. */
   untouched(): boolean;
@@ -15,9 +17,9 @@ export interface OSHooks {
   order(w: L.Want[], s: L.SupplierId): string | null; buy(id: L.GearId): string | null;
   borrow(): void; upgrade(): void; hire(id: number): string | null; dismiss(id: number): void; learn(id: SkillId): void;
 }
-type App = 'jobs' | 'parts' | 'gear' | 'shop' | 'team' | 'skills' | 'money' | 'sheet';
-const APPS: [App, string][] = [['jobs', 'Jobs'], ['parts', 'Parts'], ['gear', 'Equipment'], ['shop', 'Workshop'], ['team', 'Team'], ['skills', 'Skills'], ['money', 'Accounts'], ['sheet', 'Service sheets']];
-const KINDS: SpareKind[] = ['port', 'battery', 'cover', 'speaker'];
+type App = 'jobs' | 'link' | 'parts' | 'gear' | 'shop' | 'team' | 'skills' | 'money' | 'sheet';
+const APPS: [App, string][] = [['jobs', 'Jobs'], ['link', 'Phone link'], ['parts', 'Parts'], ['gear', 'Equipment'], ['shop', 'Workshop'], ['team', 'Team'], ['skills', 'Skills'], ['money', 'Accounts'], ['sheet', 'Service sheets']];
+const KINDS = SPARE_KINDS;
 const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m) % 60).padStart(2, '0')}`;
 
 export class Desktop {
@@ -27,15 +29,16 @@ export class Desktop {
   private supplier: L.SupplierId = 'halden';
   private note = '';
   private ui: UI; private on: OSHooks; private life: () => L.Life;
-  constructor(ui: UI, life: () => L.Life, on: OSHooks) { this.ui = ui; this.life = life; this.on = on; }
+  private link: PhoneLink;
+  constructor(ui: UI, life: () => L.Life, on: OSHooks) { this.ui = ui; this.life = life; this.on = on; this.link = new PhoneLink(ui, on.link, () => this.draw()); }
 
-  open() { this.note = ''; const j = this.life().job; if (j) this.model = j.model; this.draw(); }
-  private go(a: App) { this.app = a; this.note = ''; this.draw(); }
+  open() { this.link.reset(); this.note = ''; const j = this.life().job; if (j) this.model = j.model; this.draw(); }
+  private go(a: App) { this.link.reset(); this.app = a; this.note = ''; this.draw(); }
   private do(f: () => string | null | void, ok = '') { this.note = f() ?? ok; this.draw(); }
 
   private draw() {
     const keep = document.querySelector('.screen .app')?.scrollTop ?? 0, same = document.querySelector<HTMLElement>('.screen')?.dataset.app === this.app;
-    const l = this.life(), t = this.on.now(), body = { jobs: () => this.jobs(l, t.day), parts: () => this.parts(l), gear: () => this.gear(l), shop: () => this.shop(l), team: () => this.team(l), skills: () => this.skills(l), money: () => this.money(l), sheet: () => this.sheet() }[this.app]();
+    const l = this.life(), t = this.on.now(), body = { jobs: () => this.jobs(l, t.day), link: () => this.link.body(l.job), parts: () => this.parts(l), gear: () => this.gear(l), shop: () => this.shop(l), team: () => this.team(l), skills: () => this.skills(l), money: () => this.money(l), sheet: () => this.sheet() }[this.app]();
     const app = h('div', { className: 'app' }, this.note ? h('p', { className: 'note' }, this.note) : null, ...body);
     this.ui.show('os', h('div', { className: 'screen', 'data-app': this.app },
       h('div', { className: 'top' }, h('b', {}, 'Fieldnote'), h('span', {}, `Day ${t.day}, ${t.text}`), h('span', { className: 'num' }, `Level ${L.level(l)}`), h('span', { className: 'num cashline' }, L.euro(l.money)), this.ui.btn('Close', () => this.ui.closeOverlay(), { className: 'off' })),
@@ -126,7 +129,7 @@ export class Desktop {
     const d = DEVICES[this.model], lens = (k: string) => d.slots.filter(o => o.part === k);
     return [h('h2', {}, 'Service sheets'), h('div', { className: 'pick' }, ...MODELS.map(m => this.ui.btn(full(m), () => { this.model = m; this.draw(); }, { className: m === this.model ? 'sel' : '' }))),
       h('div', { className: 'service' }, screwMap(d), h('div', {}, h('p', {}, d.about),
-        h('table', {}, ...d.kinds.filter(k => k !== 'battery').map(k => h('tr', {}, h('td', {}, d.parts[k].name), h('td', { className: 'num' }, lens(k).length ? `${lens(k).length} x ${lens(k)[0].len.toFixed(1)} mm` : d.sealed ? 'Adhesive' : `${d.clips.length} clips`)))),
+        h('table', {}, ...d.kinds.filter(k => k !== 'battery').map(k => h('tr', {}, h('td', {}, d.parts[k].name), h('td', { className: 'num' }, k === 'screen' ? 'Adhesive, from the front' : k === 'camera' || k === 'buzzer' ? 'Press fit' : lens(k).length ? `${lens(k).length} x ${lens(k)[0].len.toFixed(1)} mm` : d.sealed ? 'Adhesive' : `${d.clips.length} clips`)))),
         h('ul', {}, h('li', {}, 'Unplug the battery before any other connector. Plug it back in last.'),
           d.kinds.includes('plate') ? h('li', {}, 'A screw longer than the plate ones goes through the main board.') : h('li', {}, 'Connectors sit in the open, so go easy with metal tools.'),
           h('li', {}, d.sealed ? 'Warm the seam at each point to around 60 degrees and pry before it cools. Past 100 you cook the battery.' : `${d.clips.length} cover clips. Pry slowly.`),

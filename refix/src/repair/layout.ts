@@ -1,7 +1,7 @@
 // Every phone in the game, as data. Millimetres, face down: +x right, +z towards the player
 // (charging port edge), +y up. The bench uses the same space, origin under the phone.
 
-export type PartKind = 'cover' | 'plate' | 'speaker' | 'port' | 'battery';
+export type PartKind = 'cover' | 'plate' | 'speaker' | 'port' | 'battery' | 'screen' | 'camera' | 'buzzer';
 export type ConnId = 'battery' | 'flex';
 export type ModelId = 'x1' | 'pico' | 'mini' | 'fjell' | 'lumen' | 'vanta';
 
@@ -31,6 +31,10 @@ export interface Device {
   cams: { x: number; z: number; r: number }[];
   bump: { x: number; z: number; w: number; l: number; r: number };
   motor: { x: number; z: number };
+  /** Where the screen is glued to the frame. Only reachable with the phone turned over. */
+  edges: Clip[];
+  /** Where water does its damage on the board. */
+  damp: { x: number; z: number }[];
   frame: number;
   finishes: number[];
 }
@@ -43,6 +47,9 @@ interface Spec {
   clips: 4 | 6; sealed?: boolean; looseBattery?: boolean;
   cams: 'pair' | 'one' | 'trio' | 'bar'; frame: number; finishes: number[];
 }
+
+/** A phone lying on its back sits this high, camera bump and all. */
+export const FLIP_Y = 10.4;
 
 function device(s: Spec): Device {
   const m = s.side ?? 1, iw = s.w / 2 - 2.6, il = s.l / 2 - 2.6, bl = s.boardL ?? 46, n = { cover: 4, plate: 2, speaker: 3, port: 2, ...s.count };
@@ -64,21 +71,27 @@ function device(s: Spec): Device {
   const cam = (-iw + 15.4) * m, top = -il;
   const cams = { pair: [{ x: cam, z: top + 11.4, r: 5.6 }, { x: cam, z: top + 23.9, r: 4.6 }], one: [{ x: cam, z: top + 12, r: 6.4 }], trio: [{ x: cam, z: top + 10.6, r: 4.9 }, { x: cam, z: top + 22, r: 4.9 }, { x: cam + 11.4 * m, z: top + 16.3, r: 4.4 }], bar: [{ x: cam, z: top + 12, r: 5 }, { x: cam + 13 * m, z: top + 12, r: 5 }] }[s.cams];
   const bump = { pair: { x: cam, z: top + 17.9, w: 17, l: 30, r: 6 }, one: { x: cam, z: top + 12, w: 18, l: 18, r: 8.9 }, trio: { x: cam + 5 * m, z: top + 16.5, w: 27, l: 27, r: 8 }, bar: { x: 0, z: top + 12, w: s.w - 12, l: 15, r: 7.4 } }[s.cams];
+  const box = { x0: Math.min(...cams.map(c => c.x)) - 6.2, x1: Math.max(...cams.map(c => c.x)) + 6.2, z0: Math.min(...cams.map(c => c.z)) - 5.8, z1: Math.max(...cams.map(c => c.z)) + 5.8 }, motor = { x: (iw - 5.4) * m, z: il - 19.4 };
   return {
     id: s.id, brand: s.brand, name: s.name, about: s.about, level: s.level, worth: s.worth,
     body: { w: s.w, l: s.l, h: 8, r: s.r }, side: m, sealed: !!s.sealed, frame: s.frame, finishes: s.finishes, cams, bump,
-    kinds: (['cover', 'plate', 'speaker', 'port', 'battery'] as PartKind[]).filter(k => k !== 'plate' || n.plate > 0),
+    kinds: (['cover', 'plate', 'speaker', 'port', 'battery', 'screen', 'camera', 'buzzer'] as PartKind[]).filter(k => k !== 'plate' || n.plate > 0),
     parts: {
       cover: { name: 'Back cover', w: s.w - 1.4, l: s.l - 1.4, h: 1.2, x: 0, y: 7.8, z: 0 },
       plate: geom('Connector plate', fx - 36, fx + 7, cz - 5.5, cz + 5.5, 0.5, 5.3),
       speaker: geom('Speaker housing', spk.x0, spk.x1, spk.z0, spk.z1, 2.2, 4.9),
       port: geom('Port assembly', -20, 23, il - 18.4, il - 1.4, 1, 2.6),
       battery: geom('Battery', bat.x0, bat.x1, bat.z0, bat.z1, 4, 2.5),
+      // Height with the phone turned over
+      screen: { name: 'Screen', w: s.w - 1, l: s.l - 1, h: 1.25, x: 0, y: FLIP_Y - 1.3, z: 0 },
+      camera: { name: 'Camera module', w: box.x1 - box.x0, l: box.z1 - box.z0, h: 4.6, x: (box.x0 + box.x1) / 2, y: 2.7, z: (box.z0 + box.z1) / 2 },
+      buzzer: { name: 'Vibration motor', w: 9.4, l: 9.4, h: 2.6, x: motor.x, y: 2.5, z: motor.z },
     },
     slots, clips, board: { w: s.w - 7.5, l: bl, z: -il + 1.9 + bl / 2 },
     conns: { battery: { name: 'Battery connector', x: (fx - 22.5) * m, y: 4.4, z: cz }, flex: { name: 'Port flex connector', x: fx * m, y: 4.4, z: cz } },
     glue: s.looseBattery ? null : { x: ((bat.x0 + bat.x1) / 2) * m, y: 5, z: bat.z1 + 1 },
-    motor: { x: (iw - 5.4) * m, z: il - 19.4 },
+    motor, edges: [{ name: 'left', x: -sx, z: 0 }, { name: 'top', x: 0, z: -sz }, { name: 'right', x: sx, z: 0 }, { name: 'bottom', x: 0, z: sz }],
+    damp: [{ x: (iw - 16) * m, z: -il + 11 }, { x: (iw - 25) * m, z: -il + 20 }, { x: 2 * m, z: cz - 11 }],
   };
 }
 

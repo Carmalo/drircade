@@ -102,6 +102,7 @@ export class Audio {
   connector() { this.burst(3100, 5, 0.03, 0.6); this.tone(1300, 0.03, 0.07, 'triangle', 'effects', 900); }
   lay() { this.burst(520, 1.2, 0.08, 0.5); this.burst(2300, 3, 0.03, 0.14); }
   thud() { this.burst(210, 0.9, 0.16, 0.8, 'lowpass'); }
+  scrub() { this.burst(3200 + Math.random() * 900, 1.4, 0.07, 0.28, 'highpass'); }
   tear() { this.burst(4300, 0.8, 0.3, 0.6, 'highpass'); }
   spark() { this.burst(6500, 0.7, 0.07, 0.8, 'highpass'); this.burst(5200, 0.7, 0.16, 0.3, 'highpass'); }
   toggle() { this.burst(1700, 4, 0.04, 0.6); }

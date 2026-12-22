@@ -1,8 +1,8 @@
 // Meshes for the ORION X1. Everything here is in millimetres, parented to a 0.001 group.
 import * as THREE from 'three';
-import { DEVICES, slotOf, type ConnId, type Device, type ModelId } from './layout.ts';
+import { DEVICES, FLIP_Y, slotOf, type ConnId, type Device, type ModelId } from './layout.ts';
 import { TURNS, type Screw } from './fastener.ts';
-import { fitted, type Part, type PhoneState } from './model.ts';
+import { fitted, testPhone, type Part, type PhoneState } from './model.ts';
 import type { Materials } from '../world/materials.ts';
 import { canvasTexture, grain, pcb } from '../world/textures.ts';
 
@@ -60,8 +60,10 @@ export class Ribbon {
 interface PortView { ribbon: Ribbon; plug: THREE.Group }
 
 export class PhoneView {
-  /** Frame, board and battery. Moves with the phone. */
+  /** Moves with the phone, wherever it lies. */
   readonly phone = new THREE.Group();
+  /** Frame, board and battery. Turns over inside `phone`. */
+  private shell = new THREE.Group();
   /** Loose parts and screws on the bench. */
   readonly bench = new THREE.Group();
   private parts = new Map<string, THREE.Group>();
@@ -114,8 +116,11 @@ export class PhoneView {
       head: new THREE.ExtrudeGeometry(cross, { depth: 0.42, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 2, curveSegments: 16 }).rotateX(-Math.PI / 2).translate(0, 0.1, 0),
       recess: new THREE.CylinderGeometry(1, 1, 0.12, 18).translate(0, 0.06, 0),
     };
-    this.alu = this.mat.alu.clone(); this.phone.add(this.body);
+    this.alu = this.mat.alu.clone(); this.shell.add(this.body); this.phone.add(this.shell);
   }
+
+  /** 0 face down, 1 screen up, lifted a little on the way round. */
+  flip(k: number) { const e = k * k * (3 - 2 * k); this.shell.rotation.z = e * Math.PI; this.shell.position.y = e * FLIP_Y + Math.sin(e * Math.PI) * 42; }
 
   private mesh(g: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], parent: THREE.Object3D, x = 0, y = 0, z = 0) {
     const o = new THREE.Mesh(g, mat);
@@ -131,8 +136,10 @@ export class PhoneView {
     const M = { ...this.mat, alu: this.alu }, P = this.body, D = this.d, BODY = D.body, SLOTS = D.slots, il = BODY.l / 2 - 2.6, iw = BODY.w / 2 - 2.6, m = D.side, ring = roundRect(BODY.w, BODY.l, BODY.r);
     ring.holes.push(roundRect(BODY.w - 5.2, BODY.l - 5.2, BODY.r - 2.5) as THREE.Path);
     this.mesh(slab(ring, BODY.h, BODY.w, BODY.l, 0.6), M.alu, P);
-    this.mesh(slab(roundRect(BODY.w - 1, BODY.l - 1, BODY.r - 0.5), 1.2, BODY.w, BODY.l, 0.3), M.glass, P, 0, 0.05, 0);
     this.mesh(slab(roundRect(BODY.w - 5, BODY.l - 5, BODY.r - 2.4), 1.2, BODY.w, BODY.l), M.mid, P, 0, 1.3, 0);
+    // What you see with the screen off: the plate it sits on, its glue and its plug
+    this.box(BODY.w - 14, 0.1, BODY.l - 26, M.shield, P, 0, 1.18, 0, 4); this.box(10, 0.5, 5, M.black, P, 0, 0.75, BODY.l / 2 - 24, 0.4);
+    for (const s of [-1, 1]) this.box(1.6, 0.12, BODY.l - 24, M.tape, P, s * (BODY.w / 2 - 3.4), 1.16, 0, 0.3);
     // Side keys and antenna breaks
     this.box(1, 2.4, 22, M.alu, P, -BODY.w / 2 - 0.1, 2.8, -34, 0.4); this.box(1, 2.4, 11, M.alu, P, BODY.w / 2 + 0.1, 2.8, -28, 0.4);
     for (const z of [-il + 17, il - 15]) for (const s of [-1, 1]) this.box(2.72, 7.6, 1, M.black, P, s * (BODY.w / 2 - 1.32), 0.25, z, 0.1);
@@ -163,16 +170,11 @@ export class PhoneView {
       this.mesh(new THREE.PlaneGeometry(Math.min(22, a - 4), 11).rotateX(-Math.PI / 2), std2(label([`${D.brand.slice(0, 3).toUpperCase()}-${D.id.toUpperCase()}`, 'REV 04']), 0.6), P, ax, 5.12, -il + 14);
     } else { this.box(free, 1.6, 13, M.shield, P, (from + to) / 2, 3.5, -il + 12, 1.2); this.box(w * 0.55, 1.5, conn + il - 30, M.shield, P, m * -3, 3.5, (-il + 24 + conn - 6) / 2, 1.2); }
     this.box(12, 1.5, 6.5, M.shield, P, m * (-iw + 9), 3.5, conn, 1);
-    for (const c of D.cams) {
-      this.box(12.4, 3.6, 11.6, M.black, P, c.x, 2.7, c.z, 1); this.mesh(new THREE.CylinderGeometry(c.r, c.r, 1.2, 36), M.steel, P, c.x, 6.6, c.z);
-      this.mesh(new THREE.CylinderGeometry(c.r - 0.7, c.r - 0.7, 0.1, 36), M.glass, P, c.x, 7.24, c.z);
-    }
     for (const id of ['battery', 'flex'] as ConnId[]) this.box(9.5, 0.6, 5, M.black, P, D.conns[id].x, 3.45, D.conns[id].z, 0.4);
     // Battery
     const bat = D.parts.battery;
     if (D.glue) for (const s of [-1, 1]) this.box(9, 0.12, bat.l - 12, M.tape, P, bat.x + s * bat.w * 0.27, 2.5, bat.z, 0.5); // adhesive strips
-    // Vibration motor, lower antenna
-    this.mesh(new THREE.CylinderGeometry(4.4, 4.4, 2.6, 28), M.steel, P, D.motor.x, 3.8, D.motor.z);
+    // Lower antenna
     this.box(9, 0.5, 9, M.gold, P, D.motor.x, 2.5, D.motor.z + 10, 0.6);
     // Clip pockets along the frame
     if (D.sealed) { const seal = roundRect(BODY.w - 1.2, BODY.l - 1.2, BODY.r - 0.6); seal.holes.push(roundRect(BODY.w - 4.6, BODY.l - 4.6, BODY.r - 2.2) as THREE.Path); this.mesh(slab(seal, 0.1, BODY.w, BODY.l), M.tape, P, 0, 7.95, 0); }
@@ -208,6 +210,23 @@ export class PhoneView {
       const crack = new THREE.Group(); crack.name = 'crack';
       for (const [x, z, len, a] of [[22, 40, 26, 0.9], [27, 52, 15, 2.2], [16, 33, 11, 0.2], [6, 44, 34, 0.35], [-4, 30, 40, 1.25], [-14, 52, 24, 2.6], [12, 8, 48, 1.7], [24, 14, 20, 2.9], [-20, 14, 30, 0.6]]) this.mesh(new THREE.BoxGeometry(len, 0.02, 0.18), M.crack, crack, x, d.h + 0.02, z).rotation.y = a;
       g.add(crack);
+    } else if (p.kind === 'screen') {
+      this.mesh(slab(roundRect(d.w, d.l, BODY.r - 0.5), d.h, d.w, d.l, 0.3), M.glass, g);
+      const lit = this.mesh(new THREE.ShapeGeometry(roundRect(d.w - 5, d.l - 5, BODY.r - 2.6)).rotateX(-Math.PI / 2), this.display(), g, 0, d.h + 0.02, 0); lit.name = 'lit'; lit.castShadow = false;
+      const uv = lit.geometry.attributes.uv, at = lit.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, at.getX(i) / (d.w - 5) + 0.5, 0.5 - at.getZ(i) / (d.l - 5));
+      const crack = new THREE.Group(); crack.name = 'crack';
+      const hub = [d.w * 0.18, -d.l * 0.2];
+      for (let i = 0; i < 11; i++) { const a = i * 0.571 + 0.2, len = 24 + ((i * 37) % 46), bend = a + ((i % 3) - 1) * 0.35; const put = (x: number, z: number, L: number, t: number) => { if (Math.abs(x) < d.w / 2 - 3 && Math.abs(z) < d.l / 2 - 3) this.mesh(new THREE.BoxGeometry(L, 0.02, 0.2), M.crack, crack, x, d.h + 0.04, z).rotation.y = -t; };
+        put(hub[0] + Math.cos(a) * len * 0.25, hub[1] + Math.sin(a) * len * 0.25, len * 0.5, a); put(hub[0] + Math.cos(a) * len * 0.5 + Math.cos(bend) * len * 0.22, hub[1] + Math.sin(a) * len * 0.5 + Math.sin(bend) * len * 0.22, len * 0.45, bend); put(hub[0] + Math.cos(a) * 9, hub[1] + Math.sin(a) * 9, 5, a + 1.57); }
+      g.add(crack);
+    } else if (p.kind === 'camera') {
+      this.box(d.w, 3.3, d.l, M.black, g, 0, 0, 0, 1);
+      for (const c of D.cams) { const x = c.x - d.x, z = c.z - d.z; this.mesh(new THREE.CylinderGeometry(c.r, c.r, 1.3, 36), M.steel, g, x, 3.85, z); this.mesh(new THREE.CylinderGeometry(c.r - 0.7, c.r - 0.7, 0.1, 36), M.glass, g, x, 4.54, z);
+        if (p.dead) for (const a of [0.4, 1.7, 2.6]) this.mesh(new THREE.BoxGeometry(c.r * 1.3, 0.03, 0.16), M.crack, g, x, 4.61, z).rotation.y = a; }
+      this.box(5, 0.5, 3, M.gold, g, 0, 3.3, d.l / 2 - 2, 0.3);
+    } else if (p.kind === 'buzzer') {
+      this.mesh(new THREE.CylinderGeometry(4.4, 4.4, 2.6, 28), M.steel, g, 0, 1.3, 0); this.mesh(new THREE.TorusGeometry(3.1, 0.16, 8, 28).rotateX(Math.PI / 2), M.mid, g, 0, 2.62, 0);
+      if (p.dead) this.mesh(new THREE.CircleGeometry(2.6, 20).rotateX(-Math.PI / 2), M.scorch, g, 0.6, 2.64, 0.4);
     } else if (p.kind === 'plate') {
       this.mesh(slab(holes(roundRect(d.w, d.l, 2), 0.95), d.h, d.w, d.l, 0.1), M.shield, g);
       for (const id of ['battery', 'flex'] as ConnId[]) this.box(9, 0.2, 5, M.black, g, D.conns[id].x - d.x, d.h, 0, 0.5);
@@ -235,6 +254,26 @@ export class PhoneView {
     }
     this.parts.set(p.id, g);
     return g;
+  }
+
+  private glow: THREE.MeshBasicMaterial | null = null;
+  /** What the phone shows when it lies there switched on. */
+  private display() {
+    return this.glow ??= new THREE.MeshBasicMaterial({ map: canvasTexture(256, 544, g => {
+      const s = g.createLinearGradient(0, 0, 0, 544); s.addColorStop(0, '#1d4a55'); s.addColorStop(0.55, '#3f7d79'); s.addColorStop(1, '#c79a5c'); g.fillStyle = s; g.fillRect(0, 0, 256, 544);
+      g.fillStyle = '#f3f1e6'; g.textAlign = 'center'; g.font = '500 74px Geist, sans-serif'; g.fillText('10:24', 128, 130); g.font = '400 19px Geist, sans-serif'; g.fillText('2 missed calls', 128, 166);
+    }), toneMapped: false });
+  }
+
+  /** Fluff in the port and corrosion on the board, shrinking as they get scrubbed. */
+  private dirt: THREE.Mesh[] = [];
+  private grime(s: PhoneState) {
+    const D = this.d;
+    if (!this.dirt.length) {
+      const fluff = new THREE.MeshStandardMaterial({ color: 0x8d8a92, roughness: 1 }), mk = (n: number, r: number, mat: THREE.Material, x: number, y: number, z: number, spread: [number, number]) => { const g = new THREE.Group(); g.position.set(x, y, z); for (let i = 0; i < n; i++) { const a = i * 2.4, q = Math.sqrt((i + 0.5) / n); this.mesh(new THREE.IcosahedronGeometry(r * (0.6 + ((i * 7) % 5) * 0.16), 1), mat, g, Math.cos(a) * q * spread[0], 0, Math.sin(a) * q * spread[1]); } this.shell.add(g); return g as unknown as THREE.Mesh; };
+      this.dirt = [mk(16, 0.75, fluff, 0, 4.4, D.body.l / 2 + 0.3, [4.4, 0.9]), ...D.damp.map(p => mk(22, 0.55, this.mat.verdigris, p.x, 5.25, p.z, [5.4, 3.8]))];
+    }
+    [s.lint, ...s.rust].forEach((v, i) => { const g = this.dirt[i]; g.visible = v > 0; g.scale.setScalar(0.35 + v * 0.65); });
   }
 
   private buildScrew(sc: Screw) {
@@ -267,20 +306,23 @@ export class PhoneView {
       g.removeFromParent();
       g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry !== this.screwGeo.head && m.geometry !== this.screwGeo.recess) m.geometry.dispose(); });
     }
+    for (const g of this.dirt) g.removeFromParent(); this.dirt = [];
     this.parts.clear(); this.ports.clear(); this.cells.clear(); this.screws.clear();
   }
 
   /** Bring every mesh in line with the state. `bit` is the group screws ride on. */
   sync(s: PhoneState, bit: THREE.Object3D, held?: { y: number }) {
     if (this.built !== s.model) this.use(s.model);
-    const D = this.d;
+    const D = this.d, r = testPhone(s), on = r.boots && !r.stuck && !s.soft.dim;
+    this.grime(s);
     for (const p of s.parts) {
-      const g = this.parts.get(p.id) ?? this.buildPart(p), home = p.at === 'slot' ? this.phone : this.bench;
+      const g = this.parts.get(p.id) ?? this.buildPart(p), home = p.at === 'slot' ? this.shell : this.bench;
       if (g.parent !== home) home.add(g);
       const shut = p.kind === 'cover' && p.at === 'slot' ? s.clips.filter(c => c === 'open').length * 0.12 : 0;
       const slim = p.at === 'bench' && p.kind !== 'cover' ? 0.2 : 0;
       g.position.set(p.x, p.at === 'slot' ? D.parts[p.kind].y + shut : p.at === 'held' ? held?.y ?? 16 : slim, p.z);
       g.rotation.y = p.yaw;
+      if (p.kind === 'screen') { const inn = p.at === 'slot', up = inn ? s.edges.filter(c => c !== 'shut').length * 0.12 : 0; g.rotation.z = inn ? Math.PI : 0; if (inn) g.position.y = 1.3 - up; g.getObjectByName('crack')!.visible = !!p.cracked; g.getObjectByName('lit')!.visible = inn && on; }
       if (p.kind === 'cover') g.getObjectByName('crack')!.visible = !!p.cracked;
       if (p.port) this.flexShape(s, p, g);
       if (p.kind === 'battery') {
@@ -299,7 +341,7 @@ export class PhoneView {
       const g = this.screws.get(sc.id) ?? this.buildScrew(sc);
       g.getObjectByName('burr')!.visible = sc.wear >= 1;
       if (sc.at.k === 'bit') { if (g.parent !== bit) bit.add(g); g.position.set(0, -0.45, 0); g.rotation.set(0, 0, 0); continue; }
-      const inPhone = sc.at.k === 'slot', home = inPhone ? this.phone : this.bench;
+      const inPhone = sc.at.k === 'slot', home = inPhone ? this.shell : this.bench;
       if (g.parent !== home) home.add(g);
       if (sc.at.k === 'slot') {
         const o = slotOf(D, sc.at.id);

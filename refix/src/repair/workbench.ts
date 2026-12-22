@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Audio } from '../engine/audio.ts';
 import type { Settings } from '../engine/settings.ts';
-import { BENCH, MAT, SCREW_LENGTHS, TIN, type ConnId, type Slot } from './layout.ts';
+import { BENCH, FLIP_Y, MAT, SCREW_LENGTHS, TIN, type ConnId, type Slot } from './layout.ts';
 import { neededPressure, SNUG, TURNS, turnScrew, type Screw } from './fastener.ts';
 import * as M from './model.ts';
 import { PhoneView } from './phoneView.ts';
@@ -13,7 +13,9 @@ type Target =
   | { k: 'slot'; slot: Slot; x: number; y: number; z: number; r: number }
   | { k: 'mat'; x: number; y: number; z: number; r: number }
   | { k: 'tin'; len: number; x: number; y: number; z: number; r: number }
-  | { k: 'clip'; i: number; x: number; y: number; z: number; r: number }
+  | { k: 'clip'; i: number; /** An edge of the screen, not of the back. */ front?: boolean; x: number; y: number; z: number; r: number }
+  /** Something to scrub: -1 is the charging port, the rest are spots on the board. */
+  | { k: 'dirt'; i: number; x: number; y: number; z: number; r: number }
   | { k: 'conn'; id: ConnId; x: number; y: number; z: number; r: number }
   | { k: 'glue'; x: number; y: number; z: number; r: number }
   | { k: 'part'; p: M.Part; x: number; y: number; z: number; r: number };
@@ -25,6 +27,7 @@ type Action =
   | { k: 'straighten'; id: ConnId; at: number }
   | { k: 'extract'; sc: Screw; slot: Slot; at: number }
   | { k: 'heat'; i: number; hot: number }
+  | { k: 'scrub'; t: Extract<Target, { k: 'dirt' }>; sound: number }
   | { k: 'drag'; p: M.Part; dx: number; dz: number };
 
 export interface Gauge { value: number; mark?: number; text: string; tone: 'idle' | 'good' | 'bad' }
@@ -83,13 +86,22 @@ export class Workbench {
   }
 
   applySettings(s: Settings) { this.set = s; }
-  load(s: M.PhoneState) { this.act = null; this.state = s; this.view.reset(); this.refresh(); }
-  refresh() { this.view.sync(this.state, this.rack.bit, { y: this.heldY() }); this.stale = false; }
+  load(s: M.PhoneState) { this.act = null; this.state = s; this.turn = s.flipped ? 1 : 0; this.view.reset(); this.refresh(); }
+  /** 0 face down, 1 screen up. Eases between them. */
+  private turn = 0;
+  flip() {
+    if (this.act) return;
+    if (M.screwOnBit(this.state)) { this.ev.say('Put the screw on the magnetic mat first.'); return; }
+    const why = M.flipBlock(this.state);
+    if (why) { this.ev.say(why); return; }
+    this.state.flipped = !this.state.flipped; this.audio.lay(); this.touch(); this.ev.changed();
+  }
+  refresh() { this.view.sync(this.state, this.rack.bit, { y: this.heldY() }); this.view.flip(this.turn); this.stale = false; }
   /** Where the gauge sits: on the work while a tool is engaged, else at the cursor. */
   get anchor() {
     const a = this.act;
     if (a?.k === 'turn') return this.screen(a.slot.x, a.slot.y, a.slot.z);
-    if (a?.k === 'lever' || a?.k === 'press') return this.screen(a.t.x, a.t.y, a.t.z);
+    if (a?.k === 'lever' || a?.k === 'press' || a?.k === 'scrub') return this.screen(a.t.x, a.t.y, a.t.z);
     if (a?.k === 'heat') { const c = this.dev.clips[a.i]; return this.screen(c.x, 8, c.z); }
     return this.cursor;
   }
@@ -100,6 +112,7 @@ export class Workbench {
   leave() {
     if (this.act?.k === 'drag') this.release();
     this.act = null; this.hover = null;
+    if (this.state.flipped && M.fitted(this.state, 'screen')) { this.state.flipped = false; this.turn = 0; this.refresh(); }
     this.marks.visible = this.ring.visible = false;
     this.rack.show(null);
   }
@@ -141,6 +154,7 @@ export class Workbench {
 
   private find(): Target | null {
     const s = this.state, cover = M.fitted(s, 'cover');
+    if (s.flipped) return this.findFront();
     const slots = this.dev.slots.filter(o => M.slotReachable(s, o));
     const pins = (): Target[] => M.connReachable(s) ? (['battery', 'flex'] as ConnId[]).map(id => ({ k: 'conn', id, ...this.dev.conns[id], r: 5 })) : [];
     const clips = (w: M.Clip): Target[] => cover ? this.dev.clips.flatMap((c, i) => s.clips[i] === w ? [{ k: 'clip' as const, i, x: c.x, y: 8, z: c.z, r: 9 }] : []) : [];
@@ -159,8 +173,16 @@ export class Workbench {
       case 'heat': return this.dev.sealed ? this.nearest(clips('shut')) : null;
       case 'spudger': return this.nearest([...clips('shut'), ...pins(), ...(M.glueReachable(s) ? [{ k: 'glue' as const, ...this.dev.glue!, r: 12 }] : [])]);
       case 'tweezers': return this.nearest(pins().filter(t => t.k === 'conn' && (s.conns[t.id].bent || s.conns[t.id].on))) ?? this.overPart();
+      case 'brush': return this.nearest([...(s.lint > 0 ? [{ k: 'dirt' as const, i: -1, x: 0, y: 4.4, z: this.dev.body.l / 2 + 1, r: 9 }] : []), ...(cover ? [] : this.dev.damp.flatMap((p, i) => s.rust[i] > 0 ? [{ k: 'dirt' as const, i, x: p.x, y: 5.4, z: p.z, r: 7 }] : []))]);
       case 'hand': return this.nearest([...clips('open'), ...pins().filter(t => t.k === 'conn' && !s.conns[t.id].on)]) ?? this.overPart();
     }
+  }
+  /** Screen up: only its edges, the screen itself and whatever lies on the bench. */
+  private findFront(): Target | null {
+    const s = this.state, on = M.fitted(s, 'screen'), edges = (w: M.Clip): Target[] => on ? this.dev.edges.flatMap((c, i) => s.edges[i] === w ? [{ k: 'clip' as const, front: true, i, x: c.x, y: FLIP_Y, z: c.z, r: 10 }] : []) : [];
+    if (this.tool === 'spudger') return this.nearest(edges('shut'));
+    if (this.tool === 'hand') return this.nearest(edges(on?.cracked ? 'broken' : 'open')) ?? this.overPart();
+    return this.tool === 'tweezers' ? this.overPart() : null;
   }
   private overMat(): Target | null {
     const p = this.onPlane(2.5);
@@ -178,7 +200,8 @@ export class Workbench {
       const cs = Math.cos(p.yaw), sn = Math.sin(p.yaw), dx = c.x - p.x, dz = c.z - p.z;
       const u = dx * cs - dz * sn, v = dx * sn + dz * cs;
       if (Math.abs(u) > d.w / 2 + 1 || Math.abs(v) > d.l / 2 + 1) continue;
-      if (p.at === 'slot' && p.kind !== 'cover' && M.fitted(this.state, 'cover')) continue;
+      if (p.at === 'slot' && (p.kind === 'screen') !== this.state.flipped) continue;
+      if (p.at === 'slot' && p.kind !== 'cover' && !this.state.flipped && M.fitted(this.state, 'cover')) continue;
       if (p.at === 'slot' && p.kind === 'port' && M.fitted(this.state, 'speaker')) continue;
       hits.push({ k: 'part', p, x: p.x, y, z: p.z, r: 5 });
     }
@@ -225,6 +248,13 @@ export class Workbench {
       this.act = { k: 'extract', sc: t.sc, slot: t.slot, at: 0 };
     } else if (this.tool === 'heat') {
       if (t.k === 'clip') { this.act = { k: 'heat', i: t.i, hot: 0 }; this.audio.blower(true); }
+    } else if (t.k === 'dirt') {
+      if (t.i >= 0 && s.conns.battery.on) {
+        if (this.set.assist === 'guided') { this.ev.say('Unplug the battery before you put alcohol on the board.'); return; }
+        const c = M.fitted(s, 'battery'); if (c) c.health = Math.max(20, c.health! - 14);
+        this.audio.spark(); this.err('wet', 'Alcohol on a live board. It sparked, and the battery took some of it. Unplug it first.'); return;
+      }
+      this.act = { k: 'scrub', t, sound: 0 };
     } else if (t.k === 'glue') {
       if (s.conns.battery.on) { this.ev.say('Unplug the battery first.'); return; }
       this.act = { k: 'lever', t, at: 0, pull: 0, speed: 0 };
@@ -256,9 +286,9 @@ export class Workbench {
   }
 
   private grab(p: M.Part) {
-    const small = p.kind === 'plate' || p.kind === 'port';
+    const small = p.kind === 'plate' || p.kind === 'port' || p.kind === 'camera' || p.kind === 'buzzer';
     if (this.tool === 'hand' && small) { this.ev.say('Too small for fingers. Use the tweezers.'); return; }
-    if (this.tool === 'tweezers' && p.kind === 'cover') { this.ev.say('Lift the cover by hand.'); return; }
+    if (this.tool === 'tweezers' && (p.kind === 'cover' || p.kind === 'screen')) { this.ev.say(`Lift the ${p.kind} by hand.`); return; }
     if (p.at === 'slot') {
       const why = M.removeBlock(this.state, p);
       if (why) { this.ev.say(why); this.audio.lay(); return; }
@@ -279,7 +309,20 @@ export class Workbench {
     if (!a) return;
     if (a.k === 'turn') { if (this.finger) this.lean += dx; else a.drag += dx / 95; }
     else if (a.k === 'heat') { if (this.finger) this.reach = Math.max(12, Math.min(60, this.reach - dy * 0.25)); }
+    else if (a.k === 'scrub') this.scrub(a, Math.hypot(dx, dy));
     else if (a.k === 'lever') a.pull += (Math.abs(dx) + Math.abs(dy)) * 0.5 + Math.max(0, -dy) * 0.5;
+  }
+
+  private scrub(a: Extract<Action, { k: 'scrub' }>, px: number) {
+    const s = this.state, i = a.t.i, was = i < 0 ? s.lint : s.rust[i], now = Math.max(0, was - Math.min(px, 60) / 650);
+    if (i < 0) s.lint = now; else s.rust[i] = now;
+    if ((a.sound += px) > 50) { a.sound = 0; this.audio.scrub(); }
+    this.touch();
+    if (now > 0) return;
+    this.act = null; this.audio.tick();
+    if (i < 0) this.ev.say('Clean. That was half a pocket in there.');
+    else if (s.rust.every(v => v <= 0)) this.ev.say('The board is clean again.');
+    this.ev.changed();
   }
 
   /** How far the finger has slid off the screw, px. Holding it there keeps the driver turning. */
@@ -353,7 +396,7 @@ export class Workbench {
         a.at += dt / 0.35;
         if (a.at < 1) break;
         this.act = null;
-        if (a.t.k === 'clip') { s.clips[a.t.i] = 'shut'; this.audio.clip(); }
+        if (a.t.k === 'clip') { (a.t.front ? s.edges : s.clips)[a.t.i] = 'shut'; this.audio.clip(); }
         else {
           const id = a.t.id, name = this.dev.conns[id].name.toLowerCase();
           if (this.set.assist !== 'guided' && a.off > 0.75 && !s.conns[id].bent) { s.conns[id].bent = true; this.audio.snap(); this.err('bent', `Pressed it off centre. The ${name} pins are bent, straighten them with the tweezers.`); break; }
@@ -390,6 +433,8 @@ export class Workbench {
       case 'drag': this.tickDrag(a); break;
     }
     for (let j = 0; j < s.warm.length; j++) if (!(a?.k === 'heat' && a.i === j)) s.warm[j] *= Math.exp(-dt * 0.022);
+    const goal = s.flipped ? 1 : 0;
+    if (this.turn !== goal) { this.turn = Math.abs(goal - this.turn) < 0.01 ? goal : this.turn + Math.sign(goal - this.turn) * Math.min(dt * 2.4, Math.abs(goal - this.turn)); this.view.flip(this.turn); }
     this.poseTool(dt);
     this.drawMarks();
     if (this.stale) this.refresh();
@@ -428,7 +473,8 @@ export class Workbench {
   }
 
   private tickLever(a: Extract<Action, { k: 'lever' }>, dt: number) {
-    if (a.t.k === 'clip' && this.dev.sealed && this.state.warm[a.t.i] < 0.6) {
+    const front = a.t.k === 'clip' && a.t.front;
+    if (a.t.k === 'clip' && !front && this.dev.sealed && this.state.warm[a.t.i] < 0.6) {
       this.act = null; this.audio.lay(); this.ev.say('The adhesive is still cold. Warm this stretch with the heat gun first.'); return;
     }
     const s = this.state, clip = a.t.k === 'clip', guided = this.set.assist === 'guided';
@@ -440,6 +486,11 @@ export class Workbench {
     a.at += gain;
     if (a.at > 0.3 && a.speed > limit && !guided) {
       this.act = null; this.audio.snap();
+      if (a.t.k === 'clip' && front) {
+        const p = M.fitted(s, 'screen')!; s.edges[a.t.i] = 'open';
+        if (p.cracked) this.ev.say('More cracks. That screen is scrap anyway.'); else { p.cracked = true; this.err('glass', 'Too quick. The screen cracked.'); }
+        this.touch(); this.ev.changed(); return;
+      }
       if (a.t.k === 'clip' && this.dev.sealed) { M.fitted(s, 'cover')!.cracked = true; this.err('crack', 'Too quick. The glass back cracked.'); return; }
       if (a.t.k === 'glue') { s.glued = false; const c = M.fitted(s, 'battery'); if (c) c.health = 0; }
       if (a.t.k === 'clip') { s.clips[a.t.i] = 'broken'; this.err('clip', `Too quick. The ${this.dev.clips[a.t.i].name} clip snapped.`); }
@@ -447,7 +498,7 @@ export class Workbench {
       else { s.conns[a.t.id].on = false; s.conns[a.t.id].bent = true; this.err('bent', `Yanked it. The ${this.dev.conns[a.t.id].name.toLowerCase()} pins are bent.`); }
       return;
     }
-    if (a.t.k === 'clip') {
+    if (a.t.k === 'clip' && !front) {
       const held = this.dev.slots.some(o => o.part === 'cover' && M.screwIn(s, o.id));
       const cover = M.fitted(s, 'cover')!;
       if (held && a.at > 0.55) {
@@ -458,7 +509,7 @@ export class Workbench {
     }
     if (a.at < 1) return;
     this.act = null;
-    if (a.t.k === 'clip') { s.clips[a.t.i] = 'open'; this.audio.clip(); }
+    if (a.t.k === 'clip') { (front ? s.edges : s.clips)[a.t.i] = 'open'; front ? this.audio.tear() : this.audio.clip(); }
     else if (a.t.k === 'glue') { s.glued = false; this.audio.tear(); this.ev.say('The adhesive let go. Lift the battery out by hand.'); }
     else if (M.setConn(s, a.t.id, false) === 'live') this.liveHit();
     else this.audio.connector();
@@ -489,6 +540,7 @@ export class Workbench {
     if (a?.k === 'turn' || a?.k === 'extract') goal = { x: a.slot.x, y: a.slot.y + 0.35 + a.sc.depth * a.sc.len, z: a.slot.z };
     else if (a?.k === 'heat' || (this.tool === 'heat' && t?.k === 'clip')) { const c = this.dev.clips[a?.k === 'heat' ? a.i : (t as Extract<Target, { k: 'clip' }>).i]; goal = { x: c.x, y: 8 + this.reach, z: c.z }; }
     else if (a?.k === 'lever') goal = { x: a.t.x, y: a.t.y + a.at * 1.4, z: a.t.z };
+    else if (a?.k === 'scrub') { const w = performance.now() / 1000, left = a.t.i < 0 ? this.state.lint : this.state.rust[a.t.i]; goal = { x: a.t.x + Math.sin(w * 26) * 4 * Math.min(1, left + 0.4), y: a.t.y, z: a.t.z + Math.cos(w * 17) * 1.5 }; }
     else if (a?.k === 'straighten') goal = this.dev.conns[a.id];
     else if (a?.k === 'drag') { const c = this.onPlane(this.heldY() + 1); goal = c; }
     else if (t && t.k !== 'part') goal = { x: t.x, y: t.y + (M.screwOnBit(this.state) && this.tool === 'driver' ? 6 : 2.5), z: t.z };
@@ -498,7 +550,8 @@ export class Workbench {
     this.rack.group.position.copy(this.tip);
     if (this.shake > 0) { const w = performance.now() / 1000, q = this.shake * 0.9; this.rack.group.position.x += Math.sin(w * 31) * q; this.rack.group.position.z += Math.cos(w * 27) * q; }
     this.rack.hands(this.showHands);
-    this.rack.show(this.tool);
+    // On a phone the glove only shows up while it works. Parked, it covers half the bench.
+    this.rack.show(this.finger && !a && !M.screwOnBit(this.state) ? null : this.tool);
     this.rack.pose(this.spin, a?.k === 'drag' || a?.k === 'straighten' ? 1 : 0, a?.k === 'lever' ? Math.min(1.4, a.at) : 0);
   }
 
@@ -509,7 +562,8 @@ export class Workbench {
     let r: { x: number; y: number; z: number; w: number; l: number; yaw: number } | null = null;
     if (a?.k === 'drag' && !this.wasOn && !M.installBlock(this.state, a.p)) { const g = this.dev.parts[a.p.kind]; if (Math.hypot(a.p.x - g.x, a.p.z - g.z) < 60) r = { x: g.x, y: g.y + g.h, z: g.z, w: g.w, l: g.l, yaw: 0 }; }
     else if (!a && t?.k === 'part') { const g = this.dev.parts[t.p.kind]; r = { x: t.p.x, y: t.y, z: t.p.z, w: g.w, l: g.l, yaw: t.p.yaw }; }
-    else if (!a && t?.k === 'clip') r = { x: t.x, y: 8.5, z: t.z, w: 11, l: 11, yaw: 0 };
+    else if (!a && t?.k === 'dirt') r = { x: t.x, y: t.y, z: t.z, w: 13, l: 10, yaw: 0 };
+    else if (!a && t?.k === 'clip') r = { x: t.x, y: t.y + 0.5, z: t.z, w: 11, l: 11, yaw: 0 };
     else if (!a && t?.k === 'glue') r = { x: t.x, y: 6.6, z: t.z - 2, w: 40, l: 9, yaw: 0 };
     else if (!a && t?.k === 'conn') r = { x: t.x, y: t.y + 1, z: t.z, w: 11, l: 7, yaw: 0 };
     this.marks.visible = show && !!r;
@@ -536,6 +590,7 @@ export class Workbench {
     }
     if (a.k === 'lever') { const limit = this.limit(a); return { value: Math.min(1, a.at), text: a.speed > limit * 0.65 ? 'Slower' : 'Ease it up', tone: a.speed > limit * 0.65 ? 'bad' : 'idle' }; }
     if (a.k === 'heat') { const v = this.state.warm[a.i]; return { value: Math.min(1, v / 1.35), mark: 0.6 / 1.35, text: `${Math.round(22 + v * 62)}°`, tone: v > 1.1 ? 'bad' : v >= 0.6 ? 'good' : 'idle' }; }
+    if (a.k === 'scrub') return { value: 1 - (a.t.i < 0 ? this.state.lint : this.state.rust[a.t.i]), text: 'Scrub', tone: 'idle' };
     if (a.k === 'press') return { value: a.at, text: 'Press', tone: 'idle' };
     if (a.k === 'straighten') return { value: a.at, text: 'Straighten', tone: 'idle' };
     if (a.k === 'extract') return { value: a.at, text: 'Extract', tone: 'idle' };
@@ -553,10 +608,11 @@ export class Workbench {
       case 'slot': return this.set.assist === 'guided' ? `${this.dev.parts[t.slot.part].name} hole, takes ${t.slot.len.toFixed(1)} mm` : `${this.dev.parts[t.slot.part].name} hole`;
       case 'mat': return 'Set the screw down here';
       case 'tin': return bit ? `${t.len.toFixed(1)} mm tray` : `Spare ${t.len.toFixed(1)} mm screw`;
-      case 'clip': { const n = this.dev.clips[t.i].name, w = s.warm[t.i]; if (this.dev.sealed) return this.tool === 'hand' ? 'Press the seal shut' : `Seal, ${n}, ${w < 0.25 ? 'cold' : w < 0.6 ? 'warming up' : 'soft enough to pry'}`; return this.tool === 'hand' ? 'Press the clip shut' : `Cover clip, ${n}`; }
+      case 'dirt': return t.i < 0 ? 'Lint in the charging port' : 'Corrosion';
+      case 'clip': { if (t.front) return this.tool === 'hand' ? 'Press the screen down' : `Screen, ${this.dev.edges[t.i].name} edge`; const n = this.dev.clips[t.i].name, w = s.warm[t.i]; if (this.dev.sealed) return this.tool === 'hand' ? 'Press the seal shut' : `Seal, ${n}, ${w < 0.25 ? 'cold' : w < 0.6 ? 'warming up' : 'soft enough to pry'}`; return this.tool === 'hand' ? 'Press the clip shut' : `Cover clip, ${n}`; }
       case 'conn': { const c = s.conns[t.id]; return `${this.dev.conns[t.id].name}, ${c.bent ? 'pins bent' : c.on ? 'plugged in' : 'unplugged'}`; }
       case 'glue': return 'Battery adhesive';
-      case 'part': return (t.p.fresh ? 'New ' + this.dev.parts[t.p.kind].name.toLowerCase() : this.dev.parts[t.p.kind].name) + (t.p.kind === 'port' && t.p.port!.torn ? ', torn flex' : t.p.cracked ? ', cracked' : t.p.fresh && t.p.grade === 'third-party' ? ', third-party' : '');
+      case 'part': return (t.p.fresh ? 'New ' + this.dev.parts[t.p.kind].name.toLowerCase() : this.dev.parts[t.p.kind].name) + (t.p.kind === 'port' && t.p.port!.torn ? ', torn flex' : t.p.cracked ? ', cracked' : t.p.dead && !t.p.fresh ? ', dead' : t.p.fresh && t.p.grade === 'third-party' ? ', third-party' : '');
     }
   }
 }

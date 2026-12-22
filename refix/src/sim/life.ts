@@ -1,6 +1,6 @@
 // The business and the person running it. No rendering in here, so it can be tested alone.
 import { DEVICES, full, MODELS, type ModelId } from '../repair/layout.ts';
-import { assemblyIssues, repaired, thirdParty, type Fault, type Grade, type PhoneState, type SpareKind } from '../repair/model.ts';
+import { assemblyIssues, grudges, isSoft, repaired, thirdParty, type Fault, type Grade, type PhoneState, type SpareKind } from '../repair/model.ts';
 import { newSkills, type SkillId } from './skills.ts';
 import { greet, PEOPLE, traitOf, TRAITS, type Look, type TraitId } from './people.ts';
 
@@ -24,8 +24,8 @@ export const FOOD_IDS = Object.keys(FOODS) as FoodId[];
 
 // --- parts and suppliers ---
 
-export const PART_NAME: Record<SpareKind, string> = { port: 'Port assembly', battery: 'Battery', cover: 'Back cover', speaker: 'Speaker housing' };
-const PART_PRICE: Record<SpareKind, number> = { port: 14, battery: 19, cover: 16, speaker: 11 };
+export const PART_NAME: Record<SpareKind, string> = { port: 'Port assembly', battery: 'Battery', cover: 'Back cover', speaker: 'Speaker housing', screen: 'Screen', camera: 'Camera module', buzzer: 'Vibration motor' };
+const PART_PRICE: Record<SpareKind, number> = { port: 14, battery: 19, cover: 16, speaker: 11, screen: 34, camera: 21, buzzer: 7 };
 export type SupplierId = 'halden' | 'quickbin';
 export const SUPPLIERS: Record<SupplierId, { name: string; about: string; grade: Grade; price: number; minutes: number; post: number; dud: number }> = {
   halden: { name: 'Halden Components', about: 'Original parts, always good. Arrives in about two hours, €3.00 postage.', grade: 'original', price: 1, minutes: 120, post: 3, dud: 0 },
@@ -62,6 +62,8 @@ export interface Job {
   /** Most they would agree to. Never shown. */
   budget: number;
   warranty?: boolean;
+  /** Not theirs. The receipt check on the computer shows it. */
+  stolen?: boolean;
   /** Who is on it: nobody yet, 'you', or a technician's name. */
   by?: string;
 }
@@ -143,16 +145,52 @@ const COMPLAINT: Record<Fault, string[]> = {
   speaker: ['There\'s no sound. Calls, music, nothing.', 'I keep missing calls because it never rings any more.'],
   'loose-battery': ['It just won\'t turn on. No lights, no buzz.', 'It went black out of nowhere and that was it.'],
   'loose-flex': ['It turns on, but plugging it in does nothing at all.', 'Zero charging. Not even slow.'],
+  screen: ['The screen is smashed and half of it ignores my finger.', 'It fell face down. I keep cutting my thumb on the glass.'],
+  camera: ['The camera is just black. Every app says the same.', 'I open the camera and nothing. My sister\'s wedding is on Saturday.'],
+  buzzer: ['It doesn\'t vibrate any more. I miss everything in meetings.', 'No buzz at all, not for calls, not for alarms.'],
+  lint: ['The cable falls out if I look at it. It never clicks in.', 'Charging comes and goes, and the plug feels loose.'],
+  water: ['It went in the sink. I dried it in rice, and now it restarts all the time.', 'I got caught in the rain. It turns itself off every few minutes.'],
+  virus: ['It keeps shouting that I\'ve won a toaster. I haven\'t entered anything.', 'Adverts on top of everything, even the calculator.'],
+  full: ['It takes a minute to open a message, and it won\'t save photos any more.', 'It says the storage is full. I deleted three whole pictures.'],
+  drain: ['The battery is empty by lunch. It started last week, out of nowhere.', 'It gets warm in my pocket and dies early. It\'s not even an old phone.'],
+  bootloop: ['It shows the logo, goes black, shows the logo again. All day long.', 'I pulled the plug during an update. Now it never finishes starting.'],
+  outdated: ['My bank app says the phone is too old. The phone is fine!', 'None of my apps will open. They all want some update.'],
+  locked: ['I changed the passcode last night and now I can\'t remember it.', 'My kid played with it and now the code is wrong. I\'ve tried everything.'],
+  silent: ['It never rings. I think the speaker is broken.', 'No sound since yesterday. My mother thinks I\'m ignoring her.'],
+  airplane: ['No signal anywhere, not even at home. I think the antenna is gone.', 'Nobody can reach me, and I get no internet at all.'],
+  dim: ['The screen has gone nearly black. I think it\'s dying.', 'I can only see it in a dark cupboard.'],
+  jailbreak: ['I want to change the icons and the colours, and it won\'t let me. Can you jailbreak it?', 'Can you jailbreak this? I want my own apps on it. I know the risks.'],
 };
-const PRICE: Record<Fault, number> = { port: 46, battery: 48, cover: 40, speaker: 42, 'loose-battery': 36, 'loose-flex': 36 };
-const COMBOS: Fault[][] = [['port', 'battery'], ['cover', 'loose-battery'], ['speaker', 'battery'], ['port', 'speaker'], ['cover', 'battery']];
+const PRICE: Record<Fault, number> = { port: 46, battery: 48, cover: 40, speaker: 42, 'loose-battery': 36, 'loose-flex': 36, screen: 82, camera: 56, buzzer: 38, lint: 20, water: 64, virus: 38, full: 24, drain: 28, bootloop: 46, outdated: 22, locked: 38, silent: 12, airplane: 12, dim: 12, jailbreak: 58 };
+export const COMBOS: Fault[][] = [['port', 'battery'], ['cover', 'loose-battery'], ['speaker', 'battery'], ['port', 'speaker'], ['cover', 'battery'], ['screen', 'cover'], ['screen', 'camera'], ['water', 'speaker'], ['lint', 'full'], ['virus', 'full'], ['virus', 'drain'], ['outdated', 'full'], ['buzzer', 'silent'], ['battery', 'drain'], ['bootloop', 'port']];
 const EASY: Fault[] = ['loose-battery', 'loose-flex'];
+/** Nothing to buy for these. */
+const NO_PART: Fault[] = [...EASY, 'lint', 'virus', 'full', 'drain', 'silent', 'airplane', 'dim'];
+/** A flick of a switch, once you know which one. */
+const TRIVIAL: Fault[] = ['silent', 'airplane', 'dim'];
+/** Everything that can come through the door at a level. */
+export function pool(lv: number): Fault[] {
+  return ['port', 'port', 'battery', 'battery', 'cover', 'speaker', 'screen', 'screen', 'camera', 'buzzer', ...NO_PART, ...(lv >= 2 ? ['bootloop', 'outdated', 'locked', 'jailbreak', 'jailbreak', 'water'] as Fault[] : [])] as Fault[];
+}
 
 export type Question = 'when' | 'drop' | 'tried';
 export const QUESTIONS: Record<Question, string> = { when: 'When did it start?', drop: 'Has it been dropped or opened before?', tried: 'What have you tried so far?' };
 /** What the customer says when asked. A good question narrows it down, it never names the fault. */
 export function answer(j: Job, q: Question, sharp: boolean): string {
   const f = j.faults, loose = f.some(x => x.startsWith('loose'));
+  const has = (...x: Fault[]) => x.some(y => f.includes(y));
+  if (has('screen')) return q === 'when' ? 'Exactly when it hit the floor.' : q === 'drop' ? 'Face down, on the only stone in the park.' : 'I put a plaster on it.';
+  if (has('water')) return q === 'when' ? 'Right after it got wet.' : q === 'drop' ? 'Not dropped. Dropped in something, more like.' : 'Two days in a bag of rice. I also ate the rice.';
+  if (has('locked')) return q === 'when' ? 'Since last night.' : q === 'drop' ? 'No, never.' : 'My birthday, my cat\'s birthday, 1234.';
+  if (has('jailbreak')) return q === 'when' ? 'I\'ve wanted it since I bought it.' : q === 'drop' ? 'It\'s in perfect shape.' : 'I watched a video. Then I got scared.';
+  if (has('bootloop')) return q === 'when' ? 'During an update.' : q === 'drop' ? 'No. It just sat there on the charger.' : 'I held every button there is.';
+  if (has('virus')) return q === 'when' ? sharp ? 'Since I got a free game from a website.' : 'A few days.' : q === 'drop' ? 'No.' : 'I closed the adverts. They have brothers.';
+  if (has('drain') && !has('battery')) return q === 'when' ? sharp ? 'Last Tuesday. I installed something that day, now that you ask.' : 'All of a sudden, last week.' : q === 'drop' ? 'No, it\'s been fine.' : 'I turned it off and on again.';
+  if (has('full')) return q === 'when' ? 'It got slower and slower.' : q === 'drop' ? 'No.' : 'I deleted three photos. It didn\'t notice.';
+  if (has('outdated')) return q === 'when' ? 'One app after another, this month.' : q === 'drop' ? 'No, I look after it.' : 'I press "later" on the update. Every day.';
+  if (has('silent', 'airplane', 'dim')) return q === 'when' ? sharp ? 'After my nephew played with it.' : 'Yesterday.' : q === 'drop' ? 'No.' : 'I turned it off and on again.';
+  if (has('camera', 'buzzer') && f.length === 1) return q === 'when' ? 'From one day to the next.' : q === 'drop' ? 'It has had a few falls, yes.' : 'I restarted it. Twice.';
+  if (has('lint')) return q === 'when' ? 'Slowly, over the summer.' : q === 'drop' ? 'No. It lives in my pocket with everything else.' : 'I pushed the cable in harder.';
   if (q === 'when') return f.includes('battery') ? 'It got worse bit by bit, over months.' : f.includes('port') ? 'A few weeks. Every day it gets fussier about the cable.' : loose || f.includes('cover') ? 'All at once. One moment fine, the next not.' : 'It went quiet a few days ago.';
   if (q === 'drop') return f.includes('cover') ? 'Yes. Hard. You can see where.' : loose ? sharp ? 'It started right after another shop had it open. They were very quick about it.' : 'It might have had a knock, yes.' : f.includes('port') ? sharp ? 'No, but I charge it in the car and yank the cable a lot.' : 'Not really, no.' : 'No, it lives on my desk.';
   if (f.includes('port')) return 'Three cables and two chargers. If I press on the plug it wakes up.';
@@ -166,12 +204,13 @@ export function answer(j: Job, q: Question, sharp: boolean): string {
 function jobFrom(l: Life, model: ModelId, faults: Fault[], day: number, r: Rnd, p = pick(PEOPLE, r)): Job {
   const trait = traitOf(p.name);
   const base = faults.reduce((a, f, i) => a + PRICE[f] * (i ? 0.75 : 1), 0) * DEVICES[model].worth * (0.82 + l.rep.quality / 220) * (1 + l.skills.sales * 0.08);
-  return { id: l.nextId++, who: p.name, look: p.look, trait, model, faults, tint: Math.floor(r() * 5), text: `${greet(trait, r)} ${faults.map(f => pick(COMPLAINT[f], r)).join(' ')}`, pay: Math.round(base), budget: Math.round(base * TRAITS[trait].budget * (0.94 + r() * 0.2)), due: day + (r() > 0.4 ? 1 : 2) };
+  const stolen = faults.includes('locked') && r() < 0.22;
+  return { id: l.nextId++, who: p.name, look: p.look, trait, model, faults, ...(stolen ? { stolen } : {}), tint: Math.floor(r() * 5), text: `${greet(trait, r)} ${faults.map(f => pick(COMPLAINT[f], r)).join(' ')}`, pay: Math.round(base), budget: Math.round(base * TRAITS[trait].budget * (0.94 + r() * 0.2)), due: day + (r() > 0.4 ? 1 : 2) };
 }
 export const models = (l: Life) => { const n = level(l); return MODELS.filter(m => DEVICES[m].level <= n && (!DEVICES[m].sealed || l.gear.includes('heatgun'))); };
 
 /** Someone you talked into bringing their phone round. */
-export const jobFor = (l: Life, who: string, day: number, r: Rnd) => jobFrom(l, pick(models(l), r), [pick(['port', 'battery', 'speaker', ...EASY, ...EASY] as Fault[], r)], day, r, PEOPLE.find(p => p.name === who));
+export const jobFor = (l: Life, who: string, day: number, r: Rnd) => jobFrom(l, pick(models(l), r), [pick(pool(1), r)], day, r, PEOPLE.find(p => p.name === who));
 function remember(l: Life, who: string, stars: number) { const k = (l.town ??= {})[who] ??= { warmth: 0, owe: 0, due: 0 }; k.stars = stars; k.warmth = Math.max(-10, Math.min(10, k.warmth + (stars - 3))); }
 
 /** The day's customers, spread over opening hours. */
@@ -179,7 +218,7 @@ export function planDay(l: Life, day: number, r: Rnd = Math.random) {
   const n = Math.min(9, 3 + TIERS[l.tier].visits + l.skills.word + Math.floor(l.rep.customer / 34)), can = models(l), lv = level(l);
   for (let i = 0; i < n; i++) {
     // The first one of the day never needs a part, so an empty wallet is not a dead end.
-    const faults = i === 0 ? [pick(EASY, r)] : r() < Math.min(0.45, (lv - 1) * 0.07) ? pick(COMBOS, r) : [pick(['port', 'battery', 'cover', 'speaker', 'port', 'battery', ...EASY] as Fault[], r)];
+    const faults = i === 0 ? [pick(NO_PART, r)] : r() < Math.min(0.45, (lv - 1) * 0.07) ? pick(COMBOS, r) : [pick(pool(lv), r)];
     // Newer models turn up more often than the ones you have been fixing for weeks.
     const model = r() < 0.45 ? can[can.length - 1] : pick(can, r);
     l.visits.push({ at: abs(day, 495 + ((i + r() * 0.7) * 540) / n), kind: 'new', job: jobFrom(l, model, faults, day, r) });
@@ -339,7 +378,10 @@ export function bill(l: Life, j: Job, s: PhoneState, day: number): Bill | null {
   for (const i of issues) { lines.push([i, -Math.round(base * 0.08)]); stars -= 0.7; }
   if (third) { lines.push(['Third-party part', -Math.round(base * 0.05)]); stars -= 0.4; }
   if (day > j.due) { lines.push(['Late', -Math.round(base * 0.2)]); stars -= 1; }
-  if (!issues.length && !s.mistakes.length && base) lines.push(['Tip for clean work', Math.round(base * (0.1 + l.skills.clean * 0.05))]);
+  const sore = grudges(s.soft);
+  for (const [t, share, n] of sore) { lines.push([t, -Math.round(base * share)]); stars -= n; }
+  if (j.faults.includes('virus') && s.soft.shield) { lines.push(['Left with an antivirus', Math.round(base * 0.1)]); stars += 0.5; }
+  if (!issues.length && !sore.length && !s.mistakes.length && base) lines.push(['Tip for clean work', Math.round(base * (0.1 + l.skills.clean * 0.05))]);
   return finishBill(base, lines, stars);
 }
 /** The phone is done and the customer has been told. They turn up shortly. */
@@ -357,11 +399,19 @@ export function settle(l: Life, j: Job, b: Bill, day: number, r: Rnd = Math.rand
   l.rep.customer = clamp(l.rep.customer + up * 1.6); l.rep.quality = clamp(l.rep.quality + (up - (marked ? 0.6 : 0)) * 1.5); l.rep.business = clamp(l.rep.business + 1.1 + (j.warranty ? 1 : 0));
   // Sloppy work comes back.
   if (!j.warranty && b.lines.some(x => /loose|missing|gap|clip/.test(x[0])) && r() < 0.55) l.visits.push({ at: abs(day + 2, 520 + r() * 400), kind: 'new', job: { ...j, id: l.nextId++, faults: [pick(EASY, r)], pay: 0, budget: 0, due: day + 3, warranty: true, by: undefined, text: 'I was here two days ago. It rattled, and now it has stopped again. This should be covered.' } });
-  const parts: [string, number][] = [['Repair done', (24 + j.faults.length * 10) * DEVICES[j.model].worth], [`Rated ${b.stars.toFixed(1)}`, b.stars * 4]];
+  const parts: [string, number][] = [['Repair done', (24 + j.faults.length * 10) * DEVICES[j.model].worth * (j.faults.every(f => TRIVIAL.includes(f)) ? 0.4 : j.faults.every(isSoft) ? 0.75 : 1)], [`Rated ${b.stars.toFixed(1)}`, b.stars * 4]];
   if (!marked) parts.push(['Clean work', 12]);
   if (j.warranty) parts.push(['Warranty honoured', 10]);
   for (const p of parts) p[1] = Math.round(p[1] * (mine ? 1 : 0.4));
   return { xp: parts.reduce((a, p) => a + p[1], 0), parts };
+}
+/** A stolen phone goes back to its real owner. Honest work pays a little, and people hear about it. */
+export const REWARD = 25;
+export function handIn(l: Life, day: number) {
+  const j = l.job; if (!j?.stolen) return false;
+  pay(l, day, 'Finder\'s reward, stolen phone', REWARD); l.rep.business = clamp(l.rep.business + 6); l.rep.customer = clamp(l.rep.customer + 3);
+  const k = (l.town ??= {})[j.who] ??= { warmth: 0, owe: 0, due: 0 }; k.warmth = Math.max(-10, k.warmth - 4);
+  l.job = null; return true;
 }
 export function writeOff(l: Life, day: number) {
   pay(l, day, `Compensation to ${l.job!.who}`, -Math.round(WRITE_OFF * DEVICES[l.job!.model].worth));
@@ -398,15 +448,16 @@ export function dismiss(l: Life, id: number) {
   l.staff = l.staff.filter(s => s !== t);
 }
 
-const SPARE_FOR: Partial<Record<Fault, SpareKind>> = { port: 'port', battery: 'battery', cover: 'cover', speaker: 'speaker' };
+const SPARE_FOR: Partial<Record<Fault, SpareKind>> = { port: 'port', battery: 'battery', cover: 'cover', speaker: 'speaker', screen: 'screen', camera: 'camera', buzzer: 'buzzer' };
 /** Technicians work through the queue from 8:30 to 18:00. Returns what they finished. */
 export function work(l: Life, day: number, minutes: number, dt: number, r: Rnd = Math.random) {
   const out: { tech: Tech; job: Job; bill: Bill }[] = [];
   if (minutes < 510 || minutes > 1080) return out;
   for (const t of l.staff) {
     if (!t.job) {
-      const j = l.queue.shift();
-      if (!j) continue;
+      const n = l.queue.findIndex(q => !q.stolen); // they leave the odd ones for you to look at
+      if (n < 0) continue;
+      const j = l.queue.splice(n, 1)[0];
       j.by = t.name; t.job = j;
       t.left = (95 + 55 * j.faults.length) * (0.7 + DEVICES[j.model].worth * 0.3) * (1.5 - t.skill * 0.7) * (1 - l.skills.schedule * 0.12) * TRAITS[t.trait].pace;
       for (const f of j.faults) { // parts come off your shelf, or get bought in at a premium

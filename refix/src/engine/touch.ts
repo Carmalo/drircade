@@ -102,7 +102,7 @@ export class Touch {
 const WORDS: [RegExp, string][] = [
   [/Look at the bench, press R to pick the phone up and take it/, 'Look at the bench, tap Take phone, and carry it'],
   [/Look at the bench and press E to work on the phone\./, 'Tap the bench to work on the phone.'],
-  [/ R picks the phone up$/, ''], [/Work at the bench\.$/, 'Work at the bench'],
+  [/ U switches the phone on in your hand\./, ' Tap Use phone to switch it on.'], [/ \(F\)/, ''], [/ R picks the phone up$/, ''], [/Work at the bench\.$/, 'Work at the bench'],
   [/Press Tab and have/, 'Open your bag and have'], [/ in your bag, press Tab\./, ' in your bag.'], [/ \(T\)/, ''],
   [/\. Click to pick up/, '. Tap to pick up'], [/Scroll, or press Q and E, to rotate it\./, 'Use the turn buttons to rotate it.'],
 ];

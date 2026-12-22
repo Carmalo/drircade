@@ -7,6 +7,7 @@ import * as M from '../src/repair/model.ts';
 import { memoryKV, SaveStore, crc32 } from '../src/engine/save.ts';
 import { Pacer } from '../src/engine/pacer.ts';
 import * as L from '../src/sim/life.ts';
+import * as S from '../src/repair/soft.ts';
 import * as N from '../src/sim/neighbours.ts';
 import { from1 } from '../src/sim/migrate.ts';
 import { boxAt, rayBox, resolveCapsule, supportBelow } from '../src/engine/collision.ts';
@@ -30,7 +31,7 @@ const fit = (s: M.PhoneState, p: M.Part) => {
 
 test('full teardown, port swap and reassembly passes the bench test', () => {
   const s = M.newPhone();
-  assert.deepEqual(M.testPhone(s), { boots: true, charge: 'unstable', health: 93, sound: true });
+  assert.partialDeepStrictEqual(M.testPhone(s), { boots: true, charge: 'unstable', health: 93, sound: true });
   assert.match(M.removeBlock(s, M.fitted(s, 'cover')!)!, /4 screws/);
   for (const o of SLOTS.filter(o => o.part === 'cover')) { const c = M.screwIn(s, o.id)!; undo(c, o.id); c.at = { k: 'mat', x: 0, z: 0 }; }
   assert.match(M.removeBlock(s, M.fitted(s, 'cover')!)!, /clips/);
@@ -47,7 +48,7 @@ test('full teardown, port swap and reassembly passes the bench test', () => {
   fit(s, plate); fit(s, cover);
   assert.match(M.nextHint(s, true), /clips/);
   s.clips.fill('shut');
-  assert.deepEqual(M.testPhone(s), { boots: true, charge: 'steady', health: 93, sound: true });
+  assert.partialDeepStrictEqual(M.testPhone(s), { boots: true, charge: 'steady', health: 93, sound: true });
   assert.deepEqual(M.assemblyIssues(s), []);
   assert.deepEqual(s.mistakes, []);
   assert.match(M.nextHint(s, true), /bench test/);
@@ -115,7 +116,7 @@ test('battery swap needs the plug out and the glue broken', () => {
   M.setConn(s, 'battery', true); assert.equal(M.testPhone(s).health, 100);
 });
 
-const FAULTS: M.Fault[] = ['port', 'battery', 'cover', 'speaker', 'loose-battery', 'loose-flex'];
+const FAULTS: M.Fault[] = ['port', 'battery', 'cover', 'speaker', 'loose-battery', 'loose-flex', 'screen', 'camera', 'buzzer', 'lint', 'water', ...S.SOFT_FAULTS];
 test('every fault fails the check on every model, and a sound phone passes it', () => {
   for (const m of MODELS) {
     assert.equal(M.repaired(M.newPhone([], m)), true, m); assert.deepEqual(M.assemblyIssues(M.newPhone([], m)), []);
@@ -126,7 +127,7 @@ test('every fault fails the check on every model, and a sound phone passes it', 
 test('layouts are physically possible', () => {
   for (const m of MODELS) {
     const d = DEVICES[m], hw = d.body.w / 2 - 2.6, hl = d.body.l / 2 - 2.6;
-    for (const k of d.kinds) { if (k === 'cover') continue; const p = d.parts[k]; assert.ok(Math.abs(p.x) + p.w / 2 <= hw + 0.01 && Math.abs(p.z) + p.l / 2 <= hl + 0.01, `${m} ${k} fits the frame`); }
+    for (const k of d.kinds) { if (k === 'cover' || k === 'screen') continue; const p = d.parts[k]; assert.ok(Math.abs(p.x) + p.w / 2 <= hw + 0.01 && Math.abs(p.z) + p.l / 2 <= hl + 0.01, `${m} ${k} fits the frame`); }
     for (const s of d.slots) if (s.part !== 'cover') { const p = d.parts[s.part]; assert.ok(Math.abs(s.x - p.x) < p.w / 2 - 1 && Math.abs(s.z - p.z) < p.l / 2 - 1, `${m} ${s.id} is inside its ${s.part}`); }
     const b = d.parts.battery, sp = d.parts.speaker; assert.ok(b.z + b.l / 2 < sp.z - sp.l / 2 && b.z - b.l / 2 > d.conns.battery.z + 4 && b.l > 40, `${m} battery sits between board and speaker`);
     for (const s of d.slots) for (const o of d.slots) if (s !== o && Math.hypot(s.x - o.x, s.z - o.z) < 5) assert.fail(`${m} ${s.id} and ${o.id} overlap`);
@@ -135,16 +136,22 @@ test('layouts are physically possible', () => {
 });
 
 test('hints lead a bot through every fault on every model', () => {
-  for (const m of MODELS) for (const f of FAULTS) {
-    const s = M.newPhone([f], m), d = DEVICES[m]; let steps = 0;
+  for (const m of MODELS) for (const f of [...FAULTS.map(x => [x]), ...L.COMBOS]) {
+    const s = M.newPhone(f, m), d = DEVICES[m]; let steps = 0;
     const lift = (k: PartKind) => { const p = M.fitted(s, k)!; assert.equal(M.removeBlock(s, p), null, `${m} ${f} ${k}`); M.removePart(s, p); p.at = 'bench'; };
-    const bad = (p: M.Part) => p.cracked || p.mute || p.port?.worn || (p.health ?? 100) < 80;
+    const bad = (p: M.Part) => p.cracked || p.mute || p.dead || p.port?.worn || (p.health ?? 100) < 80;
     const place = (k: PartKind) => { const p = s.parts.find(q => q.kind === k && q.at === 'bench' && !bad(q)) ?? M.addSpare(s, k as M.SpareKind, 0, 0); assert.equal(M.installBlock(s, p), null, `${m} ${f} ${k}`); M.installPart(s, p); };
     const out = (k: PartKind) => { for (const o of d.slots.filter(o => o.part === k)) { const c = M.screwIn(s, o.id); if (c) c.at = { k: 'mat', x: 0, z: 0 }; } };
     const back = (k: PartKind) => { for (const o of d.slots.filter(o => o.part === k)) { const c = M.screwIn(s, o.id) ?? s.screws.find(c => c.at.k === 'mat' && c.len === o.len)!; c.at = { k: 'slot', id: o.id }; c.depth = 0; c.torque = 0.7; } };
     while (!M.repaired(s) || M.assemblyIssues(s).length) {
       const h = M.nextHint(s, true); assert.ok(++steps < 60, `${m} ${f} stuck on: ${h}`);
-      if (/take out the cover screws/.test(h)) out('cover'); else if (/clips around|Heat gun/.test(h)) s.clips = s.clips.map(() => 'open'); else if (/lift the back cover/.test(h)) lift('cover');
+      if (/^Flip/.test(h)) { assert.equal(M.flipBlock(s), null); s.flipped = !s.flipped; } else if (/pry up the screen/.test(h)) s.edges = s.edges.map(() => 'open'); else if (/lift the broken screen/.test(h)) lift('screen'); else if (/lay the new screen/.test(h)) place('screen'); else if (/edges of the screen down/.test(h)) s.edges = s.edges.map(() => 'shut');
+      else if (/fluff/.test(h)) s.lint = 0; else if (/corrosion/.test(h)) { assert.equal(s.conns.battery.on, false); s.rust = s.rust.map(() => 0); }
+      else if (/lift out the camera/.test(h)) lift('camera'); else if (/new camera/.test(h)) place('camera'); else if (/lift out the vibration/.test(h)) lift('buzzer'); else if (/new vibration/.test(h)) place('buzzer');
+      else if (/reinstall/.test(h)) { S.run(s.soft, 'backup'); S.run(s.soft, 'reinstall'); } else if (/restore the backup/.test(h)) S.run(s.soft, 'restore'); else if (/check the receipt/.test(h)) { S.run(s.soft, 'receipt'); assert.equal(S.opBlock(s.soft, 'unlock'), null); S.run(s.soft, 'unlock'); }
+      else if (/Scan it/.test(h)) S.run(s.soft, 'scan'); else if (/Clean the disk/.test(h)) S.run(s.soft, 'clean'); else if (/uses the battery/.test(h)) S.uninstall(s.soft, s.soft.apps.find(a => a.hog)!); else if (/Update the system/.test(h)) { assert.equal(S.opBlock(s.soft, 'update'), null); S.run(s.soft, 'update'); }
+      else if (/silent mode off/.test(h)) s.soft.silent = false; else if (/airplane mode off/.test(h)) s.soft.air = false; else if (/brightness up/.test(h)) s.soft.dim = false; else if (/jailbreak it/.test(h)) S.jailbreak(s.soft, true);
+      else if (/take out the cover screws/.test(h)) out('cover'); else if (/clips around|Heat gun/.test(h)) s.clips = s.clips.map(() => 'open'); else if (/lift the back cover/.test(h)) lift('cover');
       else if (/connector plate is held|under the connector plate is unplugged/.test(h)) out('plate'); else if (/lift the connector plate/.test(h)) lift('plate');
       else if (/unplug the battery/.test(h)) M.setConn(s, 'battery', false); else if (/lift the port flex/.test(h)) M.setConn(s, 'flex', false);
       else if (/break the glue/.test(h)) s.glued = false; else if (/lift the battery out/.test(h)) lift('battery'); else if (/new battery in/.test(h)) place('battery');
@@ -283,4 +290,31 @@ test('begging every day pays less than repairing', () => {
   let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, l = L.newLife(); l.money = 0; let got = 0;
   for (let day = 1; day <= 30; day++) { for (const [i, w] of N.everyone.entries()) { l.food = 40; const e = N.ask(l, w, 'money', at(day, 1090 + i, i % 2 ? 'door' : 'street'), r); if (e.money) { got += e.money; N.thank(l, w, true); } l.money = 0; } }
   assert.ok(got / 30 > 1 && got / 30 < 20, `per day ${(got / 30).toFixed(2)}`); console.log('begging per day', (got / 30).toFixed(2));
+});
+
+test('software has consequences', () => {
+  const s = M.newPhone(['bootloop'], 'x1'), f = s.soft, j = L.alex(9, 1); j.faults = ['bootloop'];
+  assert.equal(M.testPhone(s).stuck, true); S.run(f, 'reinstall'); assert.equal(M.repaired(s), true);
+  const l = L.newLife(), lost = L.bill(l, j, s, 1)!; assert.ok(lost.lines.some(x => /photos are gone/.test(x[0])) && lost.stars <= 3);
+  const c = M.newPhone(['bootloop'], 'x1'); S.run(c.soft, 'backup'); S.run(c.soft, 'reinstall'); assert.equal(M.repaired(c), false); S.run(c.soft, 'restore'); assert.equal(L.bill(l, j, c, 1)!.stars, 5);
+  const w = M.newPhone(['jailbreak']); S.jailbreak(w.soft, false); assert.equal(M.testPhone(w).stuck, true); S.run(w.soft, 'reinstall'); S.jailbreak(w.soft, true); assert.equal(M.repaired(w), true);
+  const u = M.newPhone([]); S.jailbreak(u.soft, true); assert.ok(L.bill(l, j, u, 1)!.lines.some(x => /without asking/.test(x[0]))); S.run(u.soft, 'update'); assert.equal(u.soft.jail, false);
+  const full = M.newPhone(['full', 'outdated']).soft; assert.match(S.opBlock(full, 'update')!, /5 GB/); S.run(full, 'clean'); assert.equal(S.opBlock(full, 'update'), null);
+  const v = M.newPhone(['virus']).soft; assert.match(S.uninstall(v, v.apps.find(a => a.bad)!), /back/); S.purge(v); assert.equal(S.todo(v).length, 0);
+});
+
+test('stolen phones go back to their owner', () => {
+  const l = L.newLife(); l.job = { ...L.alex(9, 1), faults: ['locked'], stolen: true };
+  const s = M.newPhone(['locked'], 'x1', true); assert.match(S.opBlock(s.soft, 'unlock')!, /receipt/); assert.match(S.run(s.soft, 'receipt'), /stolen/); assert.match(S.opBlock(s.soft, 'unlock')!, /stolen/);
+  const m = l.money; assert.equal(L.handIn(l, 1), true); assert.equal(l.money, m + L.REWARD); assert.equal(l.job, null);
+});
+
+test('phones from older saves still open', () => {
+  const s: any = M.newPhone(['port'], 'mini'); for (const k of ['soft', 'edges', 'lint', 'rust', 'flipped']) delete s[k]; s.parts = s.parts.filter((p: any) => !['screen', 'camera', 'buzzer'].includes(p.kind));
+  const m = M.modern(s); assert.equal(m.parts.length, 8); assert.equal(M.fitted(m, 'port')!.port!.worn, true); assert.equal(M.testPhone(m).charge, 'unstable'); assert.equal(M.repaired(m), false);
+});
+
+test('every kind of problem comes through the door', () => {
+  const seen = new Set<string>(); for (let i = 0; i < 400; i++) { const l = L.newLife(); l.visits = []; l.xp = 900; L.planDay(l, 2); for (const v of l.visits) { v.job.faults.forEach(f => seen.add(f)); assert.ok(v.job.pay > 0 && v.job.text.length > 20); for (const q of ['when', 'drop', 'tried'] as const) assert.ok(L.answer(v.job, q, true).length > 1); } }
+  assert.deepEqual(FAULTS.filter(f => !seen.has(f)), []);
 });

@@ -11,14 +11,21 @@ Ticked means it works and was tested. Last update: 2026-12-22.
 
 ## Repair
 - [x] Screws, clips, plugs, brackets, glued batteries, sealed glass backs
-- [x] Tools: hand, driver, spudger, tweezers, extractor, heat gun. Gloved hands
+- [x] Tools: hand, driver, spudger, tweezers, extractor, heat gun, brush. Gloved hands
 - [x] Mistakes and recovery, assistance levels, hints for every fault on every phone
 - [x] Six phones from four invented brands, each with its own insides
-- [x] Six faults, and two at once on later jobs
+- [x] 21 faults, eleven in the hardware and ten in the software, and up to a few at once on later jobs
+- [x] Flip the phone and change the screen; swap the camera and the vibration motor; brush out lint and corrosion
 - [x] New parts land on a free spot, never on top of an old one
 - [ ] Multimeter, soldering, microscope
-- [ ] Camera and display removal
 - [ ] Tool wear
+
+## Software
+- [x] Turn the phone on and use it: settings, storage, apps, antivirus, camera, self test, photos, messages
+- [x] Phone link on the workshop computer: back up, scan, clean, update, reinstall, restore, check a receipt, unlock
+- [x] Jailbreak as a three-step timing game. Miss and the phone is stuck on the logo until it is reinstalled
+- [x] Customers notice wiped photos, a jailbreak nobody asked for, and snooping
+- [x] Some locked phones are stolen. Hand them in for a reward
 
 ## Town and daily life
 - [x] Street with passers-by, day and night
@@ -32,7 +39,7 @@ Ticked means it works and was tested. Last update: 2026-12-22.
 
 ## Business
 - [x] Customers walk in, answer questions, haggle, come back to pay, tip and rate
-- [x] Workshop computer with eight sections
+- [x] Workshop computer with nine sections
 - [x] Two suppliers. The cheap one sometimes sends duds
 - [x] Deliveries, stock, nine pieces of equipment
 - [x] Levels, XP, five skill trees, unlocks

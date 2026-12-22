@@ -25,18 +25,23 @@ To play locally: `python3 -m http.server` in `appfiles/`, then open `http://loca
 | `src/player/` | Movement and the three-view camera rig |
 | `src/repair/layout.ts` | The six phones as data: `device(spec)` works out every hole, clip, plug and part from a short spec |
 | `src/repair/model.ts` | Phone state and rules. No rendering |
+| `src/repair/soft.ts` | What is on the phone: storage, apps, viruses, lock, and what each computer tool does to it. No rendering |
 | `src/repair/fastener.ts` | Screw physics: pressure, torque, wear, thread length |
 | `src/repair/phoneView.ts` | Meshes, kept in line with the state by `sync()` |
 | `src/repair/workbench.ts` | Turns cursor and tool actions into rule calls |
 | `src/repair/hands.ts` | Gloved hands holding each tool |
 | `src/ui/ui.ts` | HUD, menus, customer talk, receipts, bag, checkout |
 | `src/ui/os.ts` | The workshop computer: jobs, parts, equipment, premises, team, skills, accounts, service sheets |
+| `src/ui/handset.ts` | The phone in your hand, switched on |
+| `src/ui/link.ts` | Phone link, the computer app that talks to the phone, and the jailbreak |
 | `static/` | Page and stylesheet, copied as they are |
 
 ## Decisions
 
 - **Rules are separate from rendering.** `model.ts` and `fastener.ts` never import Three.js, so a whole repair can be tested in Node. `life.ts` is the same for the business, so ten days of trading run in milliseconds. A new phone is one entry in `DEVICES`.
 - **Units.** The world is in metres. Phone and bench space are in millimetres under a 0.001 scale group, with the origin at the phone's spot on the mat.
+- **Software faults** live in `PhoneState.soft`. `todo()` lists what is wrong and how to fix it, and hints, the bench test and Phone link all read that list. `grudges()` lists what the customer will hold against you. A new software fault goes in `soft.ts` plus a complaint and a price in `life.ts`.
+- **Flipping** turns the inner shell of the phone. Rules and picking stay in the same bench space; only the front edges and the screen are reachable while it is flipped.
 - **Neighbours.** Being in or out is worked out from name, day and hour, so knocking twice gives the same answer. What people hold against you lives in `life.town`. `goodwill()` is the one place that weighs it all up.
 - **Touch.** `engine/touch.ts` turns fingers into the same calls the mouse makes. `setTouch()` in `main.ts` switches HUD, camera and render caps, and it follows whichever input was used last. Sliding off a held screw works like a joystick, so nobody runs out of screen. A double tap only zooms when the first tap changed nothing (`Workbench.still`).
 - **Fixed step.** Simulation runs at 60 Hz. The player is interpolated when drawing.

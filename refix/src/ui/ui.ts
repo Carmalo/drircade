@@ -1,4 +1,5 @@
 import { DEVICES, full, type Device } from '../repair/layout.ts';
+import { SPARE_KINDS } from '../repair/model.ts';
 import { TOOLS, type ToolId } from '../repair/tools.ts';
 import type { Gauge } from '../repair/workbench.ts';
 import type { Settings } from '../engine/settings.ts';
@@ -23,7 +24,7 @@ export function h(tag: string, props: Props = {}, ...kids: Child[]): HTMLElement
 }
 
 export interface UIHooks {
-  tool(id: ToolId): void; pace(p: Pace): void; test(): void; stand(): void; close(): void;
+  tool(id: ToolId): void; pace(p: Pace): void; test(): void; stand(): void; close(): void; flip(): void; phone(): void;
   use(): void; take(): void; drop(): void; bag(): void; pause(): void; spin(dir: number): void;
   resume(): void; newGame(): void; load(slot: string): void; save(slot: string): Promise<void>; quit(): void;
   eat(id: FoodId): void; settings(s: Settings): void; info(slot: string): Promise<SaveMeta | null>; click(): void; overlayClosed(): void;
@@ -31,8 +32,8 @@ export interface UIHooks {
 export const SLOT_NAMES: [string, string][] = [['auto', 'Autosave'], ['1', 'Slot 1'], ['2', 'Slot 2'], ['3', 'Slot 3']];
 
 const CONTROLS: [string, string[][]][] = [
-  ['On your feet', [['W A S D', 'Walk'], ['Shift', 'Walk faster'], ['Mouse', 'Look'], ['E', 'Use, pick up, put down'], ['Scroll or R', 'Rotate what you hold'], ['G', 'Drop it'], ['Tab', 'Your bag: eat and drink']]],
-  ['At the bench', [['1 to 6', 'Choose a tool'], ['Left button', 'Use the tool, hold to press'], ['Drag or scroll', 'Turn a screw, right is tighter'], ['Q E or scroll', 'Rotate a held part'], ['Space', 'Close-up on the cursor'], ['Right drag', 'Orbit the camera'], ['W A S D', 'Slide the camera'], ['T', 'Bench test'], ['E', 'Stand up']]],
+  ['On your feet', [['W A S D', 'Walk'], ['Shift', 'Walk faster'], ['Mouse', 'Look'], ['E', 'Use, pick up, put down'], ['Scroll or R', 'Rotate what you hold'], ['G', 'Drop it'], ['U', 'Use the phone you are holding'], ['Tab', 'Your bag: eat and drink']]],
+  ['At the bench', [['1 to 7', 'Choose a tool'], ['F', 'Flip the phone'], ['U', 'Use the phone'], ['Left button', 'Use the tool, hold to press'], ['Drag or scroll', 'Turn a screw, right is tighter'], ['Q E or scroll', 'Rotate a held part'], ['Space', 'Close-up on the cursor'], ['Right drag', 'Orbit the camera'], ['W A S D', 'Slide the camera'], ['T', 'Bench test'], ['E', 'Stand up']]],
   ['Anywhere', [['P', 'Clock: pause, normal, fast'], ['H', 'Show or hide the hint'], ['Esc', 'Step back, then pause']]],
 ];
 
@@ -45,7 +46,7 @@ export class UI {
   /** Fingers instead of a mouse. */
   touch = false;
   private pad: HTMLElement;
-  private padUse: HTMLButtonElement; private padTake: HTMLButtonElement; private padDrop: HTMLButtonElement; private padSpin: HTMLElement;
+  private padUse: HTMLButtonElement; private padTake: HTMLButtonElement; private padDrop: HTMLButtonElement; private padPhone: HTMLButtonElement; private padSpin: HTMLElement;
   private hud = h('div', { id: 'hud' });
   private clock = h('span', { className: 'num' });
   private paces: HTMLButtonElement[] = [];
@@ -81,14 +82,14 @@ export class UI {
       this.tools.set(t.id, b); row.append(b);
     });
     this.bar = h('div', { id: 'bar' }, row, h('div', { className: 'acts' },
-      h('button', { onclick: on.close }, h('kbd', {}, 'Space'), 'Close-up'), h('button', { onclick: on.test }, h('kbd', {}, 'T'), 'Bench test'), h('button', { onclick: on.stand }, h('kbd', {}, 'E'), 'Stand up')), this.use);
+      h('button', { className: 'zoomer', onclick: on.close }, h('kbd', {}, 'Space'), 'Close-up'), h('button', { onclick: on.flip }, h('kbd', {}, 'F'), 'Flip'), h('button', { onclick: on.phone }, h('kbd', {}, 'U'), 'Use phone'), h('button', { onclick: on.test }, h('kbd', {}, 'T'), 'Bench test'), h('button', { onclick: on.stand }, h('kbd', {}, 'E'), 'Stand up')), this.use);
     this.dial = h('div', { id: 'dial' });
     this.dial.innerHTML = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle class="v" cx="24" cy="24" r="20" pathLength="100"/><line class="m" x1="24" y1="0.5" x2="24" y2="8"/></svg><span></span>';
     this.hud.append(h('div', { id: 'time' }, this.lv, this.cash, ...this.meters.map(m => m.el), this.clock, pace), h('div', { id: 'dot' }), this.prompt, h('div', { id: 'left' }, this.hint, this.log), this.saved, this.bar, this.cap, this.dial);
     const pad = (cls: string, t: string, f: () => void, html = '') => { const b = h('button', { className: cls, ariaLabel: t, onclick: f }) as HTMLButtonElement; if (html) b.innerHTML = html; else b.textContent = t; return b; };
-    this.padUse = pad('use', '', on.use); this.padTake = pad('take', 'Take phone', on.take); this.padDrop = pad('drop', 'Let go', on.drop);
+    this.padUse = pad('use', '', on.use); this.padTake = pad('take', 'Take phone', on.take); this.padDrop = pad('drop', 'Let go', on.drop); this.padPhone = pad('look', 'Use phone', on.phone);
     this.padSpin = h('div', { className: 'spin' }, pad('', 'Turn left', () => on.spin(1), icon('<path d="M3 8a5.5 5.5 0 1 0 2-4.2M5 1v3.2h3.2"/>')), pad('', 'Turn right', () => on.spin(-1), icon('<path d="M13 8a5.5 5.5 0 1 1-2-4.2M11 1v3.2H7.8"/>')));
-    this.pad = h('div', { id: 'pad' }, h('div', { className: 'corner' }, pad('', 'Pause', on.pause, icon('<path d="M5.5 3v10M10.5 3v10"/>')), pad('bag', 'Bag', on.bag, icon('<path d="M3 5.500h10l.8 8.500H2.200zM5.5 7V4.500a2.5 2.5 0 0 1 5 0V7"/>'))), this.padSpin, h('div', { className: 'thumb' }, this.padDrop, this.padTake, this.padUse));
+    this.pad = h('div', { id: 'pad' }, h('div', { className: 'corner' }, pad('', 'Pause', on.pause, icon('<path d="M5.5 3v10M10.5 3v10"/>')), pad('bag', 'Bag', on.bag, icon('<path d="M3 5.500h10l.8 8.500H2.200zM5.5 7V4.500a2.5 2.5 0 0 1 5 0V7"/>'))), this.padSpin, h('div', { className: 'thumb' }, this.padPhone, this.padDrop, this.padTake, this.padUse));
     this.hud.append(this.pad);
     root.append(this.hud, this.overlay, this.curtain);
   }
@@ -111,13 +112,13 @@ export class UI {
     this.text(this.hint, 'hint', this.touch ? forFingers(t) : t);
     // The advice names the tool it wants; mark it on a phone, where the bar is easy to lose
     const want = this.touch ? TOOLS.find(q => t.startsWith(`${q.name}:`))?.id ?? '' : '';
-    if (this.last.want !== want) { this.last.want = want; for (const [k, b] of this.tools) b.classList.toggle('want', k === want); }
+    if (this.last.want !== want) { this.last.want = want; for (const [k, b] of this.tools) { b.classList.toggle('want', k === want); if (k === want) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
   }
   setTouch(on: boolean) { this.touch = on; document.body.classList.toggle('touch', on); }
   /** Which thumb buttons make sense right now. */
-  setPad(s: { held: boolean; take: boolean; spin: boolean }) {
-    const k = `${+s.held}${+s.take}${+s.spin}`; if (this.last.pad === k) return; this.last.pad = k;
-    this.padDrop.hidden = !s.held; this.padTake.hidden = !s.take; this.padSpin.hidden = !s.spin;
+  setPad(s: { held: boolean; phone: boolean; take: boolean; spin: boolean }) {
+    const k = `${+s.phone}${+s.held}${+s.take}${+s.spin}`; if (this.last.pad === k) return; this.last.pad = k;
+    this.padDrop.hidden = !s.held; this.padPhone.hidden = !s.phone; this.padTake.hidden = !s.take; this.padSpin.hidden = !s.spin;
   }
   setPrompt(key: string, t: string) {
     if (this.touch) t = forFingers(t);
@@ -299,7 +300,7 @@ export class UI {
   cabinet(l: Life, take: (s: Stock) => void) {
     const mine = l.job?.model, rows = [...l.stock].sort((a, b) => +(b.model === mine) - +(a.model === mine) || a.model.localeCompare(b.model));
     this.show('sheet', this.panel('Parts cabinet', () => this.on.overlayClosed(),
-      l.job ? h('p', { className: 'dim' }, `On the bench: ${full(l.job.model)}. ${(['port', 'battery', 'cover', 'speaker'] as const).filter(k => inStock(l, l.job!.model, k)).length ? 'Matching parts are on top.' : 'You have no parts for it. Order some on the computer.'}`) : null,
+      l.job ? h('p', { className: 'dim' }, `On the bench: ${full(l.job.model)}. ${SPARE_KINDS.filter(k => inStock(l, l.job!.model, k)).length ? 'Matching parts are on top.' : 'You have no parts for it. Order some on the computer.'}`) : null,
       rows.length ? h('div', { className: 'slots' }, ...rows.map(s => h('div', { className: `slot${s.model === mine ? ' match' : ''}` }, h('b', {}, `${full(s.model)} ${PART_NAME[s.kind].toLowerCase()}`), h('span', {}, `${s.grade}, ${s.n} left`), this.btn('Take one', () => take(s), { className: 'quiet' })))) : h('p', {}, 'Empty.')));
   }
 
@@ -325,11 +326,12 @@ export class UI {
       h('div', { className: 'row' }, this.btn(`Start day ${day + 1}`, next, { className: 'main', 'data-first': '' }))));
   }
 
-  report(r: { boots: boolean; charge: string; sound: boolean; health: number | null; suspects: string[] | null; issues: string[]; slips: [string, number][]; spares: number; minutes: number }) {
+  report(r: { boots: boolean; power: [string, boolean]; charge: string; sound: boolean; rows: [string, string, boolean][]; health: number | null; suspects: string[] | null; issues: string[]; slips: [string, number][]; spares: number; minutes: number }) {
     const list = (items: string[], none: string) => items.length ? h('ul', {}, ...items.map(t => h('li', {}, t))) : h('p', { className: 'ok' }, none);
     this.show('sheet', this.panel('Bench test', () => this.on.overlayClosed(), h('dl', { className: 'read' },
-      h('dt', {}, 'Power'), h('dd', { className: r.boots ? 'ok' : 'no' }, r.boots ? 'Boots' : 'No response'), h('dt', {}, 'Charging'), h('dd', { className: r.charge.startsWith('Steady') ? 'ok' : 'no' }, r.charge),
+      h('dt', {}, 'Power'), h('dd', { className: r.power[1] ? 'ok' : 'no' }, r.power[0]), h('dt', {}, 'Charging'), h('dd', { className: r.charge.startsWith('Steady') ? 'ok' : 'no' }, r.charge),
       h('dt', {}, 'Sound'), h('dd', { className: r.sound ? 'ok' : 'no' }, r.sound ? 'Clear' : r.boots ? 'Silent' : 'Can\'t test it'),
+      ...r.rows.flatMap(([k, v, ok]) => [h('dt', {}, k), h('dd', { className: ok ? 'ok' : 'no' }, v)]),
       h('dt', {}, 'Battery health'), h('dd', { className: r.health == null || r.health < 80 ? 'no' : 'ok' }, r.health == null ? 'Can\'t read it' : `${r.health}%`),
       h('dt', {}, 'Workshop time on it'), h('dd', {}, `${Math.floor(r.minutes / 60)} h ${r.minutes % 60} min`), h('dt', {}, 'Spare screws used'), h('dd', {}, String(r.spares))),
       r.suspects?.length ? h('h3', {}, 'Could be') : null, r.suspects?.length ? h('ul', {}, ...r.suspects.map(t => h('li', {}, t))) : null,
