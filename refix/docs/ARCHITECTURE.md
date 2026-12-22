@@ -20,6 +20,7 @@ To play locally: `python3 -m http.server` in `appfiles/`, then open `http://loca
 | `src/world/` | The four places, materials, textures, shared lights, people, the stool, items you can carry |
 | `src/sim/life.ts` | The business: food and water, money, jobs, prices, suppliers, stock, equipment, XP, reputation, staff, end of day. No rendering |
 | `src/sim/skills.ts`, `people.ts` | Skill trees; looks and temperaments of the townspeople |
+| `src/sim/neighbours.ts` | Who lives where, when they are in, and how they answer when you ask for help. No rendering |
 | `src/sim/migrate.ts` | Turns a version 1 save into a version 2 one |
 | `src/player/` | Movement and the three-view camera rig |
 | `src/repair/layout.ts` | The six phones as data: `device(spec)` works out every hole, clip, plug and part from a short spec |
@@ -36,6 +37,7 @@ To play locally: `python3 -m http.server` in `appfiles/`, then open `http://loca
 
 - **Rules are separate from rendering.** `model.ts` and `fastener.ts` never import Three.js, so a whole repair can be tested in Node. `life.ts` is the same for the business, so ten days of trading run in milliseconds. A new phone is one entry in `DEVICES`.
 - **Units.** The world is in metres. Phone and bench space are in millimetres under a 0.001 scale group, with the origin at the phone's spot on the mat.
+- **Neighbours.** Being in or out is worked out from name, day and hour, so knocking twice gives the same answer. What people hold against you lives in `life.town`. `goodwill()` is the one place that weighs it all up.
 - **Touch.** `engine/touch.ts` turns fingers into the same calls the mouse makes. `setTouch()` in `main.ts` switches HUD, camera and render caps, and it follows whichever input was used last. Sliding off a held screw works like a joystick, so nobody runs out of screen. A double tap only zooms when the first tap changed nothing (`Workbench.still`).
 - **Fixed step.** Simulation runs at 60 Hz. The player is interpolated when drawing.
 - **Collision** is an upright capsule against axis-aligned boxes. Dropped items fall onto the box below them. No physics engine.

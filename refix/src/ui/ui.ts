@@ -287,6 +287,14 @@ export class UI {
     draw();
   }
 
+  /** Someone at their door or in the street. */
+  chat(o: { who: string; about: string; line: string; got?: string; asks?: [string, () => void][]; row: [string, () => void][] }) {
+    this.show('talk', h('section', { className: 'talk' }, h('header', {}, h('b', {}, o.who), h('span', {}, o.about)),
+      h('p', { className: 'line' }, o.line), o.got ? h('p', { className: 'ok' }, o.got) : null,
+      o.asks?.length ? h('div', { className: 'asks' }, ...o.asks.map(([t, f]) => this.btn(t, f))) : null,
+      h('div', { className: 'row' }, ...o.row.map(([t, f], i) => this.btn(t, f, { className: i || o.asks ? '' : 'main' })))));
+  }
+
   /** Parts cabinet: take one part out at a time. */
   cabinet(l: Life, take: (s: Stock) => void) {
     const mine = l.job?.model, rows = [...l.stock].sort((a, b) => +(b.model === mine) - +(a.model === mine) || a.model.localeCompare(b.model));

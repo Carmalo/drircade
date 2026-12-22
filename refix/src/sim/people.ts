@@ -24,3 +24,6 @@ export const PEOPLE: { name: string; look: Look }[] = [
   p('Carla', 0xcfa07d, 0x9a958f, 'bun', 0x5d4a66, 0x2e2f36, 1.6, 0.95), p('Miguel', 0xd7a988, 0x4a2f1c, 'curly', 0x2f4a66, 0x59503f, 1.77, 0.98), p('Leonor', 0xe5c2a6, 0xa8672f, 'long', 0xd0cdc4, 0x374452, 1.67, 0.85),
   p('Paulo', 0xbe8c68, 0x8b8781, 'bald', 0x505b4a, 0x2b2b2e, 1.7, 1.18), p('Joana', 0xa97450, 0x1a1210, 'bun', 0xb25f4a, 0x2d3440, 1.66, 0.9), p('Vasco', 0xd0a07c, 0x201812, 'short', 0x7f8a55, 0x3a3d42, 1.79, 1),
 ];
+/** What each of them is like. The same person is the same at your counter and on their doorstep. */
+const NATURE: Record<string, TraitId> = { Alex: 'easy', Marta: 'generous', Tiago: 'easy', Inês: 'careful', Rui: 'grumpy', Beatriz: 'rushed', Nuno: 'tight', Sofia: 'generous', Hugo: 'easy', Carla: 'careful', Miguel: 'rushed', Leonor: 'easy', Paulo: 'tight', Joana: 'generous', Vasco: 'grumpy' };
+export const traitOf = (who: string): TraitId => NATURE[who] ?? 'easy';

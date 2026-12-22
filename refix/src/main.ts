@@ -15,7 +15,8 @@ import { PhoneView } from './repair/phoneView.ts';
 import { ToolRack, TOOLS, type ToolId } from './repair/tools.ts';
 import { Workbench } from './repair/workbench.ts';
 import * as L from './sim/life.ts';
-import { PEOPLE } from './sim/people.ts';
+import { PEOPLE, traitOf } from './sim/people.ts';
+import * as N from './sim/neighbours.ts';
 import { SKILLS } from './sim/skills.ts';
 import { Desktop } from './ui/os.ts';
 import { UI } from './ui/ui.ts';
@@ -28,7 +29,7 @@ import { Touch } from './engine/touch.ts';
 import { loadPeople, travelLight, warm } from './world/human.ts';
 import { Person, Walker } from './world/person.ts';
 import type { Place, PlaceId } from './world/place.ts';
-import { buildStreet, DOORS } from './world/street.ts';
+import { buildStreet, DOORS, type FrontDoor } from './world/street.ts';
 import { BENCH_SPOT, buildWorkshop, ROOM, STATIONS } from './world/workshop.ts';
 
 interface SaveData {
@@ -135,7 +136,7 @@ async function start() {
   });
 
   function show(id: PlaceId) {
-    here.group.visible = false; here = places[id]; here.group.visible = true;
+    shutPorch(); here.group.visible = false; here = places[id]; here.group.visible = true;
     scene.environment = here.outdoors ? outdoorEnv : indoorEnv;
     scene.environmentIntensity = { shop: 0.45, street: 0.6, market: 0.55, home: 0.4 }[id];
     here.light(clock.minutes); audio.place(id); focus = null; ui.setPrompt('', '');
@@ -202,7 +203,7 @@ async function start() {
   // --- people ---
 
   interface Guest { w: Walker; visit: L.Visit; state: 'in' | 'wait' | 'out'; waited: number }
-  let guest: Guest | null = null, doorOpen = 0, talking = false, nextUp: L.Visit | null = null;
+  let guest: Guest | null = null, doorOpen = 0, speaker: Walker | null = null, nextUp: L.Visit | null = null;
   const MOOD: Record<string, number> = { easy: 0.45, rushed: -0.1, careful: 0.1, tight: -0.05, generous: 0.8, grumpy: -0.75 };
   const speak = (text: string) => guest?.w.person.say(Math.min(6, 0.6 + text.length / 15));
   const staff = new Map<number, Walker>(), crowd: Walker[] = [];
@@ -213,7 +214,7 @@ async function start() {
     if (putBack && guest.state !== 'out') life.visits.unshift(guest.visit);
     guest.w.person.dispose(); guest = null; doorOpen = 0; shop.setDoor(0);
   }
-  function sendOff() { talking = false; if (guest) { guest.state = 'out'; guest.w.person.pose = 'stand'; guest.w.person.look = null; guest.w.path = [...GONE]; } }
+  function sendOff() { speaker = null; if (guest) { guest.state = 'out'; guest.w.person.pose = 'stand'; guest.w.person.look = null; guest.w.path = [...GONE]; } }
   function stepGuests(dt: number, minutes: number) {
     const now = L.abs(clock.day, clock.minutes);
     // Nobody waits forever, whether or not you are there to see them go.
@@ -256,7 +257,7 @@ async function start() {
   }
   function serve() {
     const g = guest; if (!g || g.state === 'out') return;
-    const { job, bill } = g.visit; open(); g.w.person.pose = 'talk'; talking = true;
+    const { job, bill } = g.visit; open(); g.w.person.pose = 'talk'; speaker = g.w;
     if (g.visit.kind === 'pickup') {
       const p = L.settle(life, job, bill!, clock.day); g.w.person.mood = bill!.stars >= 4 ? 0.9 : bill!.stars >= 3 ? 0.3 : -0.8; g.w.person.say(1.6); audio.till(); dirty = true;
       ui.receipt(job.who, bill!, p, () => { ui.hide(); resume(); sendOff(); gain(p.xp); void save('auto'); });
@@ -275,9 +276,9 @@ async function start() {
     const want = (clock.minutes < 21 * 60 ? 6 : 2) - (isPhone() ? 2 : 0);
     while (crowd.length < want) {
       const p = PEOPLE[(crowd.length * 4 + clock.day) % PEOPLE.length], w = new Walker(p.look, (Math.random() - 0.5) * 32, (Math.random() - 0.5) * 3);
-      w.speed = 0.95 + Math.random() * 0.45; street.group.add(w.person.group); crowd.push(w);
+      w.speed = 0.95 + Math.random() * 0.45; street.group.add(w.person.group); crowd.push(w); names.set(w, p.name);
     }
-    while (crowd.length > want) crowd.pop()!.person.dispose();
+    while (crowd.length > want) { const w = crowd.pop()!; w.person.dispose(); names.delete(w); passers.delete(w); }
     for (const w of crowd) {
       if (w.there) { if (Math.random() < 0.25) w.pause(2 + Math.random() * 5); w.path = [{ x: (w.x > 0 ? -1 : 1) * (6 + Math.random() * 12), z: (Math.random() - 0.5) * 3 }]; }
       const near = Math.hypot(player.x - w.x, player.z - w.z); if (near < 0.9) w.pause(0.4);
@@ -288,6 +289,65 @@ async function start() {
     if (++tickN % 2) renderer.dirtyShadows();
   }
   let tickN = 0;
+
+  // --- asking for help ---
+
+  const names = new Map<Walker, string>();
+  const outside = () => new Set([...crowd.map(w => names.get(w)!), ...(guest ? [guest.visit.job.who] : [])]);
+  /** One door at a time: knock, wait, maybe talk, close. */
+  let porch: { d: FrontDoor; t: number; k: number; res: N.Knock; w: Walker | null; up: boolean; stage: 'wait' | 'open' | 'close' } | null = null;
+  function knockOn(d: FrontDoor) {
+    if (porch) return;
+    const res = N.knock(life, d.n, clock.day, clock.minutes, outside()); dirty = true; audio.knock();
+    if (/dog/.test(res.text)) audio.bark();
+    let w: Walker | null = null;
+    if (res.who) { const p = PEOPLE.find(q => q.name === res.who)!; w = new Walker(p.look, d.x, d.side * 5.35); w.yaw = d.side > 0 ? Math.PI : 0; w.person.group.visible = false; street.group.add(w.person.group); }
+    porch = { d, t: 1.5 + Math.random() * 1.6, k: 0, res, w, up: false, stage: 'wait' };
+    if (w) { const q = porch; void w.person.ready.then(() => { q.up = true; }); }
+  }
+  function shutPorch() { if (!porch) return; porch.d.swing(0); porch.w?.person.dispose(); porch = null; if (here.outdoors) here.light(clock.minutes); }
+  /** The hall lamp, borrowed from the shop front while a door is open. */
+  function hallLight() { if (porch?.w && porch.k > 0.02) { lights.b.color.setHex(0xffc98a); lights.b.position.set(porch.d.x, 1.95, porch.d.side * 4.75); lights.b.intensity = 3.2 * porch.k; } }
+  function stepPorch(dt: number) {
+    if (!porch) return;
+    const p = porch, { d, w } = p, gone = Math.hypot(player.x - d.x, player.z - d.side * 4.2);
+    if (p.stage === 'wait') {
+      if ((p.t -= dt) > 0) return;
+      if (!w) { ui.say(p.res.text, p.res.cross); porch = null; return; }
+      if (!p.up && p.t > -4) return; // still loading their face
+      p.stage = 'open'; w.person.group.visible = true; w.path = [{ x: d.x, z: d.side * 4.52 }]; w.person.mood = MOOD[traitOf(p.res.who!)] * 0.5; audio.door();
+    }
+    p.k += Math.sign((p.stage === 'open' ? 1 : 0) - p.k) * Math.min(dt * 2.2, Math.abs((p.stage === 'open' ? 1 : 0) - p.k)); d.swing(p.k * p.k * (3 - 2 * p.k)); hallLight();
+    w!.step(dt); w!.person.look = p.stage === 'open' ? rig.cam.position : null; renderer.dirtyShadows();
+    if (p.stage === 'open' && p.k > 0.95 && w!.there) {
+      if (gone > 3) { ui.say('"Hello? ... Kids." The door closes behind you.'); N.like(life, p.res.who!, -1); p.stage = 'close'; }
+      else converse(w!, p.res.who!, 'door', () => { p.stage = 'close'; w!.face = d.side > 0 ? Math.PI : 0; w!.path = [{ x: d.x, z: d.side * 5.3 }]; });
+    }
+    if (p.stage === 'close' && p.k <= 0) { audio.thud(); shutPorch(); }
+  }
+  function stopSomeone(w: Walker) {
+    const who = names.get(w)!, no = N.brushOff(life, who, { day: clock.day, minutes: clock.minutes, place: 'street' });
+    if (no) { ui.say(no); N.known(life, who); w.speed = 1.5; w.person.mood = -0.3; busyTill.set(w, clock.minutes + 6); return; }
+    converse(w, who, 'street', () => busyTill.set(w, clock.minutes + 4));
+  }
+  const busyTill = new Map<Walker, number>();
+  function converse(w: Walker, who: string, place: N.Place, bye: () => void) {
+    const now = (): N.Now => ({ day: clock.day, minutes: clock.minutes, place }), home = `number ${N.homeOf(who)}`, about = place === 'door' ? home : `lives at ${home}`;
+    open(); speaker = w; w.face = Math.atan2(player.x - w.x, player.z - w.z); w.person.pose = 'talk'; w.person.close = true;
+    const say = (text: string, mood?: number) => { if (mood != null) w.person.mood = mood; w.person.say(Math.min(5, 0.6 + text.length / 16)); };
+    const end = () => { speaker = null; w.person.pose = 'stand'; w.face = null; ui.hide(); resume(); bye(); dirty = true; };
+    const menu = (line: string, got?: string) => ui.chat({ who, about, line, got, asks: N.choices(life, who, clock.day).map(([id, t]) => [t, () => answer(N.ask(life, who, id, now()))]), row: [['Say goodbye', end]] });
+    const answer = (r: N.Reply) => {
+      clock.minutes += 2; say(r.text, r.mood); shop.setTime(clock.minutes); dirty = true;
+      if (r.money) audio.coins(); else if (r.food) audio.lay();
+      const got = r.money ? `You got ${L.euro(r.money)}.` : r.food ? `${L.FOODS[r.food].name}, in your bag.` : undefined;
+      if (r.then === 'more') { menu(r.text, got); return; }
+      ui.chat({ who, about, line: r.text, got, row: r.then === 'over' ? [['Leave', end]]
+        : r.then === 'given' ? [['Thank them', () => { N.thank(life, who, true); end(); }], ...(N.known(life, who).owe ? [] : [['"Is that all?"', () => answer(N.grumble(life, who, r, clock.day))] as [string, () => void]])]
+        : [['"Thanks anyway"', () => { N.thank(life, who, false); end(); }], ['Keep asking', () => answer(N.push(life, who, now()))]] });
+    };
+    const hi = N.greeting(life, who, now()); say(hi); menu(hi);
+  }
 
   function fresh() {
     clock.day = 1; clock.minutes = 480; clock.pace = 1; life = L.newLife(); lateTold = false; warned = 0; clearGuest(false);
@@ -332,11 +392,11 @@ async function start() {
   function nightfall(fainted: string | null) {
     if (items.held) items.drop(items.held, new THREE.Vector3(player.x, 0.5, player.z), new THREE.Vector3(player.x, 0.5, player.z));
     bench.up(); bench.leave(); open(); clearGuest(true);
-    const day = clock.day, lines = L.endDay(life, day, !!fainted);
+    const day = clock.day, lines = L.endDay(life, day, !!fainted), cross = N.overdue(life, day + 1);
     clock.day++; clock.minutes = fainted ? 10 * 60 : L.WAKE; clock.pace = 1; lateTold = false; warned = 0;
     ui.fade(() => {
       rig.to('walk'); ui.setView('walk'); syncStaff(); show('home'); stand(1.1, 0.15, 0.6);
-      ui.dayEnd(day, lines, life, fainted, () => { ui.hide(); resume(); }, borrow);
+      ui.dayEnd(day, lines, life, fainted, () => { ui.hide(); resume(); if (cross.length) ui.say(`${cross.join(' and ')} still ${cross.length > 1 ? 'want their' : 'wants the'} money back, and people are talking.`, true); }, borrow);
       void save('auto');
     });
   }
@@ -436,8 +496,16 @@ async function start() {
     use: () => { const now = L.abs(clock.day, clock.minutes); if (now < life.coffeeAt) return; life.coffeeAt = now + 120; life.water = Math.min(100, life.water + 18); life.empty = 0; audio.gulp(); dirty = true; },
   };
   const stool: Fixture = { id: 'chair', get box() { return chair.box; }, label: () => 'Sit down. Walk into the chair to roll it', use: () => { player.seated = true; Object.assign(player, { x: chair.x, z: chair.z, px: chair.x, pz: chair.z }); audio.lay(); } };
+  street.fixtures.push(...street.doors.map((d): Fixture => ({ id: `n${d.n}`, box: boxAt(d.x, 1.1, d.side * 4.2, 1.1, 2.2, 0.35), can: () => !porch, label: () => porch ? porch.d === d && porch.stage === 'wait' ? 'Waiting at the door' : '' : `Knock at number ${d.n}`, use: () => knockOn(d) })));
+  const passers = new Map<Walker, Fixture>();
+  /** Everyone within reach in the street. */
+  const strangers = () => crowd.filter(w => Math.hypot(w.x - player.x, w.z - player.z) < 3.2 && !(busyTill.get(w)! > clock.minutes)).map(w => {
+    let f = passers.get(w);
+    if (!f) passers.set(w, f = { id: 'passer', get box() { return boxAt(w.x, 0.95, w.z, 0.6, 1.9, 0.6); }, label: () => life.town?.[names.get(w)!] ? `Stop ${names.get(w)}` : 'Stop them and ask', use: () => stopSomeone(w) });
+    return f;
+  });
   const visitor: Fixture = { id: 'guest', get box() { return boxAt(guest!.w.x, 0.95, guest!.w.z, 0.55, 1.9, 0.55); }, label: () => guest!.visit.kind === 'pickup' ? `Hand ${guest!.visit.job.who} the phone` : `Talk to ${guest!.visit.job.who}`, use: serve };
-  const fixtures = () => here.id !== 'shop' ? here.fixtures : [...(guest && guest.state !== 'out' ? [visitor] : []), ...here.fixtures, ...(player.seated ? [] : [stool]), ...(life.gear.includes('coffee') ? [coffee] : [])];
+  const fixtures = () => here.id === 'street' ? [...strangers(), ...here.fixtures] : here.id !== 'shop' ? here.fixtures : [...(guest && guest.state !== 'out' ? [visitor] : []), ...here.fixtures, ...(player.seated ? [] : [stool]), ...(life.gear.includes('coffee') ? [coffee] : [])];
 
   const aim = { o: new THREE.Vector3(), d: new THREE.Vector3() };
   const takeAim = () => { aim.o.copy(rig.cam.position); if (poke) aim.d.set(poke.x / innerWidth * 2 - 1, 1 - poke.y / innerHeight * 2, 0.5).unproject(rig.cam).sub(aim.o).normalize(); else rig.cam.getWorldDirection(aim.d); };
@@ -576,12 +644,12 @@ async function start() {
   }
   let rollSound = 0;
   function step(dt: number) {
-    if (phase !== 'play') { player.px = player.x; player.pz = player.z; if (talking && guest) { // keep them alive, and their face clear of the panel
-        const { w } = guest, k = Math.min(1, dt * 5), dy = Math.atan2(-(w.x - player.x), -(w.z - player.z)) - player.yaw, beside = ui.touch && innerWidth > innerHeight, to = Math.atan2(Math.sin(dy), Math.cos(dy)) - (beside ? 0.42 : 0); player.yaw += to * k; player.pitch += ((beside ? -0.06 : ui.touch ? -0.42 : -0.2) - player.pitch) * k; w.person.look = rig.cam.position;
-        w.person.update(dt, 0); renderer.dirtyShadows(); } return; }
+    if (phase !== 'play') { player.px = player.x; player.pz = player.z; if (speaker) { // keep them alive, and their face clear of the panel
+        const w = speaker, k = Math.min(1, dt * 5), dy = Math.atan2(-(w.x - player.x), -(w.z - player.z)) - player.yaw, beside = ui.touch && innerWidth > innerHeight, to = Math.atan2(Math.sin(dy), Math.cos(dy)) - (beside ? 0.42 : 0); player.yaw += to * k; player.pitch += ((beside ? -0.06 : ui.touch ? -0.42 : -0.2) - player.pitch) * k; w.person.look = rig.cam.position;
+        w.pause(0.05); w.step(dt); renderer.dirtyShadows(); } return; }
     const min = clock.tick(dt);
     passTime(min); if (phase !== 'play') return;
-    stepGuests(dt, min); if (here.outdoors) stepCrowd(dt);
+    stepGuests(dt, min); if (here.outdoors) { stepCrowd(dt); stepPorch(dt); if (phase !== 'play') return; }
     items.step(dt); tickTest(dt); if (phase !== 'play') return;
     const walking = rig.view === 'walk', low = L.shake(life);
     player.pace = 1 - low * 0.4; bench.shake = low;
@@ -623,14 +691,14 @@ async function start() {
     const m = Math.floor(clock.minutes);
     if (m !== lastMinute) {
       lastMinute = m; shop.setTime(clock.minutes); syncStaff();
-      if (m % 3 === 0 || dt === 0) { here.light(clock.minutes); if (here.outdoors) renderer.dirtyShadows(); }
+      if (m % 3 === 0 || dt === 0) { here.light(clock.minutes); hallLight(); if (here.outdoors) renderer.dirtyShadows(); }
     }
     ui.setClock(clock.day, clock.text, clock.pace); ui.setLife(life);
     renderer.render(scene, rig.cam);
   }
   function hint() {
     if (Math.min(life.food, life.water) < 25) return L.count(life.bag) ? 'Press Tab and have something to eat or drink.' : clock.minutes < L.CLOSE ? 'You need food and water. The grocery is down the street, under the striped awning.' : 'The grocery is shut. There is tap water at home.';
-    if (here.id === 'street') return clock.minutes >= 22 * 60 ? 'It\'s late. Home is the red door, number 12.' : 'Workshop: Refix sign. Grocery: striped awning, 8 to 21. Home: red door, number 12.';
+    if (here.id === 'street') return clock.minutes >= 22 * 60 ? 'It\'s late. Home is the red door, number 12.' : 'Workshop: Refix sign. Grocery: striped awning, 8 to 21. Home: red door, number 12.' + (life.money < L.BROKE ? ' Short on money? Knock on a door or stop someone.' : '');
     if (here.id === 'market') return L.count(life.basket) ? 'Pay at the self checkout by the door.' : 'Pick what you need off the shelves.';
     if (here.id === 'home') return clock.minutes >= L.BED ? 'Go to bed to end the day.' : 'Tap water is free. The workshop is down the street.';
     if (clock.minutes >= 22 * 60 && rig.view === 'walk') return 'It\'s late. Lock up and head home.';
@@ -658,7 +726,7 @@ async function start() {
   const loop = new Loop(step, draw);
   document.getElementById('boot')?.remove();
   await ui.title(!!(await store.info('auto')));
-  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { refix: { Person, THREE, L, bench, rig, chair, places, travel, show, nightfall, desktop, passTime, serve, gain, rebuild, syncStaff, layOutPhone, clearBench, takePart, PEOPLE, get guest() { return guest; }, get staff() { return staff; }, get crowd() { return crowd; }, get here() { return here; }, get life() { return life; }, player, items, clock, store, shop, loop, renderer, scene, cfg, M, ui, input, get phase() { return phase; }, save, load, goto, touch, get dirty() { return dirty; } } });
+  if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { refix: { Person, THREE, L, bench, rig, chair, places, travel, show, nightfall, desktop, passTime, serve, gain, rebuild, syncStaff, layOutPhone, clearBench, takePart, PEOPLE, N, street, names, stopSomeone, knockOn, get porch() { return porch; }, get guest() { return guest; }, get staff() { return staff; }, get crowd() { return crowd; }, get here() { return here; }, get life() { return life; }, player, items, clock, store, shop, loop, renderer, scene, cfg, M, ui, input, get phase() { return phase; }, save, load, goto, touch, get dirty() { return dirty; } } });
   loop.start();
 }
 

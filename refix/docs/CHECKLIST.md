@@ -26,6 +26,8 @@ Ticked means it works and was tested. Last update: 2026-12-22.
 - [x] Grocery with shelves, basket and checkout
 - [x] Home: bed ends the day, free tap water
 - [x] Food and water meters, collapse when they run out or it gets too late
+- [x] Fifteen townspeople with a home, a routine and a temper of their own. They remember what you did
+- [x] Knock on ten doors or stop people in the street: ask for money or food, borrow, offer repairs, lie, say hello. They may be out, asleep, hiding or fed up with you
 - [x] Rolling stool: push it, sit on it, roll between benches
 
 ## Business

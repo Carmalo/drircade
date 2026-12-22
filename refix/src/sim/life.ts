@@ -2,7 +2,7 @@
 import { DEVICES, full, MODELS, type ModelId } from '../repair/layout.ts';
 import { assemblyIssues, repaired, thirdParty, type Fault, type Grade, type PhoneState, type SpareKind } from '../repair/model.ts';
 import { newSkills, type SkillId } from './skills.ts';
-import { greet, PEOPLE, TRAITS, type Look, type TraitId } from './people.ts';
+import { greet, PEOPLE, traitOf, TRAITS, type Look, type TraitId } from './people.ts';
 
 // --- food ---
 
@@ -71,10 +71,25 @@ export interface Order { parts: (Want & { grade: Grade })[]; gear: GearId[]; at:
 export interface Line { day: number; text: string; amount: number }
 export interface Tech { id: number; name: string; look: Look; trait: TraitId; skill: number; wage: number; done: number; left: number; job: Job | null }
 
+/** What someone in town remembers about you. */
+export interface Known {
+  /** -10 can't stand you, 10 a friend. */
+  warmth: number;
+  owe: number; due: number;
+  /** Days: last helped you, last refused you, last greeted, last brought you a phone. */
+  gave?: number; no?: number; hello?: number; job?: number;
+  /** How the last repair for them went. */
+  stars?: number;
+}
+
 export interface Life {
   money: number; food: number; water: number;
   /** Still owed to the bank. */
   loan?: number;
+  town?: Record<string, Known>;
+  asks?: { day: number; n: number; jobs: number };
+  /** When you last knocked at each house number. */
+  knocks?: Record<number, number>;
   /** Minutes spent with a meter at zero. */
   empty: number;
   bag: Partial<Record<FoodId, number>>;
@@ -148,12 +163,16 @@ export function answer(j: Job, q: Question, sharp: boolean): string {
   return 'Tape. It didn\'t help.';
 }
 
-function jobFrom(l: Life, model: ModelId, faults: Fault[], day: number, r: Rnd): Job {
-  const p = pick(PEOPLE, r), trait = pick(Object.keys(TRAITS) as TraitId[], r);
+function jobFrom(l: Life, model: ModelId, faults: Fault[], day: number, r: Rnd, p = pick(PEOPLE, r)): Job {
+  const trait = traitOf(p.name);
   const base = faults.reduce((a, f, i) => a + PRICE[f] * (i ? 0.75 : 1), 0) * DEVICES[model].worth * (0.82 + l.rep.quality / 220) * (1 + l.skills.sales * 0.08);
   return { id: l.nextId++, who: p.name, look: p.look, trait, model, faults, tint: Math.floor(r() * 5), text: `${greet(trait, r)} ${faults.map(f => pick(COMPLAINT[f], r)).join(' ')}`, pay: Math.round(base), budget: Math.round(base * TRAITS[trait].budget * (0.94 + r() * 0.2)), due: day + (r() > 0.4 ? 1 : 2) };
 }
 export const models = (l: Life) => { const n = level(l); return MODELS.filter(m => DEVICES[m].level <= n && (!DEVICES[m].sealed || l.gear.includes('heatgun'))); };
+
+/** Someone you talked into bringing their phone round. */
+export const jobFor = (l: Life, who: string, day: number, r: Rnd) => jobFrom(l, pick(models(l), r), [pick(['port', 'battery', 'speaker', ...EASY, ...EASY] as Fault[], r)], day, r, PEOPLE.find(p => p.name === who));
+function remember(l: Life, who: string, stars: number) { const k = (l.town ??= {})[who] ??= { warmth: 0, owe: 0, due: 0 }; k.stars = stars; k.warmth = Math.max(-10, Math.min(10, k.warmth + (stars - 3))); }
 
 /** The day's customers, spread over opening hours. */
 export function planDay(l: Life, day: number, r: Rnd = Math.random) {
@@ -170,7 +189,7 @@ export function planDay(l: Life, day: number, r: Rnd = Math.random) {
 }
 function technician(l: Life, r: Rnd): Tech {
   const taken = new Set([...l.staff, ...l.applicants].map(t => t.name)), p = pick(PEOPLE.filter(q => !taken.has(q.name) && q.name !== 'Alex'), r), skill = Math.min(0.96, 0.5 + r() * 0.25 + level(l) * 0.012);
-  return { id: l.nextId++, name: p.name, look: { ...p.look, top: 0x3f6d6a }, trait: pick(Object.keys(TRAITS) as TraitId[], r), skill, wage: Math.round(12 + skill * 34), done: 0, left: 0, job: null };
+  return { id: l.nextId++, name: p.name, look: { ...p.look, top: 0x3f6d6a }, trait: traitOf(p.name), skill, wage: Math.round(12 + skill * 34), done: 0, left: 0, job: null };
 }
 
 export const alex = (id: number, day: number): Job => ({
@@ -333,7 +352,7 @@ export function settle(l: Life, j: Job, b: Bill, day: number, r: Rnd = Math.rand
   if (b.total) pay(l, day, `${full(j.model)} for ${j.who}`, b.total);
   if (l.loan && b.total) { const back = Math.min(l.loan, cents(b.total * LOAN_CUT)); pay(l, day, 'Loan repayment', -back); l.loan = cents(l.loan - back); }
   l.ratings.push(b.stars); if (l.ratings.length > 20) l.ratings.shift();
-  l.repairs++;
+  l.repairs++; remember(l, j.who, b.stars);
   const up = b.stars - 3, marked = b.lines.some(x => x[1] < 0), mine = !j.by || j.by === 'you';
   l.rep.customer = clamp(l.rep.customer + up * 1.6); l.rep.quality = clamp(l.rep.quality + (up - (marked ? 0.6 : 0)) * 1.5); l.rep.business = clamp(l.rep.business + 1.1 + (j.warranty ? 1 : 0));
   // Sloppy work comes back.
@@ -346,7 +365,7 @@ export function settle(l: Life, j: Job, b: Bill, day: number, r: Rnd = Math.rand
 }
 export function writeOff(l: Life, day: number) {
   pay(l, day, `Compensation to ${l.job!.who}`, -Math.round(WRITE_OFF * DEVICES[l.job!.model].worth));
-  l.ratings.push(1); l.rep.customer = clamp(l.rep.customer - 5); l.rep.quality = clamp(l.rep.quality - 5); l.job = null;
+  remember(l, l.job!.who, 1); l.ratings.push(1); l.rep.customer = clamp(l.rep.customer - 5); l.rep.quality = clamp(l.rep.quality - 5); l.job = null;
 }
 
 // --- shop and staff ---

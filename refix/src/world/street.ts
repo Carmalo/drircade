@@ -31,7 +31,12 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function buildStreet(m: Materials, w: TownMaterials, L: Lights): Place & { setTime(min: number): void } {
+/** A front door you can knock on. */
+export interface FrontDoor { n: number; x: number; side: number; /** 0 shut, 1 wide open. */ swing(k: number): void }
+const DOOR = { w: 0.98, h: 2.155, deep: 1.6 };
+
+export function buildStreet(m: Materials, w: TownMaterials, L: Lights): Place & { setTime(min: number): void; doors: FrontDoor[] } {
+  const doors: FrontDoor[] = [];
   const group = new THREE.Group(), b = new StaticBuilder(), colliders: Box[] = [];
   const r = (() => { let s = 9; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
   // Ground: granite setts down the middle, patterned pavement either side
@@ -48,22 +53,33 @@ export function buildStreet(m: Materials, w: TownMaterials, L: Lights): Place & 
   };
 
   type Front = 'shop' | 'market' | 'home' | null;
-  const building = (x0: number, x1: number, side: number, floors: number, wall: THREE.Material, trim: THREE.Material, front: Front, tile = 1.8) => {
+  const plate = (text: string, x: number, side: number) => {
+    const t = canvasTexture(128, 128, g => { g.fillStyle = '#2f5a94'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#eee9da'; g.fillRect(8, 8, 112, 112); g.fillStyle = '#2f5a94'; g.font = '600 72px Geist, sans-serif'; g.textAlign = 'center'; g.fillText(text, 64, 90); });
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.25 })); o.position.set(x, 1.72, side * (FACE - 0.012)); o.rotation.y = side > 0 ? Math.PI : 0; group.add(o);
+  };
+  const building = (x0: number, x1: number, side: number, floors: number, wall: THREE.Material, trim: THREE.Material, front: Front, tile = 1.8, n = 0) => {
     const W = x1 - x0, cx = (x0 + x1) / 2, G = 3.3, F = 2.9, top = G + floors * F, z = (d: number) => side * (FACE - d);
     const at = (size: [number, number, number], x: number, y: number, d: number, mat: THREE.Material, rr = 0) => b.box(mat, size, [x, y, z(d)], { r: rr, tile: mat === wall ? tile : 1 });
-    b.box(wall, [W, top - 0.7, 4], [cx, (top + 0.7) / 2, side * (FACE + 2)], { tile });
-    b.box(w.granite, [W, 0.7, 4.1], [cx, 0.35, side * (FACE + 1.99)], { tile: 1.1 });
+    const bays = Math.max(2, Math.floor(W / 1.75)), gap = W / bays, dx = x0 + gap * 0.5;
+    const solid = (a: number, c: number) => { b.box(wall, [c - a, top - 0.7, 4], [(a + c) / 2, (top + 0.7) / 2, side * (FACE + 2)], { tile }); b.box(w.granite, [c - a, 0.7, 4.1], [(a + c) / 2, 0.35, side * (FACE + 1.99)], { tile: 1.1 }); };
+    if (n) { // a real doorway with a hall behind it
+      const hw = DOOR.w / 2, z0 = FACE, mid = side * (z0 + DOOR.deep / 2);
+      solid(x0, dx - hw); solid(dx + hw, x1); b.box(wall, [DOOR.w, top - DOOR.h, 4], [dx, (top + DOOR.h) / 2, side * (FACE + 2)], { tile });
+      for (const s of [-1, 1]) b.box(w.warmWall, [0.02, DOOR.h, DOOR.deep], [dx + s * (hw - 0.008), DOOR.h / 2, mid]);
+      b.box(w.warmWall, [DOOR.w, DOOR.h, 0.05], [dx, DOOR.h / 2, side * (z0 + DOOR.deep)]); b.box(w.warmWall, [DOOR.w, 0.02, DOOR.deep], [dx, DOOR.h - 0.008, mid]); b.box(w.floorboards, [DOOR.w, 0.03, DOOR.deep], [dx, 0.005, mid]);
+      b.box(m.wood, [0.76, 1.98, 0.03], [dx, 1, side * (z0 + DOOR.deep - 0.035)]); b.cyl(m.steel, 0.022, 0.05, [dx + 0.3, 1, side * (z0 + DOOR.deep - 0.07)], { rot: [Math.PI / 2, 0, 0] }); b.cyl(w.shade, 0.09, 0.05, [dx, DOOR.h - 0.05, mid]);
+      b.box(w.cloth, [0.62, 0.012, 0.4], [dx, 0.026, side * (z0 + 0.34)]);
+    } else solid(x0, x1);
     b.box(w.granite, [W + 0.1, 0.22, 0.4], [cx, top, z(0.1)], { r: 0.02 }); b.box(w.granite, [W, 0.14, 0.16], [cx, G + 0.02, z(0.04)]);
     b.box(w.roof, [W + 0.3, 0.12, 4.9], [cx, top + 0.95, side * (FACE + 2)], { rot: [side * -0.36, 0, 0], tile: 2.4 });
     for (const s of [x0 + 0.06, x1 - 0.06]) b.box(w.granite, [0.2, top, 0.1], [s, top / 2, z(0.02)], { tile: 0.9 });
     b.rod(w.iron, 0.035, [x1 - 0.32, 0.1, z(0.1)], [x1 - 0.32, top - 0.1, z(0.1)]);
-    const opening = (x: number, y: number, ww: number, hh: number, glass: THREE.Material, door = false) => {
+    const opening = (x: number, y: number, ww: number, hh: number, glass: THREE.Material | null, door = false) => {
       at([ww + 0.26, 0.14, 0.12], x, y + hh / 2 + 0.07, 0.05, trim); if (!door) at([ww + 0.34, 0.09, 0.2], x, y - hh / 2 - 0.045, 0.08, trim);
       for (const s of [-1, 1]) at([0.13, hh, 0.12], x + s * (ww / 2 + 0.065), y, 0.05, trim);
-      at([ww, hh, 0.02], x, y, 0.008, glass);
+      if (glass) at([ww, hh, 0.02], x, y, 0.008, glass);
       if (!door) { for (const s of [-1, 0, 1]) at([0.05, hh, 0.045], x + s * (ww / 2 - 0.025), y, 0.028, w.enamel); for (const q of [-1, 0.3, 1]) at([ww, 0.05, 0.045], x, y + q * (hh / 2 - 0.025), 0.028, w.enamel); }
     };
-    const bays = Math.max(2, Math.floor(W / 1.75)), gap = W / bays;
     for (let f = 0; f < floors; f++) for (let i = 0; i < bays; i++) {
       const x = x0 + gap * (i + 0.5), y = G + f * F + 1.35, tall = f === 0 && (i + Math.floor(x0)) % 2 === 0;
       opening(x, tall ? y - 0.16 : y, 0.9, tall ? 2.0 : 1.5, r() > 0.62 ? w.lit : w.pane);
@@ -86,16 +102,27 @@ export function buildStreet(m: Materials, w: TownMaterials, L: Lights): Place & 
       colliders.push(boxAt(cx - 2.6, 0.4, z(0.34), 1.9, 0.8, 0.45));
     } else {
       const x = front === 'home' ? DOORS.home.x : x0 + gap * 0.5;
-      opening(x, 1.08, 0.98, 2.15, front === 'home' ? w.redDoor : w.door, true); at([0.98, 0.03, 0.03], x, 1.3, 0.025, w.iron); b.cyl(m.steel, 0.03, 0.05, [x + 0.36, 1.05, z(0.05)], { rot: [Math.PI / 2, 0, 0] });
-      if (front === 'home') { const t = canvasTexture(128, 128, g => { g.fillStyle = '#2f5a94'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#eee9da'; g.fillRect(8, 8, 112, 112); g.fillStyle = '#2f5a94'; g.font = '600 72px Geist, sans-serif'; g.textAlign = 'center'; g.fillText('12', 64, 90); }); const o = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.25 })); o.position.set(x + 0.86, 1.72, z(0.012)); o.rotation.y = side > 0 ? Math.PI : 0; group.add(o); }
+      opening(x, 1.08, 0.98, 2.15, front === 'home' ? w.redDoor : null, true);
+      if (n) { leaf(n, x, side); plate(String(n), x + 0.86, side); } else { at([0.98, 0.03, 0.03], x, 1.3, 0.025, w.iron); b.cyl(m.steel, 0.03, 0.05, [x + 0.36, 1.05, z(0.05)], { rot: [Math.PI / 2, 0, 0] }); plate('12', x + 0.86, side); }
       for (let i = 0; i < bays; i++) { const q = x0 + gap * (i + 0.5); if (Math.abs(q - x) > 1.25) opening(q, 1.6, 0.95, 1.35, r() > 0.5 ? w.lit : w.pane); }
     }
   };
   const leaves: [number, number, number, number][] = [];
-  building(-20, -14.4, -1, 2, w.greenTile, w.granite, null, 0.56); building(-14.4, -8.2, -1, 2, w.white, w.granite, 'home'); building(-8.2, -3.6, -1, 3, w.ochre, w.granite, null);
-  building(-3.6, 3.6, -1, 1, w.grey, w.granite, 'shop'); building(3.6, 9.2, -1, 2, w.blueTile, w.granite, null, 0.56); building(9.2, 14.6, -1, 3, w.rose, w.granite, null); building(14.6, 20, -1, 2, w.white, w.granite, null);
-  building(-20, -13.4, 1, 3, w.white, w.granite, null); building(-13.4, -7.6, 1, 2, w.blueTile, w.granite, null, 0.56); building(-7.6, -1.4, 1, 2, w.rose, w.granite, null); building(-1.4, 4.2, 1, 3, w.greenTile, w.granite, null, 0.56);
-  building(4.2, 12.4, 1, 2, w.ochre, w.granite, 'market'); building(12.4, 20, 1, 2, w.grey, w.granite, null);
+  const paints = [0xffffff, 0xb9c4d8, 0xd8c7a8, 0xc9b0a8].map(c => { const q = w.door.clone(); q.color.setHex(c); return q; });
+  const leaf = (n: number, x: number, side: number) => {
+    const hinge = new THREE.Group(), paint = paints[n % paints.length], out = -side; hinge.position.set(x - DOOR.w / 2 + 0.01, 0, side * (FACE + 0.02));
+    const metal = new StaticBuilder(); metal.box(paint, [DOOR.w - 0.02, DOOR.h - 0.01, 0.045], [DOOR.w / 2 - 0.01, DOOR.h / 2, 0]);
+    metal.box(m.steel, [0.26, 0.06, 0.012], [0.49, 1.02, out * 0.027]); metal.cyl(m.steel, 0.028, 0.06, [0.86, 1.05, out * 0.05], { rot: [Math.PI / 2, 0, 0] }); metal.cyl(m.steel, 0.028, 0.06, [0.86, 1.05, -out * 0.05], { rot: [Math.PI / 2, 0, 0] });
+    metal.box(w.iron, [0.05, 0.09, 0.02], [0.49, 1.52, out * 0.03], { r: 0.006 }); metal.add(w.iron, new THREE.TorusGeometry(0.045, 0.009, 8, 20), [0.49, 1.46, out * 0.045]);
+    // Raised panels
+    for (const [py, ph] of [[0.5, 0.72], [1.68, 0.62]]) for (const px of [0.27, 0.71]) metal.box(paint, [0.32, ph, 0.012], [px, py, out * 0.026]);
+    metal.flush(hinge); group.add(hinge);
+    doors.push({ n, x, side, swing: k => { hinge.rotation.y = -side * k * 1.45; } });
+  };
+  building(-20, -14.4, -1, 2, w.greenTile, w.granite, null, 0.56, 14); building(-14.4, -8.2, -1, 2, w.white, w.granite, 'home'); building(-8.2, -3.6, -1, 3, w.ochre, w.granite, null, 1.8, 10);
+  building(-3.6, 3.6, -1, 1, w.grey, w.granite, 'shop'); building(3.6, 9.2, -1, 2, w.blueTile, w.granite, null, 0.56, 6); building(9.2, 14.6, -1, 3, w.rose, w.granite, null, 1.8, 4); building(14.6, 20, -1, 2, w.white, w.granite, null, 1.8, 2);
+  building(-20, -13.4, 1, 3, w.white, w.granite, null, 1.8, 13); building(-13.4, -7.6, 1, 2, w.blueTile, w.granite, null, 0.56, 11); building(-7.6, -1.4, 1, 2, w.rose, w.granite, null, 1.8, 9); building(-1.4, 4.2, 1, 3, w.greenTile, w.granite, null, 0.56, 7);
+  building(4.2, 12.4, 1, 2, w.ochre, w.granite, 'market'); building(12.4, 20, 1, 2, w.grey, w.granite, null, 1.8, 3);
   // The street bends at both ends, so a house closes the view
   for (const s of [-1, 1]) {
     b.box(s > 0 ? w.ochre : w.white, [4, 9, 9.4], [s * (END + 2), 4.5, 0], { tile: 1.8 }); b.box(w.granite, [4.1, 0.7, 9.4], [s * (END + 1.99), 0.35, 0]); b.box(w.granite, [0.4, 0.22, 9.4], [s * (END - 0.1), 9, 0]);
@@ -138,7 +165,7 @@ export function buildStreet(m: Materials, w: TownMaterials, L: Lights): Place & 
     w.lit.emissiveIntensity = 0.04 + 1.5 * (1 - Math.min(1, dayK(min) * 1.7));
   };
   return {
-    id: 'street', group, colliders, fixtures: [], outdoors: true, setTime,
+    id: 'street', group, colliders, fixtures: [], outdoors: true, setTime, doors,
     light(min) {
       const k = dayK(min), s = uni.sun.value, warm = 1 - Math.min(1, s.y * 2.2), night = 1 - Math.min(1, k * 1.7);
       L.reset(); setTime(min);

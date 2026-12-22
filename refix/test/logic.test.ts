@@ -7,6 +7,7 @@ import * as M from '../src/repair/model.ts';
 import { memoryKV, SaveStore, crc32 } from '../src/engine/save.ts';
 import { Pacer } from '../src/engine/pacer.ts';
 import * as L from '../src/sim/life.ts';
+import * as N from '../src/sim/neighbours.ts';
 import { from1 } from '../src/sim/migrate.ts';
 import { boxAt, rayBox, resolveCapsule, supportBelow } from '../src/engine/collision.ts';
 
@@ -229,4 +230,57 @@ test('being broke is never the end', () => {
   assert.equal(L.orderParts(l, 2, 480, [{ model: 'x1', kind: 'battery', n: 1 }], 'halden'), null);
   const j = L.alex(9, 2); L.accept(l, j, 50); const before = l.money, b = L.bill(l, j, M.newPhone([]), 2)!;
   L.settle(l, j, b, 2, half); assert.ok(Math.abs(l.money - before - b.total * 0.7) < 0.01); assert.ok(l.loan! < 125);
+});
+
+const at = (day: number, minutes: number, place: 'door' | 'street' = 'door') => ({ day, minutes, place });
+const never = () => 0.999, always = () => 0.001;
+test('knocking: people are out at work, asleep at night and hide when pestered', () => {
+  assert.deepEqual(Object.values(N.HOMES).flat().sort(), [...N.everyone].sort());
+  const l = L.newLife();
+  const inAt = (m: number) => [1, 2, 3, 4, 5, 6].reduce((a, d) => a + N.everyone.filter(w => N.whereabouts(w, d, m) === 'in').length, 0) / 6;
+  assert.ok(inAt(13 * 60) < inAt(19 * 60)); assert.equal(inAt(23.5 * 60), 0);
+  assert.equal(N.knock(l, 14, 1, 23.5 * 60, new Set(), half).cross, true); assert.ok(l.town!.Rui.warmth < 0);
+  const out = new Set(['Sofia']); assert.equal(N.knock(l, 11, 1, 700, out, half).who, null); // she is right there in the street
+  let day = 1; while (N.whereabouts('Sofia', day, 700) !== 'in') day++;
+  const k = N.knock(l, 11, day, 700, new Set(), half); assert.equal(k.who, 'Sofia');
+  l.town!.Sofia.warmth = -6; const a = N.knock(l, 11, day, 800, new Set(), half), b = N.knock(l, 11, day, 805, new Set(), half);
+  assert.match(a.text, /curtain/); assert.ok(b.cross);
+  l.town!.Sofia.owe = 10; assert.equal(N.knock(l, 11, day, 900, new Set(), half).who, 'Sofia'); // she wants her money
+});
+
+test('asking for money follows common sense', () => {
+  const l = L.newLife(); l.money = 3; const start = l.money;
+  const y = N.ask(l, 'Marta', 'money', at(2, 700), always); assert.ok(y.money! >= 0.5 && l.money === start + y.money!);
+  assert.match(N.ask(l, 'Marta', 'money', at(2, 720), always).text, /already helped/); assert.match(N.ask(l, 'Marta', 'money', at(3, 720), always).text, /yesterday/);
+  assert.equal(N.ask(l, 'Rui', 'money', at(2, 700), never).then, 'refused'); assert.match(N.ask(l, 'Rui', 'money', at(2, 705), always).text, /I said no/);
+  l.food = 90; assert.match(N.ask(l, 'Tiago', 'hungry', at(2, 700), half).text, /crumbs|fed/);
+  l.food = 15; const f = N.ask(l, 'Sofia', 'hungry', at(2, 700), always); assert.ok(f.food && l.bag[f.food]);
+  l.money = 300; assert.match(N.ask(l, 'Leonor', 'money', at(2, 700), half).text, /busy/);
+  assert.equal(N.ask(l, 'Carla', 'story', at(2, 700), always).then, 'over'); assert.ok(l.town!.Carla.warmth <= -3);
+  l.town!.Joana = { warmth: 0, owe: 0, due: 0, stars: 1 }; assert.match(N.ask(l, 'Joana', 'money', at(2, 700), always).text, /my phone/);
+});
+
+test('borrowed money has to go back', () => {
+  const l = L.newLife(); l.money = 5;
+  assert.equal(N.ask(l, 'Hugo', 'borrow', at(2, 800), always).money, 10); assert.equal(l.money, 15);
+  assert.match(N.ask(l, 'Hugo', 'money', at(3, 800), always).text, /still owe/);
+  assert.deepEqual(N.overdue(l, 5), []); assert.deepEqual(N.overdue(l, 6), ['Hugo']);
+  assert.match(N.ask(l, 'Marta', 'borrow', at(6, 800), always).text, /paid someone back/);
+  const w = l.town!.Hugo.warmth; N.ask(l, 'Hugo', 'repay', at(6, 800), half); assert.equal(l.town!.Hugo.owe, 0); assert.ok(l.town!.Hugo.warmth > w); assert.equal(l.money, 5);
+});
+
+test('manners matter, and the street talks', () => {
+  const l = L.newLife(); l.money = 0;
+  const g = N.ask(l, 'Beatriz', 'money', at(2, 1100, 'street'), always), had = l.money; assert.ok(g.money);
+  assert.match(N.grumble(l, 'Beatriz', g, 2).text, /give it back/); assert.equal(l.money, had - g.money!);
+  for (const w of N.everyone) N.ask(l, w, 'money', at(4, 1100), never);
+  assert.ok(N.brushOff(l, 'Marta', at(4, 1100, 'street'), never)); assert.equal(N.brushOff(l, 'Marta', at(9, 1100, 'street'), never), null);
+  let jobs = 0; const m = L.newLife(); for (const w of N.everyone) { const n = m.visits.length; N.ask(m, w, 'work', at(2, 600), half); if (m.visits.length > n) jobs++; }
+  assert.equal(jobs, 2);
+});
+
+test('begging every day pays less than repairing', () => {
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, l = L.newLife(); l.money = 0; let got = 0;
+  for (let day = 1; day <= 30; day++) { for (const [i, w] of N.everyone.entries()) { l.food = 40; const e = N.ask(l, w, 'money', at(day, 1090 + i, i % 2 ? 'door' : 'street'), r); if (e.money) { got += e.money; N.thank(l, w, true); } l.money = 0; } }
+  assert.ok(got / 30 > 1 && got / 30 < 20, `per day ${(got / 30).toFixed(2)}`); console.log('begging per day', (got / 30).toFixed(2));
 });

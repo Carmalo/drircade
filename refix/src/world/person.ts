@@ -169,7 +169,7 @@ export class Walker {
   face: number | null = null;
   step(dt: number) {
     let moved = 0;
-    if (this.wait > 0) this.wait -= dt;
+    if (this.wait > 0) { this.wait -= dt; if (this.face != null) this.turn(this.face, dt * 5); }
     else if (this.path.length) {
       const p = this.path[0], dx = p.x - this.x, dz = p.z - this.z, d = Math.hypot(dx, dz), go = Math.min(d, this.speed * dt);
       this.turn(Math.atan2(dx, dz), dt * 7);

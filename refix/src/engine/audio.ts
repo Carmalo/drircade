@@ -66,6 +66,9 @@ export class Audio {
   hello() { this.tone(520, 0.1, 0.1, 'sine', 'ui'); this.tone(780, 0.16, 0.1, 'sine', 'ui', 780, 0.12); }
   level() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 0.09, 'triangle', 'ui', f, i * 0.09)); }
   door() { this.burst(300, 1, 0.2, 0.6, 'lowpass'); this.burst(1500, 4, 0.05, 0.3); }
+  knock() { for (const d of [0, 190, 400]) setTimeout(() => { this.burst(260, 2.2, 0.09, 0.95, 'lowpass'); this.burst(900, 3, 0.03, 0.4); }, d); }
+  bark() { for (const d of [0, 0.28, 0.75]) this.tone(330, 0.12, 0.05, 'sawtooth', 'effects', 190, 0.5 + d); }
+  coins() { for (let i = 0; i < 4; i++) this.tone(2600 + Math.random() * 1500, 0.12, 0.05, 'triangle', 'effects', 2400, i * 0.06); }
   crunch() { for (let i = 0; i < 3; i++) setTimeout(() => this.burst(1300, 1.2, 0.09, 0.45), i * 190); }
   gulp() { for (let i = 0; i < 3; i++) this.tone(210, 0.11, 0.12, 'sine', 'effects', 330, i * 0.22); }
   till() { this.tone(1250, 0.09, 0.09, 'square', 'ui'); this.tone(1670, 0.16, 0.08, 'square', 'ui', 1670, 0.1); }

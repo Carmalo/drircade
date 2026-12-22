@@ -1,6 +1,7 @@
 // Fieldnote, the workshop computer. A light screen in a dark room, so it reads as a monitor.
 import { DEVICES, full, MODELS, type ModelId } from '../repair/layout.ts';
 import type { SpareKind } from '../repair/model.ts';
+import { debts, homeOf } from '../sim/neighbours.ts';
 import * as L from '../sim/life.ts';
 import { TRAITS } from '../sim/people.ts';
 import { learnBlock, SKILLS, TREES, type SkillId } from '../sim/skills.ts';
@@ -117,6 +118,7 @@ export class Desktop {
   private money(l: L.Life) {
     return [h('h2', {}, 'Accounts'), h('p', { className: 'dim' }, `Every night: rent and power ${L.euro(L.rent(l))}${l.staff.length ? `, wages ${L.euro(L.wages(l))}` : ''}. ${l.repairs} repairs so far.`),
       l.loan ? h('p', {}, `You owe the bank ${L.euro(l.loan)}. 30% of each repair goes to it.`) : null, this.loan(l),
+      ...debts(l).map(([who, k]) => h('p', { className: k.due < this.on.now().day ? 'no' : '' }, `You owe ${who} at number ${homeOf(who)} ${L.euro(k.owe)}. ${k.due < this.on.now().day ? `That was due on day ${k.due}.` : `Pay it back by day ${k.due}.`}`)),
       l.ledger.length ? h('table', {}, ...[...l.ledger].reverse().slice(0, 40).map(x => h('tr', {}, h('td', {}, x.text, h('small', {}, `Day ${x.day}`)), h('td', { className: 'num ' + (x.amount < 0 ? 'no' : 'ok') }, L.euro(x.amount))))) : h('p', {}, 'No money in or out yet.')].filter(Boolean) as Node[];
   }
 
