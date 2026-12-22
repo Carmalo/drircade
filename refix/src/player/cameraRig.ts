@@ -1,0 +1,71 @@
+import * as THREE from 'three';
+import { BENCH_SPOT } from '../world/workshop.ts';
+import { EYE, type Player } from './player.ts';
+
+export type View = 'walk' | 'bench' | 'close';
+interface Pose { pos: THREE.Vector3; quat: THREE.Quaternion; fov: number }
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+/** Three cameras in one: eyes, leaning over the bench, and close-up. Moves between them are eased. */
+export class CameraRig {
+  readonly cam = new THREE.PerspectiveCamera(68, 1, 0.01, 14);
+  view: View = 'walk';
+  /** Focus in bench millimetres. */
+  private focus = { bench: new THREE.Vector3(14, 0, 4), close: new THREE.Vector3() };
+  private orbit = { bench: { yaw: 0, pitch: 1.02, dist: 0.44 }, close: { yaw: 0, pitch: 1.12, dist: 0.125 } };
+  private from: Pose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 68 };
+  private t = 1;
+  private goal: Pose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 68 };
+  fov = 68;
+
+  to(view: View, at?: { x: number; z: number }) {
+    if (view === 'close' && at) { this.focus.close.set(clamp(at.x, -180, 190), 6, clamp(at.z, -110, 110)); Object.assign(this.orbit.close, { yaw: this.orbit.bench.yaw, pitch: 1.12, dist: 0.125 }); }
+    if (view === 'bench' && this.view === 'walk') { this.focus.bench.set(14, 0, 4); Object.assign(this.orbit.bench, { yaw: 0, pitch: 1.02, dist: 0.44 }); }
+    if (view === this.view) return;
+    this.from = { pos: this.cam.position.clone(), quat: this.cam.quaternion.clone(), fov: this.cam.fov };
+    this.t = 0; this.view = view;
+  }
+  get moving() { return this.t < 1; }
+
+  turn(dx: number, dy: number) {
+    if (this.view === 'walk') return;
+    const o = this.orbit[this.view];
+    o.yaw = clamp(o.yaw - dx * 0.005, -1.1, 1.1); o.pitch = clamp(o.pitch + dy * 0.005, 0.42, 1.5);
+  }
+  zoom(dir: number) {
+    if (this.view === 'walk') return;
+    const o = this.orbit[this.view], [a, b] = this.view === 'bench' ? [0.24, 0.62] : [0.055, 0.22];
+    o.dist = clamp(o.dist * (dir > 0 ? 1.08 : 0.926), a, b);
+  }
+  pan(dx: number, dz: number, dt: number) {
+    if (this.view === 'walk') return;
+    const f = this.focus[this.view], v = (this.view === 'bench' ? 190 : 75) * dt, y = this.orbit[this.view].yaw;
+    f.x = clamp(f.x + (dx * Math.cos(y) + dz * Math.sin(y)) * v, -190, 200); f.z = clamp(f.z + (dz * Math.cos(y) - dx * Math.sin(y)) * v, -120, 120);
+  }
+
+  private solve(p: Player, alpha: number, bob: boolean) {
+    const g = this.goal;
+    if (this.view === 'walk') {
+      g.pos.set(p.px + (p.x - p.px) * alpha, EYE - (bob ? p.bobOffset() : 0), p.pz + (p.z - p.pz) * alpha);
+      g.quat.setFromEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ')); g.fov = this.fov;
+      return;
+    }
+    const f = this.focus[this.view], o = this.orbit[this.view], at = f.clone().multiplyScalar(0.001).add(BENCH_SPOT), c = Math.cos(o.pitch) * o.dist;
+    g.pos.set(at.x + Math.sin(o.yaw) * c, at.y + Math.sin(o.pitch) * o.dist, at.z + Math.cos(o.yaw) * c);
+    g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, at, new THREE.Vector3(0, 1, 0)));
+    g.fov = this.view === 'bench' ? 42 : 36;
+  }
+
+  update(p: Player, alpha: number, dt: number, bob: boolean) {
+    this.solve(p, alpha, bob);
+    this.t = Math.min(1, this.t + dt / 0.75);
+    const k = this.t * this.t * (3 - 2 * this.t), c = this.cam, g = this.goal;
+    if (this.t >= 1) { c.position.copy(g.pos); c.quaternion.copy(g.quat); }
+    else { c.position.lerpVectors(this.from.pos, g.pos, k); c.quaternion.slerpQuaternions(this.from.quat, g.quat, k); }
+    const fov = this.from.fov + (g.fov - this.from.fov) * k;
+    if (Math.abs(c.fov - fov) > 1e-3) { c.fov = fov; c.updateProjectionMatrix(); }
+    c.updateMatrixWorld();
+  }
+  resize() { this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); }
+}
