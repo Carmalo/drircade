@@ -1,13 +1,14 @@
-// Phone link: the workshop computer talking to the phone on the cable.
-import { full } from '../repair/layout.ts';
-import { testPhone, type PhoneState } from '../repair/model.ts';
+// Device link: the workshop computer talking to whatever is on the cable.
+import { full, isGadgetState, noun, type AnyState } from '../repair/catalog.ts';
+import { def, test } from '../repair/gadget.ts';
+import { testPhone } from '../repair/model.ts';
 import { free, jailbreak, opBlock, OPS, run, todo, used, type Op } from '../repair/soft.ts';
 import { REWARD, euro, type Job } from '../sim/life.ts';
 import { h, type UI } from './ui.ts';
 
 export interface LinkHooks {
-  /** The phone on hand, or null if there is none. */
-  phone(): PhoneState | null;
+  /** What is on hand, or null if there is nothing. */
+  device(): AnyState | null;
   /** Something on it changed, and it took this long. */
   changed(minutes: number): void;
   handIn(): void;
@@ -34,7 +35,7 @@ export class PhoneLink {
       if (this.op !== op || !bar) { if (this.op === op) this.op = null; return; }
       const k = Math.min(1, (performance.now() - t0) / len); bar.style.width = `${(k * k * (3 - 2 * k)) * 100}%`;
       if (k < 1) { requestAnimationFrame(tick); return; }
-      const s = this.on.phone(); this.op = null; if (!s) { this.redraw(); return; }
+      const s = this.on.device(); this.op = null; if (!s) { this.redraw(); return; }
       this.note = run(s.soft, op); this.bad = /stolen|gone\.$/.test(this.note) && op !== 'unlock' && op !== 'update'; this.bad ? this.on.bad() : this.on.good(); this.on.changed(OPS[op].takes); this.redraw();
     };
     requestAnimationFrame(tick);
@@ -54,24 +55,26 @@ export class PhoneLink {
     requestAnimationFrame(go);
   }
   private letGo() {
-    const j = this.jail, s = this.on.phone(); if (!j || !s) return;
+    const j = this.jail, s = this.on.device(); if (!j || !s) return;
     if (j.at >= j.zone - 0.012 && j.at <= j.zone + j.width + 0.012) { this.on.tick(); if (j.round + 1 < ROUNDS) { this.next(j.round + 1); this.redraw(); return; } this.end(s, true); } else this.end(s, false);
   }
-  private end(s: PhoneState, ok: boolean) { this.jail = null; this.note = jailbreak(s.soft, ok); this.bad = !ok; ok ? this.on.good() : this.on.bad(); this.on.changed(15); this.redraw(); }
+  private end(s: AnyState, ok: boolean) { this.jail = null; this.note = jailbreak(s.soft, ok); this.bad = !ok; ok ? this.on.good() : this.on.bad(); this.on.changed(15); this.redraw(); }
 
   body(job: Job | null): Node[] {
-    const head = h('h2', {}, 'Phone link'), s = this.on.phone(), say = this.note ? h('p', { className: `note${this.bad ? ' warn' : ''}` }, this.note) : null;
-    if (!job || !s) return [head, say, h('p', {}, 'No phone on the cable. Start a job first.')].filter(Boolean) as Node[];
-    const f = s.soft, r = testPhone(s), title = h('p', { className: 'dim' }, `${full(job.model)}, ${job.who}`);
-    if (!r.boots) return [head, title, h('p', {}, 'No answer from the phone. It has no power, so that has to be fixed on the bench first.')];
+    const head = h('h2', {}, 'Device link'), s = this.on.device(), say = this.note ? h('p', { className: `note${this.bad ? ' warn' : ''}` }, job && noun(job.model) !== 'phone' ? this.note.replace(/The phone/g, `The ${noun(job.model)}`) : this.note) : null;
+    if (!job || !s) return [head, say, h('p', {}, 'Nothing on the cable. Start a job first.')].filter(Boolean) as Node[];
+    const n = noun(job.model), my = (t: string) => n === 'phone' ? t : t.replace(/their phone/g, `their ${n}`).replace(/the phone/g, `the ${n}`).replace(/The phone/g, `The ${n}`).replace(/another phone/g, `another ${n}`);
+    if (isGadgetState(s) && !def(s).soft.length) return [head, h('p', { className: 'dim' }, `${full(job.model)}, ${job.who}`), h('p', {}, `A ${n} has no software to talk to. This one gets fixed on the bench.`)];
+    const f = s.soft, r = isGadgetState(s) ? { boots: test(s).on, charge: 'steady' } : testPhone(s), title = h('p', { className: 'dim' }, `${full(job.model)}, ${job.who}`);
+    if (!r.boots) return [head, title, h('p', {}, my('No answer from the phone. It has no power, so that has to be fixed on the bench first.'))];
     if (r.charge === 'none') return [head, title, h('p', {}, 'The cable makes no contact. Fix the charging port on the bench first.')];
     if (this.jail) {
       const j = this.jail;
       return [head, title, h('h3', {}, `Jailbreak, step ${j.round + 1} of ${ROUNDS}`), h('p', {}, ['Hold both side buttons. Let go when the marker is in the green.', 'It\'s in recovery mode. Again, a bit faster.', 'Last one. This is where it goes wrong for most people.'][j.round]),
         h('div', { className: 'sweep' }, h('i', { style: `left:${j.zone * 100}%;width:${j.width * 100}%` }), h('b')), this.ui.btn('Let go', () => this.letGo(), { className: 'go big' })];
     }
-    const open = todo(f), btn = (op: Op) => { const why = opBlock(f, op); return h('article', { className: 'thing' }, h('div', {}, h('b', {}, OPS[op].name), h('p', {}, why && !/^(Already|You already|It isn't|Nothing is|There is no)/.test(why) ? why : OPS[op].about)), h('span', { className: 'num' }, `${OPS[op].takes} min`),
-      this.ui.btn(op === 'reinstall' ? 'Reinstall' : 'Start', () => op === 'reinstall' && !f.backup && !f.wiped ? this.ui.confirm('Reinstall without a backup?', 'Every photo and message on the phone will be gone for good, and the customer will notice.', 'Delete everything', () => { this.redraw(); this.start(op); }, () => this.redraw()) : this.start(op), { className: 'go', disabled: !!why || !!this.op })); };
+    const open = todo(f), btn = (op: Op) => { const why = opBlock(f, op); return h('article', { className: 'thing' }, h('div', {}, h('b', {}, OPS[op].name), h('p', {}, why && !/^(Already|You already|It isn't|Nothing is|There is no)/.test(why) ? why : my(OPS[op].about))), h('span', { className: 'num' }, `${OPS[op].takes} min`),
+      this.ui.btn(op === 'reinstall' ? 'Reinstall' : 'Start', () => op === 'reinstall' && !f.backup && !f.wiped ? this.ui.confirm('Reinstall without a backup?', my('Everything on the phone will be gone for good, and the customer will notice.'), 'Delete everything', () => { this.redraw(); this.start(op); }, () => this.redraw()) : this.start(op), { className: 'go', disabled: !!why || !!this.op })); };
     const show = ORDER.filter(op => op === 'receipt' || op === 'unlock' ? f.locked : op === 'restore' ? f.backup || f.wiped : true).sort((a, b) => +!!opBlock(f, a) - +!!opBlock(f, b)), jailWhy = f.locked ? 'It\'s locked. Deal with the passcode first.' : f.loop ? 'It never gets past the logo.' : f.jail ? 'Already done.' : null;
     return [head, say, h('p', { className: 'dim' }, `${full(job.model)}, ${job.who}. ${f.loop ? 'Stuck on the logo.' : f.locked ? 'Locked.' : `System ${f.ver}, ${used(f)} of ${f.cap} GB used, ${free(f)} GB free.`} ${f.backup ? 'You have a backup.' : 'No backup yet.'}`),
       this.op ? h('div', { className: 'linkrun' }, h('p', {}, OPS[this.op].busy), h('div', { className: 'linkbar gauge' }, h('i'))) : null,

@@ -104,7 +104,6 @@ export const DEVICES: Record<ModelId, Device> = {
   vanta: device({ id: 'vanta', brand: 'Ombra', name: 'Vanta', about: 'The expensive one. Sealed glass, mirrored layout, three-screw plate and four in the speaker.', level: 9, worth: 2.6, w: 78, l: 164, r: 9, side: -1, sealed: true, boardL: 50, screws: { cover: 4, plate: 1.6, speaker: 3, port: 1.6 }, count: { cover: 0, plate: 3, speaker: 4, port: 3 }, clips: 6, cams: 'bar', frame: 0x1c1d20, finishes: [0x08090b, 0x34363b, 0x6d5a3c, 0x20303a, 0x402428] }),
 };
 export const MODELS = Object.keys(DEVICES) as ModelId[];
-export const full = (id: ModelId) => `${DEVICES[id].brand} ${DEVICES[id].name}`;
 export const slotOf = (d: Device, id: string) => d.slots.find(s => s.id === id)!;
 export const SCREW_LENGTHS = [1.6, 2.2, 3, 4];
 

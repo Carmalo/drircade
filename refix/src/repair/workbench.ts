@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import type { Audio } from '../engine/audio.ts';
 import type { Settings } from '../engine/settings.ts';
 import { BENCH, FLIP_Y, MAT, SCREW_LENGTHS, TIN, type ConnId, type Slot } from './layout.ts';
-import { neededPressure, SNUG, TURNS, turnScrew, type Screw } from './fastener.ts';
+import { BenchCore, type BenchEvents, type Frame, type Gauge, type Turn } from './bench.ts';
+import { SNUG, type Screw } from './fastener.ts';
 import * as M from './model.ts';
 import { PhoneView } from './phoneView.ts';
 import { ToolRack, TOOLS, type ToolId } from './tools.ts';
@@ -21,7 +22,7 @@ type Target =
   | { k: 'part'; p: M.Part; x: number; y: number; z: number; r: number };
 
 type Action =
-  | { k: 'turn'; sc: Screw; slot: Slot; off: number; press: number; drag: number; turned: number; cool: number; done: boolean }
+  | (Turn & { slot: Slot })
   | { k: 'lever'; t: Extract<Target, { k: 'clip' | 'conn' | 'glue' }>; at: number; pull: number; speed: number }
   | { k: 'press'; t: Extract<Target, { k: 'clip' | 'conn' }>; at: number; off: number }
   | { k: 'straighten'; id: ConnId; at: number }
@@ -30,62 +31,22 @@ type Action =
   | { k: 'scrub'; t: Extract<Target, { k: 'dirt' }>; sound: number }
   | { k: 'drag'; p: M.Part; dx: number; dz: number };
 
-export interface Gauge { value: number; mark?: number; text: string; tone: 'idle' | 'good' | 'bad' }
-export interface BenchEvents {
-  say(text: string, bad?: boolean): void;
-  mistake(m: M.Mistake): void;
-  changed(): void;
-}
-
 const SNAP_MM = 9, SNAP_YAW = 0.22, YAW_STEP = Math.PI / 36;
 
-const guided0 = (s: Settings) => s.assist === 'guided';
-
-export class Workbench {
+export class Workbench extends BenchCore {
   state: M.PhoneState = M.newPhone();
-  tool: ToolId = 'hand';
   hover: Target | null = null;
   readonly view: PhoneView;
-  readonly rack: ToolRack;
-  /** Bench space in millimetres, origin at the phone spot. */
-  readonly space = new THREE.Group();
-  readonly cursor = new THREE.Vector2();
   private act: Action | null = null;
-  private tip = new THREE.Vector3(60, 20, 90);
-  private spin = 0;
-  private ray = new THREE.Raycaster();
-  private marks: THREE.LineSegments;
-  private ring: THREE.Mesh;
-  private audio: Audio;
-  private set: Settings;
-  private ev: BenchEvents;
-  private cam: THREE.PerspectiveCamera;
-  private stale = true;
-  /** 0 steady to 1 badly shaking, from hunger and thirst. */
-  shake = 0;
-  /** Less pressure needed, from a better driver and practice. */
-  grip = 0;
-  /** How much faster you can pry before something snaps. */
-  touchy = 1;
-  showHands = true;
-  /** Working with a finger: bigger targets, and the bit centres itself. */
-  finger = false;
   /** Heat gun nozzle distance, mm. */
   private reach = 32;
 
   constructor(view: PhoneView, rack: ToolRack, cam: THREE.PerspectiveCamera, audio: Audio, set: Settings, ev: BenchEvents) {
-    this.view = view; this.rack = rack; this.cam = cam; this.audio = audio; this.set = set; this.ev = ev;
-    const teal = new THREE.Color(0x7fc4be);
-    this.marks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: teal, depthTest: false, transparent: true, opacity: 0.85 }));
-    this.marks.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 3), 3));
-    this.marks.frustumCulled = false; this.marks.renderOrder = 5;
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(1.75, 2, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: teal, depthTest: false, transparent: true, opacity: 0.85 }));
-    this.ring.renderOrder = 5;
-    this.space.add(view.bench, rack.group, this.marks, this.ring);
+    super(rack, cam, audio, set, ev); this.view = view;
+    this.space.add(view.bench); this.equip();
     this.leave();
   }
 
-  applySettings(s: Settings) { this.set = s; }
   load(s: M.PhoneState) { this.act = null; this.state = s; this.turn = s.flipped ? 1 : 0; this.view.reset(); this.refresh(); }
   /** 0 face down, 1 screen up. Eases between them. */
   private turn = 0;
@@ -125,33 +86,6 @@ export class Workbench {
 
   // --- finding things under the cursor ---
 
-  private screen(x: number, y: number, z: number) {
-    const v = new THREE.Vector3(x, y, z).applyMatrix4(this.space.matrixWorld).project(this.cam);
-    return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - v.y * 0.5) * innerHeight };
-  }
-  private pxPerMm(x: number, y: number, z: number) {
-    const a = this.screen(x, y, z), b = this.screen(x + 1, y, z);
-    return Math.hypot(a.x - b.x, a.y - b.y);
-  }
-  /** Cursor position on the horizontal plane y (mm). */
-  private onPlane(y: number) {
-    this.ray.setFromCamera(new THREE.Vector2((this.cursor.x / innerWidth) * 2 - 1, 1 - (this.cursor.y / innerHeight) * 2), this.cam);
-    const inv = this.space.matrixWorld.clone().invert(), o = this.ray.ray.origin.clone().applyMatrix4(inv), d = this.ray.ray.direction.clone().transformDirection(inv);
-    const t = d.y < -1e-4 ? (y - o.y) / d.y : 500;
-    return { x: o.x + d.x * t, y, z: o.z + d.z * t };
-  }
-  benchPoint() { return this.onPlane(6); }
-
-  private nearest(list: Target[]): Target | null {
-    let best: Target | null = null, bd = Infinity;
-    for (const t of list) {
-      const p = this.screen(t.x, t.y, t.z), d = Math.hypot(p.x - this.cursor.x, p.y - this.cursor.y);
-      const reach = Math.max(t.r * this.pxPerMm(t.x, t.y, t.z), this.finger ? 24 : 12);
-      if (d < reach && d < bd) { bd = d; best = t; }
-    }
-    return best;
-  }
-
   private find(): Target | null {
     const s = this.state, cover = M.fitted(s, 'cover');
     if (s.flipped) return this.findFront();
@@ -174,6 +108,7 @@ export class Workbench {
       case 'spudger': return this.nearest([...clips('shut'), ...pins(), ...(M.glueReachable(s) ? [{ k: 'glue' as const, ...this.dev.glue!, r: 12 }] : [])]);
       case 'tweezers': return this.nearest(pins().filter(t => t.k === 'conn' && (s.conns[t.id].bent || s.conns[t.id].on))) ?? this.overPart();
       case 'brush': return this.nearest([...(s.lint > 0 ? [{ k: 'dirt' as const, i: -1, x: 0, y: 4.4, z: this.dev.body.l / 2 + 1, r: 9 }] : []), ...(cover ? [] : this.dev.damp.flatMap((p, i) => s.rust[i] > 0 ? [{ k: 'dirt' as const, i, x: p.x, y: 5.4, z: p.z, r: 7 }] : []))]);
+      case 'meter': case 'iron': return null;
       case 'hand': return this.nearest([...clips('open'), ...pins().filter(t => t.k === 'conn' && !s.conns[t.id].on)]) ?? this.overPart();
     }
   }
@@ -278,12 +213,7 @@ export class Workbench {
     } else if (t.k === 'part') this.grab(t.p);
   }
 
-  private startTurn(sc: Screw, slot: Slot, t: { x: number; y: number; z: number }) {
-    const p = this.screen(t.x, t.y, t.z), px = Math.hypot(p.x - this.cursor.x, p.y - this.cursor.y);
-    const off = Math.min(1, px / Math.max(12, 2.2 * this.pxPerMm(t.x, t.y, t.z)));
-    this.lean = 0;
-    this.act = { k: 'turn', sc, slot, off: this.set.assist === 'guided' || this.finger ? 0 : off, press: 0, drag: 0, turned: 0, cool: 0, done: false };
-  }
+  private startTurn(sc: Screw, slot: Slot, t: { x: number; y: number; z: number }) { this.act = { ...this.newTurn(sc, slot, t), slot }; }
 
   private grab(p: M.Part) {
     const small = p.kind === 'plate' || p.kind === 'port' || p.kind === 'camera' || p.kind === 'buzzer';
@@ -325,8 +255,6 @@ export class Workbench {
     this.ev.changed();
   }
 
-  /** How far the finger has slid off the screw, px. Holding it there keeps the driver turning. */
-  private lean = 0;
 
   /** Returns true if the wheel was used by a tool, so the camera leaves it alone. */
   wheel(dir: number) {
@@ -381,7 +309,7 @@ export class Workbench {
   }
 
   private heldY() { return this.wasOn ? 11 : 15; }
-  private touch() { this.stale = true; }
+  protected stripped(text: string) { this.err('strip', text); }
   private err(m: M.Mistake, text: string) { M.note(this.state, m); this.ev.mistake(m); this.ev.say(text, true); this.touch(); this.ev.changed(); }
 
   // --- per tick ---
@@ -446,30 +374,9 @@ export class Workbench {
   }
 
   private tickTurn(a: Extract<Action, { k: 'turn' }>, dt: number) {
-    a.press = Math.min(1, a.press + dt / 0.45);
-    if (this.finger) {
-      const way = Math.sign(this.lean), k = Math.max(0, Math.min(1, (Math.abs(this.lean) - 12) / 60));
-      if (a.press < Math.min(0.97, neededPressure(a.sc, way > 0, a.off) + 0.02 + (guided0(this.set) ? 0 : this.shake * 0.4 - this.grip))) return;
-      // Slows down as the screw seats, so there is time to feel it and stop
-      a.drag = way * k * dt * (way > 0 && a.sc.torque > 0 ? 0.34 : 1.9);
-    }
-    a.cool -= dt;
-    const guided = this.set.assist === 'guided';
-    let n = Math.max(-0.1, Math.min(0.1, a.drag));
-    a.drag -= n;
-    if (a.done) return;
-    // Guided: the bit waits for enough pressure instead of slipping.
-    if (guided && n && a.press < neededPressure(a.sc, n > 0, 0)) { a.drag += n; return; }
-    if (guided) n = Math.max(-0.08, Math.min(0.08, n));
-    if (!n || (a.cool > 0 && !guided)) { return; }
-    const e = turnScrew(a.sc, a.slot, { turns: n, dt, pressure: a.press, offset: a.off, clutch: guided, extra: guided ? 0 : this.shake * 0.4 - this.grip });
-    if (e !== 'slip' && e !== 'stripped') { this.spin += n; const k = Math.floor((a.turned + n) * 9); if (k !== Math.floor(a.turned * 9)) this.audio.ratchet(Math.min(1, a.sc.torque)); a.turned += n; }
-    if (e === 'slip') { a.cool = 0.45; a.press = 0.1; a.drag = 0; this.audio.slip(); this.ev.say(a.sc.wear >= 1 ? 'The head is stripped. The extractor will get it out.' : 'The bit slipped. Press down longer before turning.', true); }
-    else if (e === 'stripped') { a.done = true; this.audio.snap(); this.err('strip', n > 0 ? 'Over-tightened. The head is stripped.' : 'The head is stripped. The extractor will get it out.'); }
-    else if (e === 'snug') this.audio.snug();
-    else if (e === 'out') { a.sc.at = { k: 'bit' }; this.act = null; this.audio.tick(); this.ev.changed(); }
+    const e = this.runTurn(a, dt);
+    if (e === 'out') { a.sc.at = { k: 'bit' }; this.act = null; this.audio.tick(); this.ev.changed(); }
     else if (e === 'board') { a.done = true; this.state.boardCut = true; this.audio.snap(); this.err('board', 'That screw was too long. It went through the main board.'); }
-    this.touch();
   }
 
   private tickLever(a: Extract<Action, { k: 'lever' }>, dt: number) {
@@ -545,11 +452,7 @@ export class Workbench {
     else if (a?.k === 'drag') { const c = this.onPlane(this.heldY() + 1); goal = c; }
     else if (t && t.k !== 'part') goal = { x: t.x, y: t.y + (M.screwOnBit(this.state) && this.tool === 'driver' ? 6 : 2.5), z: t.z };
     else { const over = this.onPlane(10); goal = Math.abs(over.x) < this.dev.body.w / 2 + 5 && Math.abs(over.z) < this.dev.body.l / 2 + 4 ? this.onPlane(12) : this.onPlane(6); }
-    const k = 1 - Math.exp(-dt * (a ? 40 : 26));
-    this.tip.x += (goal.x - this.tip.x) * k; this.tip.y += (goal.y - this.tip.y) * k; this.tip.z += (goal.z - this.tip.z) * k;
-    this.rack.group.position.copy(this.tip);
-    if (this.shake > 0) { const w = performance.now() / 1000, q = this.shake * 0.9; this.rack.group.position.x += Math.sin(w * 31) * q; this.rack.group.position.z += Math.cos(w * 27) * q; }
-    this.rack.hands(this.showHands);
+    this.moveTool(goal, !!a, dt);
     // On a phone the glove only shows up while it works. Parked, it covers half the bench.
     this.rack.show(this.finger && !a && !M.screwOnBit(this.state) ? null : this.tool);
     this.rack.pose(this.spin, a?.k === 'drag' || a?.k === 'straighten' ? 1 : 0, a?.k === 'lever' ? Math.min(1.4, a.at) : 0);
@@ -559,34 +462,21 @@ export class Workbench {
     const t = this.hover, a = this.act, show = this.set.assist !== 'manual';
     this.ring.visible = show && !a && !!t && (t.k === 'screw' || t.k === 'slot');
     if (this.ring.visible) this.ring.position.set(t!.x, t!.y + 0.1, t!.z);
-    let r: { x: number; y: number; z: number; w: number; l: number; yaw: number } | null = null;
+    let r: Frame | null = null;
     if (a?.k === 'drag' && !this.wasOn && !M.installBlock(this.state, a.p)) { const g = this.dev.parts[a.p.kind]; if (Math.hypot(a.p.x - g.x, a.p.z - g.z) < 60) r = { x: g.x, y: g.y + g.h, z: g.z, w: g.w, l: g.l, yaw: 0 }; }
     else if (!a && t?.k === 'part') { const g = this.dev.parts[t.p.kind]; r = { x: t.p.x, y: t.y, z: t.p.z, w: g.w, l: g.l, yaw: t.p.yaw }; }
     else if (!a && t?.k === 'dirt') r = { x: t.x, y: t.y, z: t.z, w: 13, l: 10, yaw: 0 };
     else if (!a && t?.k === 'clip') r = { x: t.x, y: t.y + 0.5, z: t.z, w: 11, l: 11, yaw: 0 };
     else if (!a && t?.k === 'glue') r = { x: t.x, y: 6.6, z: t.z - 2, w: 40, l: 9, yaw: 0 };
     else if (!a && t?.k === 'conn') r = { x: t.x, y: t.y + 1, z: t.z, w: 11, l: 7, yaw: 0 };
-    this.marks.visible = show && !!r;
-    if (!r) return;
-    const pos = this.marks.geometry.attributes.position as THREE.BufferAttribute, leg = Math.min(6, r.w * 0.22, r.l * 0.3);
-    let i = 0;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const x = sx * (r.w / 2 + 1), z = sz * (r.l / 2 + 1);
-      pos.setXYZ(i++, x, 0, z); pos.setXYZ(i++, x - sx * leg, 0, z); pos.setXYZ(i++, x, 0, z); pos.setXYZ(i++, x, 0, z - sz * leg);
-    }
-    pos.needsUpdate = true;
-    this.marks.position.set(r.x, r.y, r.z); this.marks.rotation.y = r.yaw;
+    this.drawFrame(r);
   }
 
   gauge(): Gauge | null {
     const a = this.act;
     if (!a) return null;
     if (a.k === 'turn') {
-      const sc = a.sc;
-      if (sc.wear >= 1) return { value: 1, text: 'Stripped', tone: 'bad' };
-      if (a.turned > 0 && sc.torque > 0) return { value: sc.torque / 1.35, mark: SNUG / 1.35, text: sc.torque >= SNUG ? 'Snug' : 'Tightening', tone: sc.torque > 1.1 ? 'bad' : sc.torque >= SNUG ? 'good' : 'idle' };
-      if (a.turned === 0) { const need = neededPressure(sc, sc.depth > 0.9, a.off); return { value: a.press, mark: need, text: a.press >= need ? 'Turn' : 'Press', tone: a.press >= need ? 'good' : 'idle' }; }
-      return { value: 1 - sc.depth, text: `${(Math.max(0, sc.depth) * TURNS).toFixed(1)} turns out`, tone: 'idle' };
+      return this.turnGauge(a);
     }
     if (a.k === 'lever') { const limit = this.limit(a); return { value: Math.min(1, a.at), text: a.speed > limit * 0.65 ? 'Slower' : 'Ease it up', tone: a.speed > limit * 0.65 ? 'bad' : 'idle' }; }
     if (a.k === 'heat') { const v = this.state.warm[a.i]; return { value: Math.min(1, v / 1.35), mark: 0.6 / 1.35, text: `${Math.round(22 + v * 62)}°`, tone: v > 1.1 ? 'bad' : v >= 0.6 ? 'good' : 'idle' }; }

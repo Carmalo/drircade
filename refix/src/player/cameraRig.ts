@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { BENCH_SPOT } from '../world/workshop.ts';
+import { SEAT } from '../world/workshop.ts';
 import type { Player } from './player.ts';
 
 export type View = 'walk' | 'bench' | 'close';
 interface Pose { pos: THREE.Vector3; quat: THREE.Quaternion; fov: number }
 
+const UP = new THREE.Vector3(0, 1, 0);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Three cameras in one: eyes, leaning over the bench, and close-up. Moves between them are eased. */
@@ -18,12 +19,16 @@ export class CameraRig {
   private t = 1;
   private goal: Pose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 68 };
   fov = 68;
+  /** Size of the work: 1 for a phone, about 3 for a microwave. And how high its middle is, in its own units. */
+  k = 1; mid = 0;
+  /** Room for a lid on the left as well as the tray on the right. */
+  wide = false;
   /** Small screens start closer and may zoom further. */
   touch = false;
 
   to(view: View, at?: { x: number; z: number }) {
     if (view === 'close' && at) { this.focus.close.set(clamp(at.x, -180, 190), 6, clamp(at.z, -110, 110)); Object.assign(this.orbit.close, { yaw: this.orbit.bench.yaw, pitch: 1.12, dist: 0.125 }); }
-    if (view === 'bench' && this.view === 'walk') { this.focus.bench.set(14, 0, 4); Object.assign(this.orbit.bench, { yaw: 0, pitch: this.touch ? 1.12 : 1.02, dist: this.touch ? Math.min(0.56, Math.max(0.33, 0.3 / this.cam.aspect)) : 0.44 }); }
+    if (view === 'bench' && this.view === 'walk') { this.focus.bench.set(this.wide ? this.touch ? 14 : -20 : 14, 0, this.wide ? 2 : 4); Object.assign(this.orbit.bench, { yaw: 0, pitch: this.touch ? 1.12 : 1.02, dist: this.touch ? Math.min(0.56, Math.max(0.33, 0.3 / this.cam.aspect)) : this.wide ? 0.38 : 0.44 }); }
     if (view === this.view) return;
     this.from = { pos: this.cam.position.clone(), quat: this.cam.quaternion.clone(), fov: this.cam.fov };
     this.t = 0; this.view = view;
@@ -68,8 +73,9 @@ export class CameraRig {
       g.quat.setFromEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ')); g.fov = this.lens();
       return;
     }
-    const f = this.focus[this.view], o = this.orbit[this.view], at = f.clone().multiplyScalar(0.001).add(BENCH_SPOT), c = Math.cos(o.pitch) * o.dist;
-    g.pos.set(at.x + Math.sin(o.yaw) * c, at.y + Math.sin(o.pitch) * o.dist, at.z + Math.cos(o.yaw) * c);
+    const f = this.focus[this.view], o = this.orbit[this.view], at = f.clone().setY(f.y + this.mid).multiplyScalar(0.001 * this.k).applyAxisAngle(UP, SEAT.yaw).add(new THREE.Vector3(SEAT.x, SEAT.y, SEAT.z));
+    const dist = Math.min(1.75, o.dist * this.k), c = Math.cos(o.pitch) * dist, yaw = o.yaw + SEAT.yaw;
+    g.pos.set(at.x + Math.sin(yaw) * c, at.y + Math.sin(o.pitch) * dist, at.z + Math.cos(yaw) * c);
     g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, at, new THREE.Vector3(0, 1, 0)));
     g.fov = this.view === 'bench' ? 42 : 36;
   }

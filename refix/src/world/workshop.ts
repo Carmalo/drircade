@@ -26,11 +26,77 @@ export interface Workshop {
   /** Point the shared lights at this room. */
   light(minutes: number): void;
   setGear(own: GearId[]): void;
-  setMeter(volts: string, amps: string): void;
-  setCable(plugged: boolean): void;
+  kit: Kit;
   setStock(s: Record<SpareKind, number>): void;
   /** 0 shut, 1 wide open. */
   setDoor(k: number): void;
+}
+
+/** What lies on a bench for phones: magnetic mat, screw tin, USB power meter, driver block. Origin at the phone's spot. */
+export interface Kit { group: THREE.Group; setMeter(volts: string, amps: string): void; setCable(plugged: boolean): void }
+export function buildKit(m: Materials): Kit {
+  const group = new THREE.Group(), b = new StaticBuilder(), s = 0.001, o = { x: 0, y: 0, z: 0 };
+  const matTex = canvasTexture(880, 800, drawMat);
+  const matMesh = new THREE.Mesh(new THREE.BoxGeometry(MAT.w * s, 0.002, MAT.l * s), [m.black, m.black, new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.85 }), m.black, m.black, m.black]);
+  matMesh.position.set(o.x + MAT.x * s, o.y + 0.001, o.z + MAT.z * s); matMesh.receiveShadow = true; group.add(matMesh);
+  b.box(m.steel, [TIN.w * s, 0.003, TIN.l * s], [o.x + TIN.x * s, o.y + 0.0015, o.z + TIN.z * s], { r: 0.001 });
+  const cell = TIN.w / 4;
+  for (let i = 0; i <= 4; i++) b.box(m.steel, [0.0012, 0.009, TIN.l * s], [o.x + (TIN.x - TIN.w / 2 + i * cell) * s, o.y + 0.0045, o.z + TIN.z * s]);
+  for (const k of [-1, 1]) b.box(m.steel, [TIN.w * s, 0.009, 0.0012], [o.x + TIN.x * s, o.y + 0.0045, o.z + (TIN.z + k * TIN.l / 2) * s]);
+  SCREW_LENGTHS.forEach((len, i) => { // spare screws lying in each compartment
+    for (let j = 0; j < 14; j++) {
+      const r = (n: number) => { const v = Math.sin((i * 31 + j * 7 + n) * 91.7) * 4375.5; return v - Math.floor(v); };
+      b.cyl(m.steel, 0.0005, len * s, [o.x + (TIN.x - TIN.w / 2 + (i + 0.2 + r(1) * 0.6) * cell) * s, o.y + 0.0038 + r(4) * 0.001, o.z + (TIN.z + (r(2) - 0.5) * 24) * s], { rot: [Math.PI / 2, 0, r(3) * 6.3], r2: 0.0011, seg: 10 });
+    }
+  });
+  const tinTex = canvasTexture(768, 80, g => {
+    g.fillStyle = '#14191a'; g.fillRect(0, 0, 768, 80); g.fillStyle = '#cfd8d9'; g.font = `500 46px ${FONT}`; g.textAlign = 'center';
+    SCREW_LENGTHS.forEach((l, i) => g.fillText(l.toFixed(1), 96 + i * 192, 56));
+  });
+  const tinTag = new THREE.Mesh(new THREE.PlaneGeometry(TIN.w * s, 0.01).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tinTex, roughness: 0.8 }));
+  tinTag.position.set(o.x + TIN.x * s, o.y + 0.0006, o.z + (TIN.z + TIN.l / 2 + 7) * s); group.add(tinTag);
+
+  const mz = o.z - 0.135, mx = o.x - 0.03;
+  b.box(m.black, [0.074, 0.026, 0.05], [mx, o.y + 0.013, mz], { r: 0.004 });
+  const lcd = canvasTexture(384, 192, g => drawMeter(g, '--', '--'));
+  const lcdM = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.03).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffffff, emissiveMap: lcd, emissiveIntensity: 0.8, roughness: 0.3 }));
+  lcdM.position.set(mx, o.y + 0.0263, mz); group.add(lcdM);
+  const cableMat = m.black;
+  const cable = (pts: number[][]) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(o.x + p[0] * s, o.y + p[1] * s, o.z + p[2] * s))), 60, 0.0018, 10), cableMat);
+  const idle = cable([[-68, 12, -135], [-95, 6, -134], [-150, 2.5, -128], [-205, 2.5, -138], [-215, 2.5, -168], [-180, 4, -176]]);
+  const plugged = cable([[-68, 12, -135], [-95, 6, -134], [-112, 2.5, -90], [-108, 2.5, 20], [-90, 2.5, 100], [-35, 3, 122], [0, 4.2, 108], [0, 4.4, 92]]);
+  const plug = (x: number, y: number, z: number, ry: number) => { const g = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.0055, 0.018), m.black); g.position.set(o.x + x * s, o.y + y * s, o.z + z * s); g.rotation.y = ry; return g; };
+  idle.add(plug(-171, 4.5, -177, 1.5)); plugged.add(plug(0, 4.4, 87, 0));
+  idle.castShadow = plugged.castShadow = true; plugged.visible = false;
+  group.add(idle, plugged);
+  b.rod(m.black, 0.002, [mx, o.y + 0.012, mz - 0.024], [mx, 0, -0.42]);
+  b.box(m.wood, [0.17, 0.035, 0.05], [o.x + 0.27, o.y + 0.0175, o.z - 0.17], { r: 0.003, tile: 0.3 });
+  for (let i = 0; i < 5; i++) { const x = o.x + 0.2 + i * 0.034; b.cyl(m.steel, 0.0016, 0.03, [x, o.y + 0.048, o.z - 0.17]); b.cyl([m.teal, m.black, m.black, m.teal, m.cabinet][i], 0.0045, 0.075, [x, o.y + 0.096, o.z - 0.17], { r2: 0.0052 }); }
+  b.flush(group);
+  return { group, setMeter(v, a) { lcd.redraw(g => drawMeter(g, v, a)); }, setCable(on) { plugged.visible = on; idle.visible = !on; } };
+}
+
+export interface Seat { x: number; y: number; z: number; yaw: number }
+/** Where you work. The first player has the big bench, friends get a folding one each. */
+export const seats = (tier: number): Seat[] => [{ x: 0.25, y: 0.905, z: -1.5, yaw: 0 }, { x: -1.5, y: 0.905, z: -1.59, yaw: 0 }, { x: -1.3, y: 0.905, z: 1.59, yaw: Math.PI }, { x: EAST[tier] - 0.36, y: 0.905, z: 0.78, yaw: -Math.PI / 2 }];
+/** Your own bench. Camera, tools and items all follow it. */
+export const SEAT: Seat = { ...seats(0)[0] };
+/** Bench millimetres of a point in the room, for whoever sits at `at`. */
+export const onBench = (at: Seat, x: number, z: number) => { const dx = x - at.x, dz = z - at.z, c = Math.cos(at.yaw), s = Math.sin(at.yaw); return { x: dx * c - dz * s, z: dx * s + dz * c }; };
+/** And back: a spot next to a bench, in room coordinates. */
+export const beside = (at: Seat, x: number, z: number) => { const c = Math.cos(at.yaw), s = Math.sin(at.yaw); return { x: at.x + x * c + z * s, z: at.z - x * s + z * c }; };
+
+/** A folding bench for a friend. */
+export function buildFolding(m: Materials, at: Seat, wide: number): { group: THREE.Group; box: Box; kit: Kit } {
+  const group = new THREE.Group(), b = new StaticBuilder(), w = wide, d = 0.6, z = -0.04;
+  b.box(m.wood, [w, 0.03, d], [0, -0.02, z], { r: 0.005, tile: 0.5 }); b.box(m.steel, [w + 0.006, 0.026, 0.01], [0, -0.02, z + d / 2 + 0.004], { tile: 0.16 }); b.box(m.esd, [0.74, 0.004, 0.42], [0.02, -0.0025, z + 0.02], { r: 0.002, tile: 0.07 });
+  for (const s of [-1, 1]) { b.rod(m.steel, 0.012, [s * (w / 2 - 0.1), -0.04, z - d / 2 + 0.05], [s * (w / 2 - 0.1), -0.9, z + d / 2 - 0.05]); b.rod(m.steel, 0.012, [s * (w / 2 - 0.13), -0.04, z + d / 2 - 0.05], [s * (w / 2 - 0.13), -0.9, z - d / 2 + 0.05]); }
+  b.rod(m.steel, 0.009, [-(w / 2 - 0.1), -0.45, z], [w / 2 - 0.1, -0.45, z]);
+  b.cyl(m.black, 0.05, 0.02, [-w / 2 + 0.1, 0.005, z - 0.2], { seg: 28 }); b.rod(m.steel, 0.006, [-w / 2 + 0.1, 0.01, z - 0.2], [-w / 2 + 0.13, 0.46, z - 0.2]); b.rod(m.steel, 0.006, [-w / 2 + 0.13, 0.46, z - 0.2], [-0.16, 0.54, z - 0.1]); b.box(m.black, [0.24, 0.022, 0.07], [-0.12, 0.54, z - 0.08], { r: 0.008 }); b.box(m.tube, [0.2, 0.004, 0.045], [-0.12, 0.527, z - 0.08]);
+  b.flush(group);
+  const kit = buildKit(m); group.add(kit.group); group.position.set(at.x, at.y, at.z); group.rotation.y = at.yaw;
+  const c = beside(at, 0, z), side = Math.abs(Math.sin(at.yaw)) > 0.5;
+  return { group, kit, box: boxAt(c.x, 0.5, c.z, side ? d : w, 0.8, side ? w : d) };
 }
 
 export function buildWorkshop(m: Materials, L: Lights, tier = 0): Workshop {
@@ -207,44 +273,7 @@ export function buildWorkshop(m: Materials, L: Lights, tier = 0): Workshop {
   const hand = (w: number, l: number, o: number, mat: THREE.Material) => { const h = new THREE.Mesh(new THREE.BoxGeometry(w, l, 0.002).translate(0, l / 2 - 0.012, 0), mat); h.position.set(1.5, 1.95, -Z + o); group.add(h); return h; };
   const hourHand = hand(0.009, 0.075, 0.033, m.black), minHand = hand(0.006, 0.108, 0.036, m.teal);
 
-  // Bench kit: magnetic mat, screw tin, USB power meter, driver block
-  const s = 0.001, o = BENCH_SPOT;
-  const matTex = canvasTexture(880, 800, drawMat);
-  const matMesh = new THREE.Mesh(new THREE.BoxGeometry(MAT.w * s, 0.002, MAT.l * s), [m.black, m.black, new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.85 }), m.black, m.black, m.black]);
-  matMesh.position.set(o.x + MAT.x * s, o.y + 0.001, o.z + MAT.z * s); matMesh.receiveShadow = true; group.add(matMesh);
-  b.box(m.steel, [TIN.w * s, 0.003, TIN.l * s], [o.x + TIN.x * s, o.y + 0.0015, o.z + TIN.z * s], { r: 0.001 });
-  const cell = TIN.w / 4;
-  for (let i = 0; i <= 4; i++) b.box(m.steel, [0.0012, 0.009, TIN.l * s], [o.x + (TIN.x - TIN.w / 2 + i * cell) * s, o.y + 0.0045, o.z + TIN.z * s]);
-  for (const k of [-1, 1]) b.box(m.steel, [TIN.w * s, 0.009, 0.0012], [o.x + TIN.x * s, o.y + 0.0045, o.z + (TIN.z + k * TIN.l / 2) * s]);
-  SCREW_LENGTHS.forEach((len, i) => { // spare screws lying in each compartment
-    for (let j = 0; j < 14; j++) {
-      const r = (n: number) => { const v = Math.sin((i * 31 + j * 7 + n) * 91.7) * 4375.5; return v - Math.floor(v); };
-      b.cyl(m.steel, 0.0005, len * s, [o.x + (TIN.x - TIN.w / 2 + (i + 0.2 + r(1) * 0.6) * cell) * s, o.y + 0.0038 + r(4) * 0.001, o.z + (TIN.z + (r(2) - 0.5) * 24) * s], { rot: [Math.PI / 2, 0, r(3) * 6.3], r2: 0.0011, seg: 10 });
-    }
-  });
-  const tinTex = canvasTexture(768, 80, g => {
-    g.fillStyle = '#14191a'; g.fillRect(0, 0, 768, 80); g.fillStyle = '#cfd8d9'; g.font = `500 46px ${FONT}`; g.textAlign = 'center';
-    SCREW_LENGTHS.forEach((l, i) => g.fillText(l.toFixed(1), 96 + i * 192, 56));
-  });
-  const tinTag = new THREE.Mesh(new THREE.PlaneGeometry(TIN.w * s, 0.01).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tinTex, roughness: 0.8 }));
-  tinTag.position.set(o.x + TIN.x * s, o.y + 0.0006, o.z + (TIN.z + TIN.l / 2 + 7) * s); group.add(tinTag);
-
-  const mz = o.z - 0.135, mx = o.x - 0.03;
-  b.box(m.black, [0.074, 0.026, 0.05], [mx, o.y + 0.013, mz], { r: 0.004 });
-  const lcd = canvasTexture(384, 192, g => drawMeter(g, '--', '--'));
-  const lcdM = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.03).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffffff, emissiveMap: lcd, emissiveIntensity: 0.8, roughness: 0.3 }));
-  lcdM.position.set(mx, o.y + 0.0263, mz); group.add(lcdM);
-  const cableMat = m.black;
-  const cable = (pts: number[][]) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(o.x + p[0] * s, o.y + p[1] * s, o.z + p[2] * s))), 60, 0.0018, 10), cableMat);
-  const idle = cable([[-68, 12, -135], [-95, 6, -134], [-150, 2.5, -128], [-205, 2.5, -138], [-215, 2.5, -168], [-180, 4, -176]]);
-  const plugged = cable([[-68, 12, -135], [-95, 6, -134], [-112, 2.5, -90], [-108, 2.5, 20], [-90, 2.5, 100], [-35, 3, 122], [0, 4.2, 108], [0, 4.4, 92]]);
-  const plug = (x: number, y: number, z: number, ry: number) => { const g = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.0055, 0.018), m.black); g.position.set(o.x + x * s, o.y + y * s, o.z + z * s); g.rotation.y = ry; return g; };
-  idle.add(plug(-171, 4.5, -177, 1.5)); plugged.add(plug(0, 4.4, 87, 0));
-  idle.castShadow = plugged.castShadow = true; plugged.visible = false;
-  group.add(idle, plugged);
-  b.rod(m.black, 0.002, [mx, o.y + 0.012, mz - 0.024], [mx, 0.905, -1.93]);
-  b.box(m.wood, [0.17, 0.035, 0.05], [o.x + 0.27, o.y + 0.0175, o.z - 0.17], { r: 0.003, tile: 0.3 });
-  for (let i = 0; i < 5; i++) { const x = o.x + 0.2 + i * 0.034; b.cyl(m.steel, 0.0016, 0.03, [x, o.y + 0.048, o.z - 0.17]); b.cyl([m.teal, m.black, m.black, m.teal, m.cabinet][i], 0.0045, 0.075, [x, o.y + 0.096, o.z - 0.17], { r2: 0.0052 }); }
+  const kit = buildKit(m); kit.group.position.copy(BENCH_SPOT); group.add(kit.group);
 
   // Upgraded shop: the old east wall is knocked through, more benches go in behind it
   const extra: THREE.Material[] = [];
@@ -282,23 +311,23 @@ export function buildWorkshop(m: Materials, L: Lights, tier = 0): Workshop {
   let lampOn = true, tubeOn = true;
   // Things that turn up once they are bought
   const gear = new Map<GearId, THREE.Group>();
-  const kit = (id: GearId, f: (g: StaticBuilder, own: THREE.Group) => void) => { const own = new THREE.Group(), k = new StaticBuilder(); f(k, own); k.flush(own); own.visible = false; group.add(own); gear.set(id, own); };
-  kit('panel', k => { k.box(m.paint, [0.64, 0.03, 0.64], [0.7, H - 0.02, -0.5], { r: 0.006 }); k.box(m.tube, [0.6, 0.004, 0.6], [0.7, H - 0.037, -0.5]); });
-  kit('coffee', k => {
+  const extraKit = (id: GearId, f: (g: StaticBuilder, own: THREE.Group) => void) => { const own = new THREE.Group(), k = new StaticBuilder(); f(k, own); k.flush(own); own.visible = false; group.add(own); gear.set(id, own); };
+  extraKit('panel', k => { k.box(m.paint, [0.64, 0.03, 0.64], [0.7, H - 0.02, -0.5], { r: 0.006 }); k.box(m.tube, [0.6, 0.004, 0.6], [0.7, H - 0.037, -0.5]); });
+  extraKit('coffee', k => {
     k.box(m.steel, [0.22, 0.02, 0.34], [-X + 0.12, 1.42, -1.25], { r: 0.003, tile: 0.2 }); k.box(m.black, [0.19, 0.3, 0.2], [-X + 0.12, 1.58, -1.25], { r: 0.012 });
     k.box(m.steel, [0.02, 0.1, 0.15], [-X + 0.222, 1.65, -1.25], { r: 0.004 }); k.cyl(m.white, 0.032, 0.07, [-X + 0.19, 1.47, -1.25]); k.cyl(m.teal, 0.012, 0.012, [-X + 0.236, 1.66, -1.29], { rot: [0, 0, Math.PI / 2] });
   });
-  kit('plant', (k, own) => {
+  extraKit('plant', (k, own) => {
     k.cyl(m.white, 0.13, 0.26, [E - 0.24, 0.13, 0.42], { r2: 0.16, seg: 32 }); k.cyl(m.card, 0.012, 0.75, [E - 0.24, 0.55, 0.42]);
     const leaf = new THREE.SphereGeometry(0.1, 10, 6).scale(1, 0.06, 0.5).translate(0.11, 0, 0), green = new THREE.MeshStandardMaterial({ color: 0x2f5138, roughness: 0.35 });
     for (let i = 0; i < 17; i++) { const l = new THREE.Mesh(leaf, green); l.position.set(E - 0.24, 0.42 + i * 0.034, 0.42); l.rotation.set(0, i * 2.4, 0.5 - i * 0.012, 'YXZ'); l.castShadow = true; own.add(l); }
   });
-  kit('poster', (k, own) => {
+  extraKit('poster', (k, own) => {
     k.box(m.black, [0.46, 0.62, 0.02], [-1.15, 1.6, Z - 0.012]);
     const art = canvasTexture(400, 560, g => { g.fillStyle = '#d9d2c0'; g.fillRect(0, 0, 400, 560); for (const [x, y, r, c] of [[200, 210, 128, '#3f6d6a'], [140, 300, 84, '#b7664a'], [268, 318, 62, '#d0a052']] as const) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.fillStyle = '#262a2b'; for (let i = 0; i < 5; i++) g.fillRect(60, 440 + i * 16, 280 - i * 34, 4); });
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.58), new THREE.MeshStandardMaterial({ map: art, roughness: 0.7 })); p.position.set(-1.15, 1.6, Z - 0.0235); p.rotation.y = Math.PI; own.add(p);
   });
-  kit('rug', (k, own) => {
+  extraKit('rug', (k, own) => {
     const t = canvasTexture(512, 340, g => { g.fillStyle = '#38484b'; g.fillRect(0, 0, 512, 340); g.strokeStyle = '#a7a08c'; g.lineWidth = 8; g.strokeRect(24, 24, 464, 292); g.fillStyle = '#7d5a48'; for (let i = 0; i < 9; i++) { g.save(); g.translate(64 + i * 48, 170); g.rotate(Math.PI / 4); g.fillRect(-22, -22, 44, 44); g.restore(); } for (let i = 0; i < 9000; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.07)'; g.fillRect(Math.random() * 512, Math.random() * 340, 2, 1); } });
     const r = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.012, 1.1), new THREE.MeshStandardMaterial({ map: t, roughness: 1 })); r.position.set(0.3, 0.006, -0.1); r.receiveShadow = true; own.add(r);
   });
@@ -323,8 +352,7 @@ export function buildWorkshop(m: Materials, L: Lights, tier = 0): Workshop {
       const k = dayK(min);
       sky.color.setRGB(0.012 + 0.3 * k, 0.018 + 0.38 * k, 0.03 + 0.43 * k); (outside.material as THREE.MeshBasicMaterial).color.setRGB(0.02 + 0.62 * k, 0.025 + 0.68 * k, 0.04 + 0.72 * k);
     },
-    setMeter(v, a) { lcd.redraw(g => drawMeter(g, v, a)); },
-    setCable(on) { plugged.visible = on; idle.visible = !on; },
+    kit,
     setDoor(k) { door.rotation.y = k * 1.45; },
     setStock(s) { for (const k of DRAWERS) labels.get(k)!.redraw(g => drawLabel(g, k, s[k])); },
   };

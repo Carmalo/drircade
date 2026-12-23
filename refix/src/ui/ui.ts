@@ -1,13 +1,15 @@
-import { DEVICES, full, type Device } from '../repair/layout.ts';
-import { SPARE_KINDS } from '../repair/model.ts';
+import { full, partName, sparesFor, type GadgetId } from '../repair/catalog.ts';
+import { sizeName } from '../repair/gadget.ts';
+import { GADGETS } from '../repair/gadgets.ts';
+import { type Device } from '../repair/layout.ts';
 import { TOOLS, type ToolId } from '../repair/tools.ts';
-import type { Gauge } from '../repair/workbench.ts';
+import type { Gauge } from '../repair/bench.ts';
 import type { Settings } from '../engine/settings.ts';
 import { defaults } from '../engine/settings.ts';
 import { forFingers } from '../engine/touch.ts';
 import type { SaveMeta } from '../engine/save.ts';
 import type { Pace } from '../engine/clock.ts';
-import { canBorrow, LOAN_TO, answer, count, euro, FOODS, FOOD_IDS, haggle, inStock, level, levelProgress, PART_NAME, QUESTIONS, quotes, room, unlocks, type Bill, type FoodId, type Job, type Life, type Line, type Paid, type Question, type Quote, type Stock } from '../sim/life.ts';
+import { canBorrow, LOAN_TO, answer, count, euro, FOODS, FOOD_IDS, haggle, inStock, level, levelProgress, QUESTIONS, quotes, room, unlocks, type Bill, type FoodId, type Job, type Life, type Line, type Paid, type Question, type Quote, type Stock } from '../sim/life.ts';
 import { TRAITS } from '../sim/people.ts';
 
 type Child = Node | string | null | false;
@@ -25,15 +27,15 @@ export function h(tag: string, props: Props = {}, ...kids: Child[]): HTMLElement
 
 export interface UIHooks {
   tool(id: ToolId): void; pace(p: Pace): void; test(): void; stand(): void; close(): void; flip(): void; phone(): void;
-  use(): void; take(): void; drop(): void; bag(): void; pause(): void; spin(dir: number): void;
+  use(): void; take(): void; drop(): void; bag(): void; pause(): void; spin(dir: number): void; chat(): void; together(): void;
   resume(): void; newGame(): void; load(slot: string): void; save(slot: string): Promise<void>; quit(): void;
   eat(id: FoodId): void; settings(s: Settings): void; info(slot: string): Promise<SaveMeta | null>; click(): void; overlayClosed(): void;
 }
 export const SLOT_NAMES: [string, string][] = [['auto', 'Autosave'], ['1', 'Slot 1'], ['2', 'Slot 2'], ['3', 'Slot 3']];
 
 const CONTROLS: [string, string[][]][] = [
-  ['On your feet', [['W A S D', 'Walk'], ['Shift', 'Walk faster'], ['Mouse', 'Look'], ['E', 'Use, pick up, put down'], ['Scroll or R', 'Rotate what you hold'], ['G', 'Drop it'], ['U', 'Use the phone you are holding'], ['Tab', 'Your bag: eat and drink']]],
-  ['At the bench', [['1 to 7', 'Choose a tool'], ['F', 'Flip the phone'], ['U', 'Use the phone'], ['Left button', 'Use the tool, hold to press'], ['Drag or scroll', 'Turn a screw, right is tighter'], ['Q E or scroll', 'Rotate a held part'], ['Space', 'Close-up on the cursor'], ['Right drag', 'Orbit the camera'], ['W A S D', 'Slide the camera'], ['T', 'Bench test'], ['E', 'Stand up']]],
+  ['On your feet', [['W A S D', 'Walk'], ['Shift', 'Walk faster'], ['Mouse', 'Look'], ['E', 'Use, pick up, put down'], ['Scroll or R', 'Rotate what you hold'], ['G', 'Drop it'], ['U', 'Use the phone you are holding'], ['Tab', 'Your bag: eat and drink'], ['V', 'Say something, with friends in the shop']]],
+  ['At the bench', [['1 to 9', 'Choose a tool'], ['F', 'Flip a phone'], ['U', 'Switch the phone on and use it'], ['Left button', 'Use the tool, hold to press'], ['Drag or scroll', 'Turn a screw, right is tighter'], ['Q E or scroll', 'Rotate a held part'], ['Space', 'Close-up on the cursor'], ['Right drag', 'Orbit the camera'], ['W A S D', 'Slide the camera'], ['T', 'Bench test'], ['E', 'Stand up']]],
   ['Anywhere', [['P', 'Clock: pause, normal, fast'], ['H', 'Show or hide the hint'], ['Esc', 'Step back, then pause']]],
 ];
 
@@ -61,6 +63,9 @@ export class UI {
   private saved = h('div', { id: 'saved' });
   private tools = new Map<ToolId, HTMLButtonElement>();
   private use = h('span', { className: 'use' });
+  private phoneOnly: HTMLElement[] = [];
+  private crewBox = h('div', { id: 'crew' });
+  private padSay: HTMLButtonElement;
   private bar: HTMLElement;
   private dial: HTMLElement;
   private overlay = h('div', { id: 'overlay' });
@@ -82,14 +87,15 @@ export class UI {
       this.tools.set(t.id, b); row.append(b);
     });
     this.bar = h('div', { id: 'bar' }, row, h('div', { className: 'acts' },
-      h('button', { className: 'zoomer', onclick: on.close }, h('kbd', {}, 'Space'), 'Close-up'), h('button', { onclick: on.flip }, h('kbd', {}, 'F'), 'Flip'), h('button', { onclick: on.phone }, h('kbd', {}, 'U'), 'Use phone'), h('button', { onclick: on.test }, h('kbd', {}, 'T'), 'Bench test'), h('button', { onclick: on.stand }, h('kbd', {}, 'E'), 'Stand up')), this.use);
+      h('button', { className: 'zoomer', onclick: on.close }, h('kbd', {}, 'Space'), 'Close-up'), ...(this.phoneOnly = [h('button', { onclick: on.flip }, h('kbd', {}, 'F'), 'Flip'), h('button', { onclick: on.phone }, h('kbd', {}, 'U'), 'Use phone')]), h('button', { onclick: on.test }, h('kbd', {}, 'T'), 'Bench test'), h('button', { onclick: on.stand }, h('kbd', {}, 'E'), 'Stand up')), this.use);
     this.dial = h('div', { id: 'dial' });
     this.dial.innerHTML = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle class="v" cx="24" cy="24" r="20" pathLength="100"/><line class="m" x1="24" y1="0.5" x2="24" y2="8"/></svg><span></span>';
-    this.hud.append(h('div', { id: 'time' }, this.lv, this.cash, ...this.meters.map(m => m.el), this.clock, pace), h('div', { id: 'dot' }), this.prompt, h('div', { id: 'left' }, this.hint, this.log), this.saved, this.bar, this.cap, this.dial);
+    this.hud.append(h('div', { id: 'time' }, this.lv, this.cash, ...this.meters.map(m => m.el), this.clock, pace), this.crewBox, h('div', { id: 'dot' }), this.prompt, h('div', { id: 'left' }, this.hint, this.log), this.saved, this.bar, this.cap, this.dial);
     const pad = (cls: string, t: string, f: () => void, html = '') => { const b = h('button', { className: cls, ariaLabel: t, onclick: f }) as HTMLButtonElement; if (html) b.innerHTML = html; else b.textContent = t; return b; };
     this.padUse = pad('use', '', on.use); this.padTake = pad('take', 'Take phone', on.take); this.padDrop = pad('drop', 'Let go', on.drop); this.padPhone = pad('look', 'Use phone', on.phone);
     this.padSpin = h('div', { className: 'spin' }, pad('', 'Turn left', () => on.spin(1), icon('<path d="M3 8a5.5 5.5 0 1 0 2-4.2M5 1v3.2h3.2"/>')), pad('', 'Turn right', () => on.spin(-1), icon('<path d="M13 8a5.5 5.5 0 1 1-2-4.2M11 1v3.2H7.8"/>')));
-    this.pad = h('div', { id: 'pad' }, h('div', { className: 'corner' }, pad('', 'Pause', on.pause, icon('<path d="M5.5 3v10M10.5 3v10"/>')), pad('bag', 'Bag', on.bag, icon('<path d="M3 5.500h10l.8 8.500H2.200zM5.5 7V4.500a2.5 2.5 0 0 1 5 0V7"/>'))), this.padSpin, h('div', { className: 'thumb' }, this.padPhone, this.padDrop, this.padTake, this.padUse));
+    this.padSay = pad('say', 'Say something', on.chat, icon('<path d="M2.500 3.500h11v7h-6L4.500 13v-2.500h-2z"/>')); this.padSay.hidden = true;
+    this.pad = h('div', { id: 'pad' }, h('div', { className: 'corner' }, pad('', 'Pause', on.pause, icon('<path d="M5.5 3v10M10.5 3v10"/>')), pad('bag', 'Bag', on.bag, icon('<path d="M3 5.500h10l.8 8.500H2.200zM5.5 7V4.500a2.5 2.5 0 0 1 5 0V7"/>')), this.padSay), this.padSpin, h('div', { className: 'thumb' }, this.padPhone, this.padDrop, this.padTake, this.padUse));
     this.hud.append(this.pad);
     root.append(this.hud, this.overlay, this.curtain);
   }
@@ -106,7 +112,13 @@ export class UI {
   /** Black out, run f, come back. */
   fade(f: () => void) { this.curtain.classList.add('on'); setTimeout(() => { f(); requestAnimationFrame(() => this.curtain.classList.remove('on')); }, 320); }
   setView(v: 'walk' | 'bench' | 'close' | 'title') { document.body.dataset.view = v; }
-  setTools(heat: boolean) { this.tools.get('heat')!.style.display = heat ? '' : 'none'; }
+  /** Only what makes sense for the job. The rest of the bar goes too: a toaster has no screen side. */
+  setTools(ids: ToolId[], phone: boolean) { for (const [k, b] of this.tools) b.style.display = ids.includes(k) ? '' : 'none'; for (const b of this.phoneOnly) b.style.display = phone ? '' : 'none'; }
+  /** Who is in the shop with you. */
+  setCrew(code: string, list: { name: string; colour: string; doing: string }[]) {
+    const k = code + JSON.stringify(list); if (this.last.crew === k) return; this.last.crew = k; this.padSay.hidden = !code;
+    this.crewBox.replaceChildren(...(code ? [h('b', { className: 'num' }, code), ...list.map(p => h('span', {}, h('i', { style: `background:${p.colour}` }), p.name, h('small', {}, p.doing)))] : [])); this.crewBox.classList.toggle('on', !!code); document.body.classList.toggle('coop', !!code);
+  }
   setTool(id: ToolId) { for (const [k, b] of this.tools) b.classList.toggle('sel', k === id); this.text(this.use, 'use', TOOLS.find(t => t.id === id)!.use); }
   setHint(t: string) {
     this.text(this.hint, 'hint', this.touch ? forFingers(t) : t);
@@ -168,22 +180,25 @@ export class UI {
     this.setView('title');
     this.show('title', h('div', { className: 'side' },
       h('div', { className: 'mark' }, svgMark(), h('h1', {}, 'REFIX')),
-      h('p', { className: 'lead' }, 'A small repair shop on a narrow street. Fix phones, pay the rent, eat something, get home before you drop.'),
+      h('p', { className: 'lead' }, 'A small repair shop on a narrow street. Fix phones, consoles, computers and microwaves, pay the rent, eat something, get home before you drop.'),
       h('nav', {},
         canContinue && this.btn('Continue', () => this.on.load('auto'), { 'data-first': '', className: 'main' }),
         this.btn('New workshop', () => canContinue ? this.confirm('Start over?', 'You go back to day 1. This replaces the autosave. Slots 1 to 3 stay as they are.', 'Start new workshop', () => this.on.newGame(), () => this.title(canContinue)) : this.on.newGame(), canContinue ? {} : { 'data-first': '', className: 'main' }),
+        this.btn('Play together', () => this.on.together()),
         this.btn('Load', () => void this.slots('load', () => this.title(canContinue))),
         this.btn('Settings', () => this.settings(() => this.title(canContinue))),
         this.btn('Controls', () => this.controls(() => this.title(canContinue)))),
       h('p', { className: 'foot' }, this.touch ? 'Early build. Best with the phone sideways and the sound on.' : 'Early build. Mouse and keyboard, best with sound on.')));
   }
 
+  /** True while you are in a friend's shop: their game, their saves. */
+  visiting = false;
   pause() {
     const back = () => this.pause();
     this.show('pause', this.panel('Paused', null, h('nav', {},
       this.btn('Resume', () => this.on.resume(), { 'data-first': '', className: 'main' }),
-      this.btn('Save', () => void this.slots('save', back)), this.btn('Load', () => void this.slots('load', back)),
-      this.btn('Settings', () => this.settings(back)), this.btn('Controls', () => this.controls(back)), this.btn('Quit to title', () => this.on.quit()))));
+      this.btn('Play together', () => this.on.together()), ...(this.visiting ? [] : [this.btn('Save', () => void this.slots('save', back)), this.btn('Load', () => void this.slots('load', back))]),
+      this.btn('Settings', () => this.settings(back)), this.btn('Controls', () => this.controls(back)), this.btn(this.visiting ? 'Leave this shop' : 'Quit to title', () => this.on.quit()))));
   }
 
   panel(title: string, back: (() => void) | null, ...kids: Child[]) {
@@ -268,7 +283,7 @@ export class UI {
 
   /** A customer at the counter. `asked` counts new questions for XP. */
   talk(l: Life, j: Job, on: { asked(): void; accept(price: number): void; refuse(): void; leave(): void }) {
-    const d = DEVICES[j.model], sharp = l.skills.ask > 0, heard: [string, string][] = [], q = quotes(j), names: Record<Quote, string> = { low: 'Friendly price', fair: 'Fair price', high: 'Premium price' };
+    const sharp = l.skills.ask > 0, heard: [string, string][] = [], q = quotes(j), names: Record<Quote, string> = { low: 'Friendly price', fair: 'Fair price', high: 'Premium price' };
     let line = j.text, counter = 0;
     const draw = () => {
       const full_ = !room(l), left = (Object.keys(QUESTIONS) as Question[]).filter(k => !heard.some(([a]) => a === k));
@@ -277,13 +292,12 @@ export class UI {
         h('p', { className: 'line' }, line),
         ...heard.map(([k, a]) => h('p', { className: 'heard' }, h('span', {}, QUESTIONS[k as Question]), ` ${a}`)),
         left.length && !counter ? h('div', { className: 'asks' }, ...left.map(k => this.btn(QUESTIONS[k], () => { heard.push([k, answer(j, k, sharp)]); on.asked(); draw(); }))) : null,
-        full_ ? h('p', { className: 'no' }, 'You have no room for another phone right now.') : null,
+        full_ ? h('p', { className: 'no' }, 'You have no room for another job right now.') : null,
         h('div', { className: 'row' },
           ...(j.warranty ? [this.btn('Take it back, no charge', () => on.accept(0), { className: 'main', disabled: full_ })]
             : counter ? [this.btn(`Agree on ${euro(counter)}`, () => on.accept(counter), { className: 'main', disabled: full_ })]
             : (Object.keys(names) as Quote[]).map(k => this.btn(`${names[k]}, ${euro(q[k])}`, () => { const r = haggle(j, q[k]); if (r === null) on.accept(q[k]); else if (r) { counter = r; line = `That's more than I had in mind. I could do ${euro(r)}.`; draw(); } else on.leave(); }, { className: k === 'fair' ? 'main' : '', disabled: full_ }))),
           this.btn('Turn it down', () => on.refuse()))));
-      void d;
     };
     draw();
   }
@@ -300,8 +314,8 @@ export class UI {
   cabinet(l: Life, take: (s: Stock) => void) {
     const mine = l.job?.model, rows = [...l.stock].sort((a, b) => +(b.model === mine) - +(a.model === mine) || a.model.localeCompare(b.model));
     this.show('sheet', this.panel('Parts cabinet', () => this.on.overlayClosed(),
-      l.job ? h('p', { className: 'dim' }, `On the bench: ${full(l.job.model)}. ${SPARE_KINDS.filter(k => inStock(l, l.job!.model, k)).length ? 'Matching parts are on top.' : 'You have no parts for it. Order some on the computer.'}`) : null,
-      rows.length ? h('div', { className: 'slots' }, ...rows.map(s => h('div', { className: `slot${s.model === mine ? ' match' : ''}` }, h('b', {}, `${full(s.model)} ${PART_NAME[s.kind].toLowerCase()}`), h('span', {}, `${s.grade}, ${s.n} left`), this.btn('Take one', () => take(s), { className: 'quiet' })))) : h('p', {}, 'Empty.')));
+      l.job ? h('p', { className: 'dim' }, `On the bench: ${full(l.job.model)}. ${sparesFor(l.job.model).filter(k => inStock(l, l.job!.model, k)).length ? 'Matching parts are on top.' : 'You have no parts for it. Order some on the computer.'}`) : null,
+      rows.length ? h('div', { className: 'slots' }, ...rows.map(s => h('div', { className: `slot${s.model === mine ? ' match' : ''}` }, h('b', {}, `${full(s.model)} ${partName(s.model, s.kind).toLowerCase()}`), h('span', {}, `${s.grade}, ${s.n} left`), this.btn('Take one', () => take(s), { className: 'quiet' })))) : h('p', {}, 'Empty.')));
   }
 
   levelUp(ns: number[], next: () => void) {
@@ -310,8 +324,8 @@ export class UI {
       got.length ? h('h3', {}, 'New for you') : null, got.length ? h('ul', {}, ...got.map(t => h('li', {}, t))) : null, h('div', { className: 'row' }, this.btn('Carry on', next, { className: 'main', 'data-first': '' }))));
   }
 
-  receipt(who: string, b: Bill, p: Paid, next: () => void) {
-    this.show('sheet', this.panel(`${who} picked up the phone`, null,
+  receipt(what: string, who: string, b: Bill, p: Paid, next: () => void) {
+    this.show('sheet', this.panel(`${who} picked up the ${what}`, null,
       h('table', {}, h('tr', {}, h('td', {}, 'Repair'), h('td', { className: 'num' }, euro(b.base))), ...b.lines.map(([t, n]) => h('tr', {}, h('td', {}, t), h('td', { className: 'num ' + (n < 0 ? 'no' : 'ok') }, euro(n))))),
       h('p', { className: 'total' }, `Paid ${euro(b.total)}`, h('span', { className: 'dim' }, `  Rated ${b.stars.toFixed(1)} out of 5`)),
       h('p', { className: 'xp' }, h('b', {}, `+${p.xp} XP`), ` ${p.parts.map(([t, n]) => `${t} ${n}`).join(', ')}`), h('div', { className: 'row' }, this.btn('Carry on', next, { className: 'main', 'data-first': '' }))));
@@ -326,13 +340,10 @@ export class UI {
       h('div', { className: 'row' }, this.btn(`Start day ${day + 1}`, next, { className: 'main', 'data-first': '' }))));
   }
 
-  report(r: { boots: boolean; power: [string, boolean]; charge: string; sound: boolean; rows: [string, string, boolean][]; health: number | null; suspects: string[] | null; issues: string[]; slips: [string, number][]; spares: number; minutes: number }) {
+  report(r: { rows: [string, string, boolean][]; suspects: string[] | null; issues: string[]; slips: [string, number][]; spares: number; minutes: number }) {
     const list = (items: string[], none: string) => items.length ? h('ul', {}, ...items.map(t => h('li', {}, t))) : h('p', { className: 'ok' }, none);
     this.show('sheet', this.panel('Bench test', () => this.on.overlayClosed(), h('dl', { className: 'read' },
-      h('dt', {}, 'Power'), h('dd', { className: r.power[1] ? 'ok' : 'no' }, r.power[0]), h('dt', {}, 'Charging'), h('dd', { className: r.charge.startsWith('Steady') ? 'ok' : 'no' }, r.charge),
-      h('dt', {}, 'Sound'), h('dd', { className: r.sound ? 'ok' : 'no' }, r.sound ? 'Clear' : r.boots ? 'Silent' : 'Can\'t test it'),
       ...r.rows.flatMap(([k, v, ok]) => [h('dt', {}, k), h('dd', { className: ok ? 'ok' : 'no' }, v)]),
-      h('dt', {}, 'Battery health'), h('dd', { className: r.health == null || r.health < 80 ? 'no' : 'ok' }, r.health == null ? 'Can\'t read it' : `${r.health}%`),
       h('dt', {}, 'Workshop time on it'), h('dd', {}, `${Math.floor(r.minutes / 60)} h ${r.minutes % 60} min`), h('dt', {}, 'Spare screws used'), h('dd', {}, String(r.spares))),
       r.suspects?.length ? h('h3', {}, 'Could be') : null, r.suspects?.length ? h('ul', {}, ...r.suspects.map(t => h('li', {}, t))) : null,
       h('h3', {}, 'Assembly check'), list(r.issues, 'Everything fitted, right screws, all snug.'),
@@ -361,5 +372,16 @@ export function screwMap(dv: Device) {
   const b = dv.parts.battery, m = dv.side, f = dv.conns.flex, p = dv.parts.port;
   const label = (s: Device['slots'][number]) => { const cover = s.part === 'cover', right = s.x > 15 || (s.part === 'plate' && s.x > w / 2 - 16), corner = cover && Math.abs(s.z) > l / 2 - 10; return `<text x="${cover && corner ? s.x : s.x + (right ? -3.4 : 3.4)}" y="${cover && corner ? s.z + (s.z > 0 ? -3.6 : 7) : s.z + 1.6}" text-anchor="${cover && corner ? 'middle' : right ? 'end' : 'start'}" font-size="4.4" fill="${hue[s.part]}">${s.len.toFixed(1)}</text>`; };
   d.innerHTML = `<svg viewBox="${-w / 2 - 3} ${-l / 2 - 3} ${w + 6} ${l + 6}"><rect x="${-w / 2}" y="${-l / 2}" width="${w}" height="${l}" rx="${rad}" fill="#141a1b" stroke="#58686a" stroke-width=".7"/><rect x="${b.x - b.w / 2}" y="${b.z - b.l / 2}" width="${b.w}" height="${b.l}" rx="2" fill="#1c2425"/><text x="${b.x}" y="${b.z + 2}" text-anchor="middle" fill="#8d9c9d" font-size="5">Battery${dv.glue ? ', glued' : ''}</text><path d="M${20.5 * m} ${p.z - 3} L${f.x} ${p.z - 11} V${f.z + 3}" fill="none" stroke="#7b5832" stroke-width="3.4"/>${r('plate')}${r('speaker')}${r('port')}${dv.sealed ? `<rect x="${-w / 2 + 1.6}" y="${-l / 2 + 1.6}" width="${w - 3.2}" height="${l - 3.2}" rx="${rad - 1.5}" fill="none" stroke="#d8cf9c" stroke-width="1.1" stroke-dasharray="3 1.5"/>` : ''}${dv.clips.map(c => `<circle cx="${c.x * 0.985}" cy="${c.z * 0.99}" r="1.4" fill="none" stroke="#8d9c9d" stroke-width=".6"/>`).join('')}${dv.slots.map(s => `<circle cx="${s.x}" cy="${s.z}" r="2.1" fill="${hue[s.part]}"/>${label(s)}`).join('')}</svg>`;
+  return d;
+}
+
+const HUES = ['#7fc4be', '#d0a968', '#c98474', '#9db4d6', '#a9bf83', '#c59ac0', '#d8cf9c', '#8d9c9d'];
+/** The same for everything else, from the data the bench uses. */
+export function gadgetMap(id: GadgetId) {
+  const g = GADGETS[id], d = h('div', { className: 'map' }), { w, l, r, shape } = g.body, inner = g.kinds.filter(k => k !== 'lid').sort((a, b) => g.parts[a].y - g.parts[b].y), hue = (k: string) => k === 'lid' ? '#c9d2d3' : HUES[g.kinds.indexOf(k) % 8];
+  const box = (k: string) => { const p = g.parts[k]; return `<rect x="${p.x - p.w / 2}" y="${p.z - p.l / 2}" width="${p.w}" height="${p.l}" rx="2" fill="#1c2425" fill-opacity=".85" stroke="${hue(k)}" stroke-width=".7"/>${p.plug ? `<path d="M${p.x} ${p.z} L${p.plug.x} ${p.plug.z}" stroke="${hue(k)}" stroke-width=".6" stroke-dasharray="1.6 1.4"/><rect x="${p.plug.x - 2.6}" y="${p.plug.z - 1.8}" width="5.2" height="3.6" fill="${hue(k)}"/>` : ''}`; };
+  const text = (k: string) => { const p = g.parts[k], t = p.name.split(' ').pop()!; return `<text x="${p.x}" y="${p.z + 1.6}" text-anchor="middle" font-size="${Math.min(5, Math.max(3.2, p.w / t.length * 1.5))}" fill="#dbe3e2">${t}</text>`; };
+  d.innerHTML = `<svg viewBox="${-w / 2 - 4} ${-l / 2 - 4} ${w + 8} ${l + 8}"><rect x="${-w / 2}" y="${-l / 2}" width="${w}" height="${l}" rx="${shape === 'round' ? w / 2 : shape === 'box' ? r : 26}" fill="#141a1b" stroke="#58686a" stroke-width=".7"/>${inner.map(box).join('')}${inner.map(text).join('')}${g.clips.map(c => `<circle cx="${c.x * 0.985}" cy="${c.z * 0.98}" r="1.8" fill="none" stroke="#8d9c9d" stroke-width=".6"/>`).join('')}${g.slots.map(s => `<circle cx="${s.x}" cy="${s.z}" r="2.1" fill="${hue(s.part)}"/>`).join('')}${g.joints.map(q => `<path d="M${q.x - 2} ${q.z} h4 M${q.x} ${q.z - 2} v4" stroke="#e08a5a" stroke-width="1"/>`).join('')}</svg>`;
+  d.append(h('small', {}, `Cover: ${g.parts.lid.screws.length ? `${g.parts.lid.screws.length} x ${sizeName(g.parts.lid.len)}` : ''}${g.parts.lid.screws.length && g.clips.length ? ' and ' : ''}${g.clips.length ? `${g.clips.length} clips` : ''}`));
   return d;
 }

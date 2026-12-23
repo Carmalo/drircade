@@ -1,5 +1,6 @@
 // The customer's phone, switched on and in your hand.
-import { DEVICES, full } from '../repair/layout.ts';
+import { full } from '../repair/catalog.ts';
+import { DEVICES } from '../repair/layout.ts';
 import { testPhone, type PhoneState } from '../repair/model.ts';
 import { free, purge, run, uninstall, used, type App, type Pile } from '../repair/soft.ts';
 import { h, type UI } from './ui.ts';

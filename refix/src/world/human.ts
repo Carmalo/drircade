@@ -11,6 +11,8 @@ interface Head {
 }
 const IDS = ['alex', 'marta', 'tiago', 'ines', 'rui', 'beatriz', 'nuno', 'sofia', 'hugo', 'carla', 'miguel', 'leonor', 'paulo', 'joana', 'vasco'];
 export const UNIFORM = 0x3f6d6a;
+/** Work shirts, one colour a player. The first is what technicians wear. */
+export const SHIRTS = [UNIFORM, 0xb98a3c, 0x96493a, 0x4a5a86];
 /** Which body a saved look belongs to. Every townsperson has their own skin colour, so old saves find theirs. */
 export const whoIs = (l: Look) => IDS[Math.max(0, PEOPLE.findIndex(p => p.look.skin === l.skin && p.look.hair === l.hair))];
 
@@ -185,7 +187,7 @@ function dress(id: string, work: boolean) {
 
 export async function figure(look: Look): Promise<Figure> {
   await loadPeople();
-  const id = whoIs(look), work = look.top === UNIFORM, { parts, s } = dress(id, work), c = H.cast[id], root = new THREE.Group(), used: string[] = [], mats: THREE.Material[] = [];
+  const id = whoIs(look), work = SHIRTS.includes(look.top), { parts, s } = dress(id, work), c = H.cast[id], root = new THREE.Group(), used: string[] = [], mats: THREE.Material[] = [];
   const tex = (n: string, data = false) => { used.push(n); return texture(n, data); };
   const bones = H.bones.map(n => { const b = new THREE.Bone(); b.name = n; return b; });
   bones.forEach((b, i) => { const p = H.parent[i]; b.position.copy(s.joints[i]); if (p < 0) root.add(b); else { b.position.sub(s.joints[p]); bones[p].add(b); } });
@@ -204,7 +206,7 @@ export async function figure(look: Look): Promise<Figure> {
     else if (p.kind === 'brow' || p.kind === 'lashes') m = new THREE.MeshStandardMaterial({ map, color: p.kind === 'brow' ? strand(p.dye).multiplyScalar(0.8) : new THREE.Color(0x0b0807), roughness: 0.8, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     else if (p.kind === 'teeth') m = new THREE.MeshStandardMaterial({ map, color: 0xb0a8a0, roughness: 0.25 });
     else if (p.kind === 'tongue') m = new THREE.MeshStandardMaterial({ map, color: 0x8a6a68, roughness: 0.4 });
-    else { const n = it.normal ? await tex(it.normal, true) : null; m = clothShader(new THREE.MeshStandardMaterial({ map, normalMap: n, roughness: 0.88, side: THREE.DoubleSide, envMapIntensity: 0.7 }), p.dye || 0xffffff); }
+    else { const n = it.normal ? await tex(it.normal, true) : null; m = clothShader(new THREE.MeshStandardMaterial({ map, normalMap: n, roughness: 0.88, side: THREE.DoubleSide, envMapIntensity: 0.7 }), work && p.dye === c.work[0][1] ? look.top : p.dye || 0xffffff); }
     mats.push(m);
     const q = new THREE.SkinnedMesh(p.g, m); q.name = p.kind; q.bind(skeleton, new THREE.Matrix4()); q.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.3); q.castShadow = ['head', 'skin', 'cloth', 'hair'].includes(p.kind); q.receiveShadow = p.kind !== 'lashes'; if (p.kind === 'brow' || p.kind === 'lashes') q.renderOrder = 1;
     out.push(q);

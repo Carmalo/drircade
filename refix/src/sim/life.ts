@@ -1,6 +1,9 @@
 // The business and the person running it. No rendering in here, so it can be tested alone.
-import { DEVICES, full, MODELS, type ModelId } from '../repair/layout.ts';
-import { assemblyIssues, grudges, isSoft, repaired, thirdParty, type Fault, type Grade, type PhoneState, type SpareKind } from '../repair/model.ts';
+import { DEVICES, MODELS } from '../repair/layout.ts';
+import { ALL, assemblyIssues, full, GADGET_IDS, info, isGadget, noun, partCost, repaired, thirdParty, type AnyFault, type AnyModel, type AnyState, type GadgetId } from '../repair/catalog.ts';
+import { faultsOf } from '../repair/gadget.ts';
+import { GADGETS, type GFault } from '../repair/gadgets.ts';
+import { grudges, isSoft, type Fault, type Grade, type SpareKind } from '../repair/model.ts';
 import { newSkills, type SkillId } from './skills.ts';
 import { greet, PEOPLE, traitOf, TRAITS, type Look, type TraitId } from './people.ts';
 
@@ -24,15 +27,13 @@ export const FOOD_IDS = Object.keys(FOODS) as FoodId[];
 
 // --- parts and suppliers ---
 
-export const PART_NAME: Record<SpareKind, string> = { port: 'Port assembly', battery: 'Battery', cover: 'Back cover', speaker: 'Speaker housing', screen: 'Screen', camera: 'Camera module', buzzer: 'Vibration motor' };
-const PART_PRICE: Record<SpareKind, number> = { port: 14, battery: 19, cover: 16, speaker: 11, screen: 34, camera: 21, buzzer: 7 };
 export type SupplierId = 'halden' | 'quickbin';
 export const SUPPLIERS: Record<SupplierId, { name: string; about: string; grade: Grade; price: number; minutes: number; post: number; dud: number }> = {
   halden: { name: 'Halden Components', about: 'Original parts, always good. Arrives in about two hours, €3.00 postage.', grade: 'original', price: 1, minutes: 120, post: 3, dud: 0 },
   quickbin: { name: 'Quickbin', about: 'Third-party parts for half the price, in an hour. Roughly one in seven is a dud, and customers mark you down a little.', grade: 'third-party', price: 0.52, minutes: 60, post: 0, dud: 0.14 },
 };
-export interface Stock { model: ModelId; kind: SpareKind; grade: Grade; n: number }
-export interface Want { model: ModelId; kind: SpareKind; n: number }
+export interface Stock { model: AnyModel; kind: string; grade: Grade; n: number }
+export interface Want { model: AnyModel; kind: string; n: number }
 
 export type GearId = 'driver' | 'pads' | 'heatgun' | 'panel' | 'coffee' | 'locker' | 'plant' | 'poster' | 'rug';
 export const GEAR: Record<GearId, { name: string; price: number; about: string; level: number }> = {
@@ -57,7 +58,7 @@ export const TIERS: Tier[] = [
 // --- jobs and customers ---
 
 export interface Job {
-  id: number; who: string; look: Look; trait: TraitId; model: ModelId; faults: Fault[]; tint: number;
+  id: number; who: string; look: Look; trait: TraitId; model: AnyModel; faults: AnyFault[]; tint: number;
   text: string; pay: number; due: number;
   /** Most they would agree to. Never shown. */
   budget: number;
@@ -102,6 +103,8 @@ export interface Life {
   job: Job | null; queue: Job[]; visits: Visit[]; nextId: number;
   orders: Order[]; stock: Stock[];
   ledger: Line[]; ratings: number[]; repairs: number; coffeeAt: number;
+  /** People working here today, you included. More hands, more customers. */
+  crew?: number;
 }
 
 export const FAINT_BILL = 25, WRITE_OFF = 40;
@@ -130,7 +133,7 @@ export function earn(l: Life, xp: number): number[] {
 }
 export function unlocks(n: number): string[] {
   return [
-    ...MODELS.filter(m => DEVICES[m].level === n).map(m => `${full(m)} repairs`),
+    ...ALL.filter(m => info(m).level === n).map(m => `${full(m)} repairs`),
     ...(Object.keys(GEAR) as GearId[]).filter(g => GEAR[g].level === n).map(g => GEAR[g].name),
     ...TIERS.filter(t => t.level === n && t.price).map(t => `${t.name} upgrade`),
   ];
@@ -161,7 +164,17 @@ const COMPLAINT: Record<Fault, string[]> = {
   dim: ['The screen has gone nearly black. I think it\'s dying.', 'I can only see it in a dark cupboard.'],
   jailbreak: ['I want to change the icons and the colours, and it won\'t let me. Can you jailbreak it?', 'Can you jailbreak this? I want my own apps on it. I know the risks.'],
 };
-const PRICE: Record<Fault, number> = { port: 46, battery: 48, cover: 40, speaker: 42, 'loose-battery': 36, 'loose-flex': 36, screen: 82, camera: 56, buzzer: 38, lint: 20, water: 64, virus: 38, full: 24, drain: 28, bootloop: 46, outdated: 22, locked: 38, silent: 12, airplane: 12, dim: 12, jailbreak: 58 };
+const PHONE_PRICE: Record<Fault, number> = { port: 46, battery: 48, cover: 40, speaker: 42, 'loose-battery': 36, 'loose-flex': 36, screen: 82, camera: 56, buzzer: 38, lint: 20, water: 64, virus: 38, full: 24, drain: 28, bootloop: 46, outdated: 22, locked: 38, silent: 12, airplane: 12, dim: 12, jailbreak: 58 };
+/** Software trouble on something that isn't a phone. */
+const SOFT_SAY: Partial<Record<Fault, string[]>> = {
+  virus: ['It opens windows by itself. Forty of them, all about winning a car.', 'My homework is gone and a skull wants money.'], full: ['It says there\'s no space left. I have eleven games and I need all of them.', 'Every time I save something it complains that the disk is full.'],
+  outdated: ['It wants an update to start anything, and the update never works.', 'Nothing opens any more. It says the system is too old.'], bootloop: ['It shows the logo, restarts, shows the logo. I\'ve been watching it for an hour.', 'The power went out during an update. Now it never finishes starting.'],
+  jailbreak: ['I want to run my own games on it. Can you jailbreak it? I know the risks.', 'Can you unlock it so I can change how everything looks?'],
+};
+const isPhoneFault = (f: AnyFault): f is Fault => !f.includes(':');
+const complaints = (m: AnyModel, f: AnyFault) => !isPhoneFault(f) ? GADGETS[m as GadgetId].faults[f]?.say ?? ['It stopped working again.'] : isGadget(m) && SOFT_SAY[f] || COMPLAINT[f];
+/** A fair price for one fault, before haggling. */
+const priceOf = (m: AnyModel, f: AnyFault) => isPhoneFault(f) ? PHONE_PRICE[f] * (isGadget(m) ? 1 : info(m).worth) : GADGETS[m as GadgetId].faults[f]?.price ?? 20;
 export const COMBOS: Fault[][] = [['port', 'battery'], ['cover', 'loose-battery'], ['speaker', 'battery'], ['port', 'speaker'], ['cover', 'battery'], ['screen', 'cover'], ['screen', 'camera'], ['water', 'speaker'], ['lint', 'full'], ['virus', 'full'], ['virus', 'drain'], ['outdated', 'full'], ['buzzer', 'silent'], ['battery', 'drain'], ['bootloop', 'port']];
 const EASY: Fault[] = ['loose-battery', 'loose-flex'];
 /** Nothing to buy for these. */
@@ -177,7 +190,8 @@ export type Question = 'when' | 'drop' | 'tried';
 export const QUESTIONS: Record<Question, string> = { when: 'When did it start?', drop: 'Has it been dropped or opened before?', tried: 'What have you tried so far?' };
 /** What the customer says when asked. A good question narrows it down, it never names the fault. */
 export function answer(j: Job, q: Question, sharp: boolean): string {
-  const f = j.faults, loose = f.some(x => x.startsWith('loose'));
+  if (isGadget(j.model) && j.faults.some(f => !isPhoneFault(f))) return gadgetAnswer(j, q, sharp);
+  const f = j.faults as Fault[], loose = f.some(x => x.startsWith('loose'));
   const has = (...x: Fault[]) => x.some(y => f.includes(y));
   if (has('screen')) return q === 'when' ? 'Exactly when it hit the floor.' : q === 'drop' ? 'Face down, on the only stone in the park.' : 'I put a plaster on it.';
   if (has('water')) return q === 'when' ? 'Right after it got wet.' : q === 'drop' ? 'Not dropped. Dropped in something, more like.' : 'Two days in a bag of rice. I also ate the rice.';
@@ -201,13 +215,32 @@ export function answer(j: Job, q: Question, sharp: boolean): string {
   return 'Tape. It didn\'t help.';
 }
 
-function jobFrom(l: Life, model: ModelId, faults: Fault[], day: number, r: Rnd, p = pick(PEOPLE, r)): Job {
+function gadgetAnswer(j: Job, q: Question, sharp: boolean): string {
+  const kind = j.faults[0].split(':')[0], one = (a: string[]) => a[j.id % a.length], n = noun(j.model);
+  if (q === 'when') return kind === 'dirt' ? one(['It crept up on me. It was fine in spring.', 'Slowly. I got used to it, and then my neighbour asked.']) : kind === 'loose' ? sharp ? 'Right after I moved it. I may have dropped it a little.' : 'After I moved it.' : kind === 'joint' ? 'After somebody tripped over the cable.' : kind === 'dead' ? one(['From one day to the next.', 'On Sunday. Everything breaks on a Sunday.', 'Last week, in the middle of using it.']) : one(['A few days ago.', 'Since the last update, I think.']);
+  if (q === 'drop') return kind === 'loose' ? one(['It had a bump on the stairs.', 'The car stopped quite suddenly, and it didn\'t.']) : kind === 'joint' ? 'It got pulled off the table by its own cable.' : kind === 'dirt' ? sharp ? 'Never opened. I didn\'t know you were supposed to clean them.' : 'No, never.' : one(['No. It just stands there.', `I look after my ${n}.`, 'My cousin had a look at it. He\'s a plumber.']);
+  return kind === 'dead' ? one(['I hit it on the side. That works on the other one.', 'I tried another socket. Same thing.', 'I left it unplugged overnight.']) : kind === 'dirt' ? 'I blew into it. Really hard.' : kind === 'loose' ? 'I shook it. Something in there moves.' : kind === 'joint' ? sharp ? 'Tape, a clothes peg and a lot of patience. If I bend the plug, it works.' : 'Another cable. Twice.' : one(['I turned it off and on again.', 'I held every button there is.']);
+}
+
+function jobFrom(l: Life, model: AnyModel, faults: AnyFault[], day: number, r: Rnd, p = pick(PEOPLE, r)): Job {
   const trait = traitOf(p.name);
-  const base = faults.reduce((a, f, i) => a + PRICE[f] * (i ? 0.75 : 1), 0) * DEVICES[model].worth * (0.82 + l.rep.quality / 220) * (1 + l.skills.sales * 0.08);
+  const base = faults.reduce((a, f, i) => a + priceOf(model, f) * (i ? 0.75 : 1), 0) * (0.82 + l.rep.quality / 220) * (1 + l.skills.sales * 0.08);
   const stolen = faults.includes('locked') && r() < 0.22;
-  return { id: l.nextId++, who: p.name, look: p.look, trait, model, faults, ...(stolen ? { stolen } : {}), tint: Math.floor(r() * 5), text: `${greet(trait, r)} ${faults.map(f => pick(COMPLAINT[f], r)).join(' ')}`, pay: Math.round(base), budget: Math.round(base * TRAITS[trait].budget * (0.94 + r() * 0.2)), due: day + (r() > 0.4 ? 1 : 2) };
+  return { id: l.nextId++, who: p.name, look: p.look, trait, model, faults, ...(stolen ? { stolen } : {}), tint: Math.floor(r() * 5), text: `${greet(trait, r)} ${faults.map(f => pick(complaints(model, f), r)).join(' ')}`, pay: Math.round(base), budget: Math.round(base * TRAITS[trait].budget * (0.94 + r() * 0.2)), due: day + (r() > 0.4 ? 1 : 2) };
 }
 export const models = (l: Life) => { const n = level(l); return MODELS.filter(m => DEVICES[m].level <= n && (!DEVICES[m].sealed || l.gear.includes('heatgun'))); };
+
+/** Everything that isn't a phone and that people trust you with by now. */
+export const gadgets = (l: Life) => { const n = level(l); return GADGET_IDS.filter(g => GADGETS[g].level <= n); };
+/** Something to be wrong with it. `free` ones need no part. */
+function gadgetFaults(l: Life, id: GadgetId, r: Rnd, free = false): AnyFault[] {
+  const hard = faultsOf(id), easy = hard.filter(f => !f.startsWith('dead:')), g = GADGETS[id];
+  if (free && easy.length) return [pick(easy, r)];
+  const first: AnyFault = g.soft.length && r() < 0.24 ? pick(g.soft, r) : pick(hard, r), lv = level(l);
+  if (r() >= Math.min(0.4, (lv - 1) * 0.06)) return [first];
+  const second = pick(hard, r), same = (f: AnyFault) => f.split(':')[1];
+  return second === first || same(second) === same(first) ? [first] : [first, second];
+}
 
 /** Someone you talked into bringing their phone round. */
 export const jobFor = (l: Life, who: string, day: number, r: Rnd) => jobFrom(l, pick(models(l), r), [pick(pool(1), r)], day, r, PEOPLE.find(p => p.name === who));
@@ -215,9 +248,11 @@ function remember(l: Life, who: string, stars: number) { const k = (l.town ??= {
 
 /** The day's customers, spread over opening hours. */
 export function planDay(l: Life, day: number, r: Rnd = Math.random) {
-  const n = Math.min(9, 3 + TIERS[l.tier].visits + l.skills.word + Math.floor(l.rep.customer / 34)), can = models(l), lv = level(l);
+  const n = Math.min(9, 3 + TIERS[l.tier].visits + l.skills.word + Math.floor(l.rep.customer / 34)) + ((l.crew ?? 1) - 1) * 2, can = models(l), lv = level(l);
   for (let i = 0; i < n; i++) {
     // The first one of the day never needs a part, so an empty wallet is not a dead end.
+    const other = pick(gadgets(l), r);
+    if (r() < 0.55) { l.visits.push({ at: abs(day, 495 + ((i + r() * 0.7) * 540) / n), kind: 'new', job: jobFrom(l, other, gadgetFaults(l, other, r, i === 0), day, r) }); continue; }
     const faults = i === 0 ? [pick(NO_PART, r)] : r() < Math.min(0.45, (lv - 1) * 0.07) ? pick(COMBOS, r) : [pick(pool(lv), r)];
     // Newer models turn up more often than the ones you have been fixing for weeks.
     const model = r() < 0.45 ? can[can.length - 1] : pick(can, r);
@@ -301,8 +336,8 @@ export function checkout(l: Life, day: number): string | null {
 
 // --- stock and orders ---
 
-export function partPrice(l: Life, w: { model: ModelId; kind: SpareKind }, s: SupplierId) {
-  return Math.round(PART_PRICE[w.kind] * (0.6 + DEVICES[w.model].worth * 0.4) * SUPPLIERS[s].price * (1 - l.skills.terms * 0.06) * 10) / 10;
+export function partPrice(l: Life, w: { model: AnyModel; kind: string }, s: SupplierId) {
+  return Math.round(partCost(w.model, w.kind) * SUPPLIERS[s].price * (1 - l.skills.terms * 0.06) * 10) / 10;
 }
 export function orderCost(l: Life, wants: Want[], s: SupplierId) {
   return wants.length ? cents(wants.reduce((a, w) => a + partPrice(l, w, s) * w.n, 0) + SUPPLIERS[s].post) : 0;
@@ -330,13 +365,13 @@ export function arrivals(l: Life, day: number, minutes: number) {
   l.orders = l.orders.filter(o => o.at > now);
   return here;
 }
-export function addStock(l: Life, model: ModelId, kind: SpareKind, grade: Grade, n: number) {
+export function addStock(l: Life, model: AnyModel, kind: string, grade: Grade, n: number) {
   const s = l.stock.find(q => q.model === model && q.kind === kind && q.grade === grade);
   if (s) s.n += n; else l.stock.push({ model, kind, grade, n });
   l.stock = l.stock.filter(q => q.n > 0);
 }
-export const inStock = (l: Life, model: ModelId, kind: SpareKind) => l.stock.filter(s => s.model === model && s.kind === kind).reduce((a, s) => a + s.n, 0);
-export const kindTotal = (l: Life, kind: SpareKind) => l.stock.filter(s => s.kind === kind).reduce((a, s) => a + s.n, 0);
+export const inStock = (l: Life, model: AnyModel, kind: string) => l.stock.filter(s => s.model === model && s.kind === kind).reduce((a, s) => a + s.n, 0);
+export const kindTotal = (l: Life, kind: string) => l.stock.filter(s => s.kind === kind).reduce((a, s) => a + s.n, 0);
 export function unpack(l: Life, o: Order) {
   for (const p of o.parts) addStock(l, p.model, p.kind, p.grade, p.n);
   for (const g of o.gear) if (!l.gear.includes(g)) { l.gear.push(g); if (g === 'panel') l.rep.customer = clamp(l.rep.customer + 4); }
@@ -371,7 +406,7 @@ function finishBill(base: number, lines: [string, number][], stars: number): Bil
   return { base, lines, total: base ? Math.max(5, base + lines.reduce((a, x) => a + x[1], 0)) : 0, stars: Math.max(1, Math.min(5, Math.round(stars * 2) / 2)) };
 }
 /** What the customer owes for the phone as it is, or null if it isn't fixed. */
-export function bill(l: Life, j: Job, s: PhoneState, day: number): Bill | null {
+export function bill(l: Life, j: Job, s: AnyState, day: number): Bill | null {
   if (!repaired(s)) return null;
   const lines: [string, number][] = [], issues = assemblyIssues(s), base = j.pay, third = thirdParty(s);
   let stars = 5 + TRAITS[j.trait].stars;
@@ -389,6 +424,12 @@ export function ready(l: Life, j: Job, b: Bill, now: number, r: Rnd = Math.rando
   l.visits.push({ at: now + 3 + r() * 5, kind: 'pickup', job: j, bill: b });
   l.visits.sort((a, c) => a.at - c.at);
 }
+/** What rattles loose after a sloppy repair. */
+function comeback(m: AnyModel, r: Rnd): AnyFault[] {
+  if (!isGadget(m)) return [pick(EASY, r)];
+  const g = GADGETS[m], own = g.kinds.filter(k => g.parts[k].plug && g.checks.some(c => c.needs.includes(k)));
+  return [`loose:${pick(own, r)}` as GFault];
+}
 export interface Paid { xp: number; parts: [string, number][] }
 export function settle(l: Life, j: Job, b: Bill, day: number, r: Rnd = Math.random): Paid {
   if (b.total) pay(l, day, `${full(j.model)} for ${j.who}`, b.total);
@@ -398,8 +439,8 @@ export function settle(l: Life, j: Job, b: Bill, day: number, r: Rnd = Math.rand
   const up = b.stars - 3, marked = b.lines.some(x => x[1] < 0), mine = !j.by || j.by === 'you';
   l.rep.customer = clamp(l.rep.customer + up * 1.6); l.rep.quality = clamp(l.rep.quality + (up - (marked ? 0.6 : 0)) * 1.5); l.rep.business = clamp(l.rep.business + 1.1 + (j.warranty ? 1 : 0));
   // Sloppy work comes back.
-  if (!j.warranty && b.lines.some(x => /loose|missing|gap|clip/.test(x[0])) && r() < 0.55) l.visits.push({ at: abs(day + 2, 520 + r() * 400), kind: 'new', job: { ...j, id: l.nextId++, faults: [pick(EASY, r)], pay: 0, budget: 0, due: day + 3, warranty: true, by: undefined, text: 'I was here two days ago. It rattled, and now it has stopped again. This should be covered.' } });
-  const parts: [string, number][] = [['Repair done', (24 + j.faults.length * 10) * DEVICES[j.model].worth * (j.faults.every(f => TRIVIAL.includes(f)) ? 0.4 : j.faults.every(isSoft) ? 0.75 : 1)], [`Rated ${b.stars.toFixed(1)}`, b.stars * 4]];
+  if (!j.warranty && b.lines.some(x => /loose|missing|gap|clip/.test(x[0])) && r() < 0.55) l.visits.push({ at: abs(day + 2, 520 + r() * 400), kind: 'new', job: { ...j, id: l.nextId++, faults: comeback(j.model, r), pay: 0, budget: 0, due: day + 3, warranty: true, by: undefined, text: 'I was here two days ago. It rattled, and now it has stopped again. This should be covered.' } });
+  const parts: [string, number][] = [['Repair done', (24 + j.faults.length * 10) * info(j.model).worth * (j.faults.every(f => TRIVIAL.includes(f as Fault)) ? 0.4 : j.faults.every(f => isSoft(f as Fault)) ? 0.75 : 1)], [`Rated ${b.stars.toFixed(1)}`, b.stars * 4]];
   if (!marked) parts.push(['Clean work', 12]);
   if (j.warranty) parts.push(['Warranty honoured', 10]);
   for (const p of parts) p[1] = Math.round(p[1] * (mine ? 1 : 0.4));
@@ -414,7 +455,7 @@ export function handIn(l: Life, day: number) {
   l.job = null; return true;
 }
 export function writeOff(l: Life, day: number) {
-  pay(l, day, `Compensation to ${l.job!.who}`, -Math.round(WRITE_OFF * DEVICES[l.job!.model].worth));
+  pay(l, day, `Compensation to ${l.job!.who}`, -Math.round(WRITE_OFF * info(l.job!.model).worth));
   remember(l, l.job!.who, 1); l.ratings.push(1); l.rep.customer = clamp(l.rep.customer - 5); l.rep.quality = clamp(l.rep.quality - 5); l.job = null;
 }
 
@@ -448,7 +489,8 @@ export function dismiss(l: Life, id: number) {
   l.staff = l.staff.filter(s => s !== t);
 }
 
-const SPARE_FOR: Partial<Record<Fault, SpareKind>> = { port: 'port', battery: 'battery', cover: 'cover', speaker: 'speaker', screen: 'screen', camera: 'camera', buzzer: 'buzzer' };
+const PHONE_SPARE: Partial<Record<Fault, SpareKind>> = { port: 'port', battery: 'battery', cover: 'cover', speaker: 'speaker', screen: 'screen', camera: 'camera', buzzer: 'buzzer' };
+const spareFor = (f: AnyFault): string | undefined => isPhoneFault(f) ? PHONE_SPARE[f] : f.startsWith('dead:') ? f.slice(5) : undefined;
 /** Technicians work through the queue from 8:30 to 18:00. Returns what they finished. */
 export function work(l: Life, day: number, minutes: number, dt: number, r: Rnd = Math.random) {
   const out: { tech: Tech; job: Job; bill: Bill }[] = [];
@@ -459,9 +501,9 @@ export function work(l: Life, day: number, minutes: number, dt: number, r: Rnd =
       if (n < 0) continue;
       const j = l.queue.splice(n, 1)[0];
       j.by = t.name; t.job = j;
-      t.left = (95 + 55 * j.faults.length) * (0.7 + DEVICES[j.model].worth * 0.3) * (1.5 - t.skill * 0.7) * (1 - l.skills.schedule * 0.12) * TRAITS[t.trait].pace;
+      t.left = (95 + 55 * j.faults.length) * (0.7 + info(j.model).worth * 0.3) * (1.5 - t.skill * 0.7) * (1 - l.skills.schedule * 0.12) * TRAITS[t.trait].pace;
       for (const f of j.faults) { // parts come off your shelf, or get bought in at a premium
-        const kind = SPARE_FOR[f];
+        const kind = spareFor(f);
         if (!kind) continue;
         const s = l.stock.find(q => q.model === j.model && q.kind === kind);
         if (s) addStock(l, s.model, s.kind, s.grade, -1); else pay(l, day, `Rush part, ${full(j.model)}`, -Math.round(partPrice(l, { model: j.model, kind }, 'halden') * 1.3));
@@ -480,6 +522,19 @@ export function work(l: Life, day: number, minutes: number, dt: number, r: Rnd =
   return out;
 }
 
+/** A night's sleep, or a night at the clinic. */
+export function rest(l: Life, fainted: boolean) {
+  l.basket = {};
+  if (fainted) { l.food = 45; l.water = 50; } else { l.food = Math.max(12, l.food - 16); l.water = Math.max(12, l.water - 18); }
+  l.empty = 0;
+}
+/** A friend turned up to help: word gets round, and two more people look in today. */
+export function extraHands(l: Life, day: number, minutes: number, r: Rnd = Math.random) {
+  if (minutes > 16 * 60) return;
+  for (let i = 0; i < 2; i++) { const id = r() < 0.6 ? pick(gadgets(l), r) : pick(models(l), r); l.visits.push({ at: abs(day, minutes + 8 + i * 25 + r() * 60), kind: 'new', job: jobFrom(l, id, isGadget(id) ? gadgetFaults(l, id, r, !i) : [pick(pool(level(l)), r)], day, r) }); }
+  l.visits.sort((a, b) => a.at - b.at);
+}
+
 /** Bed or collapse. Returns the day's money lines, rent and wages included. */
 export function endDay(l: Life, day: number, fainted: boolean, r: Rnd = Math.random): Line[] {
   const clinic = Math.min(FAINT_BILL, Math.max(0, l.money)); // they never charge what you haven't got
@@ -492,9 +547,7 @@ export function endDay(l: Life, day: number, fainted: boolean, r: Rnd = Math.ran
   l.visits = l.visits.filter(v => !lost.includes(v));
   for (const v of l.visits) if (v.kind === 'pickup' && v.at < abs(day + 1, 490)) v.at = abs(day + 1, 490 + r() * 60);
   const lines = l.ledger.filter(x => x.day === day);
-  l.basket = {};
-  if (fainted) { l.food = 45; l.water = 50; } else { l.food = Math.max(12, l.food - 16); l.water = Math.max(12, l.water - 18); }
-  l.empty = 0; l.coffeeAt = 0;
+  rest(l, fainted); l.coffeeAt = 0;
   planDay(l, day + 1, r);
   return lines;
 }

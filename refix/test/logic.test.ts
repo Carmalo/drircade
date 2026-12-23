@@ -7,6 +7,9 @@ import * as M from '../src/repair/model.ts';
 import { memoryKV, SaveStore, crc32 } from '../src/engine/save.ts';
 import { Pacer } from '../src/engine/pacer.ts';
 import * as L from '../src/sim/life.ts';
+import { ALL, full, isGadget, newState, partCost, partName, sparesFor } from '../src/repair/catalog.ts';
+import { faultsOf } from '../src/repair/gadget.ts';
+import { GADGETS, GADGET_IDS } from '../src/repair/gadgets.ts';
 import * as S from '../src/repair/soft.ts';
 import * as N from '../src/sim/neighbours.ts';
 import { from1 } from '../src/sim/migrate.ts';
@@ -201,7 +204,7 @@ test('levels, tiers and staff', () => {
 
 test('a player who only does the free first job each day survives', () => {
   const l = L.newLife(); let day = 1;
-  for (; day <= 10; day++) { const v = l.visits.find(v => v.kind === 'new')!; if (day === 1) v.job.faults = ['loose-flex']; l.visits = l.visits.filter(x => x !== v); L.accept(l, v.job, v.job.pay); const b = L.bill(l, v.job, M.newPhone([], v.job.model), day)!; const p = L.settle(l, v.job, b, day, half); L.earn(l, p.xp); l.job = null; L.pay(l, day, 'food', -6); L.endDay(l, day, false); }
+  for (; day <= 10; day++) { const v = l.visits.find(v => v.kind === 'new')!; if (day === 1) v.job.faults = ['loose-flex']; l.visits = l.visits.filter(x => x !== v); L.accept(l, v.job, v.job.pay); const b = L.bill(l, v.job, newState([], v.job.model), day)!; const p = L.settle(l, v.job, b, day, half); L.earn(l, p.xp); l.job = null; L.pay(l, day, 'food', -6); L.endDay(l, day, false); }
   assert.ok(l.money > 40, String(l.money)); assert.ok(L.level(l) >= 4 && L.level(l) <= 8, String(L.level(l)));
 });
 
@@ -317,4 +320,17 @@ test('phones from older saves still open', () => {
 test('every kind of problem comes through the door', () => {
   const seen = new Set<string>(); for (let i = 0; i < 400; i++) { const l = L.newLife(); l.visits = []; l.xp = 900; L.planDay(l, 2); for (const v of l.visits) { v.job.faults.forEach(f => seen.add(f)); assert.ok(v.job.pay > 0 && v.job.text.length > 20); for (const q of ['when', 'drop', 'tried'] as const) assert.ok(L.answer(v.job, q, true).length > 1); } }
   assert.deepEqual(FAULTS.filter(f => !seen.has(f)), []);
+});
+
+test('everything else comes through the door too, and pays for its parts', () => {
+  const seen = new Set<string>(), models = new Set<string>(), first = new Set<string>();
+  for (let i = 0; i < 1500; i++) { const l = L.newLife(); l.visits = []; l.xp = i % 3 ? 1500 : 0; L.planDay(l, 2); for (const [n, v] of l.visits.entries()) { models.add(v.job.model); if (!l.xp && isGadget(v.job.model)) { first.add(v.job.model); assert.equal(GADGETS[v.job.model].level, 1); if (!n && !/toaster|kettle|breeze/.test(v.job.model)) void 0; } if (isGadget(v.job.model)) v.job.faults.forEach(f => seen.add(`${v.job.model} ${f}`)); } }
+  assert.deepEqual(ALL.filter(m => !models.has(m) && m !== 'lumen' && m !== 'vanta'), []); assert.ok(first.size >= 6);
+  for (const id of GADGET_IDS) for (const f of faultsOf(id)) assert.ok(seen.has(`${id} ${f}`), `${id} ${f} never turned up`);
+  const l = L.newLife();
+  for (const id of GADGET_IDS) for (const f of faultsOf(id)) {
+    const pay = GADGETS[id].faults[f]!.price * 0.91, cost = f.startsWith('dead:') ? L.partPrice(l, { model: id, kind: f.slice(5) }, 'halden') + 3 : 0; assert.ok(pay > cost + 7, `${id} ${f}: ${pay.toFixed(0)} for a ${cost} part`);
+    const j = { ...L.alex(9, 1), model: id, faults: [f] }; assert.equal(L.bill(l, j, newState([f], id), 1), null); assert.ok(L.bill(l, j, newState([], id), 1)!.total > 40); for (const q of ['when', 'drop', 'tried'] as const) assert.ok(L.answer(j, q, false).length > 2);
+  }
+  for (const id of ALL) { assert.ok(sparesFor(id).length > 3 && full(id).length > 5); for (const k of sparesFor(id)) assert.ok(partName(id, k) !== k && partCost(id, k) > 0); }
 });

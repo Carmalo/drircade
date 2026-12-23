@@ -3,17 +3,18 @@ import * as THREE from 'three';
 import { boxAt, rayBox, supportBelow, type Box } from '../engine/collision.ts';
 import type { Materials } from './materials.ts';
 import { canvasTexture } from './textures.ts';
-import { BENCH_SPOT, ROOM } from './workshop.ts';
+import { ROOM, SEAT } from './workshop.ts';
 
 /** The intake shelf, where finished work goes back. */
 export const onShelf = (i: Item) => i.where === 'world' && Math.abs(i.x + 0.35) < 0.36 && i.z > ROOM.z - 0.4 && Math.abs(i.y - 1.0125) < 0.05;
 
-import { DEVICES, type ModelId } from '../repair/layout.ts';
-import type { Grade, SpareKind } from '../repair/model.ts';
+import { info, isGadget, noun, partName, type AnyModel } from '../repair/catalog.ts';
+import { GADGETS } from '../repair/gadgets.ts';
+import type { Grade } from '../repair/model.ts';
 import type { Order } from '../sim/life.ts';
 
 export type ItemKind = 'phone' | 'bag' | 'mug' | 'box' | 'delivery';
-export interface Item { id: string; kind: ItemKind; where: 'world' | 'hand' | 'bench' | 'away'; x: number; y: number; z: number; yaw: number; part?: SpareKind; model?: ModelId; grade?: Grade; order?: Order }
+export interface Item { id: string; kind: ItemKind; where: 'world' | 'hand' | 'bench' | 'away'; x: number; y: number; z: number; yaw: number; part?: string; model?: AnyModel; grade?: Grade; order?: Order }
 const SPEC: Record<ItemKind, { name: string; w: number; h: number; d: number }> = {
   phone: { name: 'phone', w: 0.078, h: 0.0095, d: 0.158 },
   bag: { name: 'port assembly bag', w: 0.09, h: 0.006, d: 0.12 },
@@ -21,6 +22,12 @@ const SPEC: Record<ItemKind, { name: string; w: number; h: number; d: number }> 
   mug: { name: 'mug', w: 0.085, h: 0.095, d: 0.085 },
   box: { name: 'parcel', w: 0.24, h: 0.15, d: 0.18 },
 };
+
+/** How big it is, in metres. */
+function size(i: Item) {
+  if (i.kind !== 'phone' || !i.model || !isGadget(i.model)) return SPEC[i.kind];
+  const { body: b, k } = GADGETS[i.model]; return { name: noun(i.model), w: b.w * k / 1000, h: (b.h + 2) * k / 1000, d: b.l * k / 1000 };
+}
 
 export interface Fixture { id: string; box: Box; label: () => string; use: () => void; /** False shows the label without a key. */ can?: () => boolean }
 export type Focus = { k: 'item'; item: Item } | { k: 'fixture'; f: Fixture } | null;
@@ -37,14 +44,15 @@ export class Items {
   private mesh = new Map<string, THREE.Object3D>();
   private fall = new Map<string, number>();
   private phone = new THREE.Group();
+  private gadget: THREE.Group;
   private m: Materials;
   private boxes: Box[];
   onLand: () => void = () => {};
   moved = false;
 
-  constructor(phone: THREE.Group, m: Materials, boxes: Box[]) {
+  constructor(phone: THREE.Group, gadget: THREE.Group, m: Materials, boxes: Box[]) {
     this.m = m; this.boxes = boxes;
-    this.phone.scale.setScalar(0.001); this.phone.add(phone);
+    this.phone.scale.setScalar(0.001); this.phone.add(phone, gadget); this.gadget = gadget; gadget.visible = false;
   }
 
   load(list: Item[]) {
@@ -63,11 +71,16 @@ export class Items {
   }
   add(i: Item) { this.list.push(i); this.build(i); this.place(); }
   remove(i: Item) { this.list.splice(this.list.indexOf(i), 1); this.mesh.get(i.id)?.removeFromParent(); this.mesh.delete(i.id); }
+  /** What the customer brought in: a phone, or something else entirely. */
+  setModel(id: AnyModel) {
+    const i = this.phoneItem, g = isGadget(id); i.model = id;
+    this.phone.children[0].visible = !g; this.gadget.visible = g; if (g) this.gadget.scale.setScalar(GADGETS[id].k);
+  }
   get held() { return this.list.find(i => i.where === 'hand'); }
   get phoneItem() { return this.list.find(i => i.kind === 'phone')!; }
 
   private model(i: Item) {
-    const kind = i.kind, g = new THREE.Group(), s = SPEC[kind], m = this.m;
+    const kind = i.kind, g = new THREE.Group(), s = size(i), m = this.m;
     const put = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     if (kind === 'mug') {
       put(new THREE.LatheGeometry([[0, 0], [0.036, 0], [0.04, 0.004], [0.04, 0.095], [0.0365, 0.095], [0.0365, 0.008], [0, 0.008]].map(p => new THREE.Vector2(p[0], p[1])), 40), m.teal);
@@ -75,7 +88,7 @@ export class Items {
     } else if (kind === 'box' || kind === 'delivery') {
       put(new THREE.BoxGeometry(s.w, s.h, s.d), m.card, 0, s.h / 2); put(new THREE.BoxGeometry(s.w + 0.001, 0.001, 0.045), m.wood, 0, s.h); put(new THREE.PlaneGeometry(0.08, 0.055).rotateX(-Math.PI / 2), m.white, 0.06, s.h + 0.0008, 0.05);
     } else {
-      const t = canvasTexture(256, 340, c => { c.fillStyle = '#727b80'; c.fillRect(0, 0, 256, 340); c.fillStyle = '#dfe4e4'; c.fillRect(28, 40, 200, 92); c.fillStyle = '#1b2224'; c.font = '500 30px "Geist Mono", monospace'; c.fillText(DEVICES[i.model ?? 'x1'].name, 44, 80); c.fillText(i.part ?? 'port', 44, 114); });
+      const t = canvasTexture(256, 340, c => { c.fillStyle = '#727b80'; c.fillRect(0, 0, 256, 340); c.fillStyle = '#dfe4e4'; c.fillRect(28, 40, 200, 92); c.fillStyle = '#1b2224'; c.font = '500 30px "Geist Mono", monospace'; c.fillText(info(i.model ?? 'x1').name, 44, 80); c.font = '500 22px "Geist Mono", monospace'; c.fillText(partName(i.model ?? 'x1', i.part ?? 'port').slice(0, 14), 44, 114); });
       put(new THREE.BoxGeometry(s.w, 0.004, s.d), new THREE.MeshStandardMaterial({ map: t, metalness: 0.55, roughness: 0.35 }), 0, 0.002);
     }
     return g;
@@ -83,7 +96,7 @@ export class Items {
 
   /** Stuck inside a cabinet or bench, where it can't be seen or reached. */
   private buried(i: Item) {
-    const y = i.y + SPEC[i.kind].h / 2;
+    const y = i.y + size(i).h / 2;
     return i.where === 'world' && this.boxes.some(b => i.x > b.x0 && i.x < b.x1 && i.z > b.z0 && i.z < b.z1 && y > b.y0 && y < b.y1);
   }
   /** Plain words for where something was left. */
@@ -97,10 +110,10 @@ export class Items {
   }
 
   hitbox(i: Item): Box {
-    const s = SPEC[i.kind], a = Math.abs(Math.cos(i.yaw)), b = Math.abs(Math.sin(i.yaw)), pad = 0.02;
+    const s = size(i), a = Math.abs(Math.cos(i.yaw)), b = Math.abs(Math.sin(i.yaw)), pad = 0.02;
     return boxAt(i.x, i.y + s.h / 2 + 0.01, i.z, s.w * a + s.d * b + pad, s.h + pad, s.w * b + s.d * a + pad);
   }
-  name(i: Item) { return i.kind === 'bag' ? `${DEVICES[i.model ?? 'x1'].name} ${i.part ?? 'port'}` : SPEC[i.kind].name; }
+  name(i: Item) { return i.kind === 'bag' ? `${info(i.model ?? 'x1').name} ${partName(i.model ?? 'x1', i.part ?? 'port').toLowerCase()}` : size(i).name; }
 
   focus(o: THREE.Vector3, d: THREE.Vector3, fixtures: Fixture[], walls = this.boxes, loose = true, reach = 1.75): Focus {
     let wall = reach;
@@ -132,7 +145,7 @@ export class Items {
       if (t < far) { at.x = from.x + dir.x * t; at.z = from.z + dir.z * t; }
     }
     Object.assign(i, { where: 'world', x: at.x, y: Math.max(0, at.y), z: at.z });
-    const h = SPEC[i.kind], r = Math.max(h.w, h.d) / 2;
+    const h = size(i), r = Math.max(h.w, h.d) / 2;
     i.x = Math.max(ROOM.x0 + r, Math.min(ROOM.x1 - r, i.x)); i.z = Math.max(-ROOM.z + r, Math.min(ROOM.z - r, i.z));
     this.fall.set(i.id, 0); this.moved = true;
   }
@@ -152,11 +165,11 @@ export class Items {
       const o = this.mesh.get(i.id)!;
       o.visible = i.where !== 'away';
       if (i.where === 'hand' && cam) {
-        const s = SPEC[i.kind], big = Math.max(s.w, s.d);
-        o.position.set(0.13 + big * 0.35, -0.17 - s.h / 2, -0.36 - big * 0.7).applyMatrix4(cam.matrixWorld);
+        const s = size(i), big = Math.max(s.w, s.d), flat = i.kind === 'bag' || (i.kind === 'phone' && big < 0.2);
+        o.position.set(big > 0.3 ? 0.08 : 0.13 + big * 0.35, -0.17 - s.h / 2, -0.36 - big * 0.7).applyMatrix4(cam.matrixWorld);
         const e = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ');
-        o.rotation.set(i.kind === 'phone' || i.kind === 'bag' ? 0.75 : 0, e.y + i.yaw, 0, 'YXZ');
-      } else if (i.where === 'bench') { o.position.copy(BENCH_SPOT); o.rotation.set(0, 0, 0); }
+        o.rotation.set(flat ? 0.75 : 0, e.y + i.yaw, 0, 'YXZ');
+      } else if (i.where === 'bench') { o.position.set(SEAT.x, SEAT.y, SEAT.z); o.rotation.set(0, SEAT.yaw, 0); }
       else { o.position.set(i.x, i.y, i.z); o.rotation.set(0, i.yaw, 0); }
     }
   }

@@ -1,6 +1,6 @@
 # REFIX checklist
 
-Ticked means it works and was tested. Last update: 2026-12-22.
+Ticked means it works and was tested. Last update: 2026-12-23.
 
 ## Foundation
 - [x] Build script, typecheck, tests
@@ -17,12 +17,32 @@ Ticked means it works and was tested. Last update: 2026-12-22.
 - [x] 21 faults, eleven in the hardware and ten in the software, and up to a few at once on later jobs
 - [x] Flip the phone and change the screen; swap the camera and the vibration motor; brush out lint and corrosion
 - [x] New parts land on a free spot, never on top of an old one
-- [ ] Multimeter, soldering, microscope
+- [x] Multimeter for fuses and coils, soldering iron for cracked joints
+- [ ] Microscope
 - [ ] Tool wear
+
+## Everything that isn't a phone
+- [x] Fifteen devices, each with its own insides: games pad, handheld, console, laptop, computer, television, speaker, microwave, toaster, kettle, fan, hair dryer, blender, robot vacuum, espresso machine
+- [x] Dead parts, loose plugs, dirt and cracked solder joints, and software trouble on the ones with a screen
+- [x] The microwave's capacitor has to be discharged first, or it bites
+- [x] Customers, prices, spares and service sheets for all of them. They arrive with your level
+- [x] Every fault and every pair of faults repaired in tests. All fifteen repaired with emulated fingers, ten with the mouse
+- [ ] Fridges, washing machines and other things too big for a bench
+
+## Playing together
+- [x] Open a shop and get a code, or send a link. Up to four people
+- [x] Shared money, customers, jobs, stock, deliveries and days. A bench each
+- [x] See each other walk, talk and take things apart
+- [x] Everyone has to go to bed for the day to end
+- [x] Lost connections come back and catch up. If a guest leaves, their job goes back on the list
+- [x] Wrong code, full shop and closed shop each say so
+- [x] Tested over the real service with four players, desktop and emulated phones
+- [ ] Tested by real people on their own devices
+- [ ] Free text or voice chat (quick phrases only)
 
 ## Software
 - [x] Turn the phone on and use it: settings, storage, apps, antivirus, camera, self test, photos, messages
-- [x] Phone link on the workshop computer: back up, scan, clean, update, reinstall, restore, check a receipt, unlock
+- [x] Device link on the workshop computer: back up, scan, clean, update, reinstall, restore, check a receipt, unlock
 - [x] Jailbreak as a three-step timing game. Miss and the phone is stuck on the logo until it is reinstalled
 - [x] Customers notice wiped photos, a jailbreak nobody asked for, and snooping
 - [x] Some locked phones are stolen. Hand them in for a reward
@@ -59,7 +79,7 @@ Ticked means it works and was tested. Last update: 2026-12-22.
 ## Not started
 - [ ] Rivals, contracts, robberies and other events
 - [ ] Automation robots, free construction
-- [ ] Tablets, laptops, consoles
+- [ ] Tablets
 - [ ] Story scenes
 
 ## Release

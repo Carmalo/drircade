@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Look } from '../sim/people.ts';
 import { faceIndex, figure, type Face, type Figure } from './human.ts';
 
-export type Pose = 'stand' | 'talk' | 'work';
+export type Pose = 'stand' | 'talk' | 'work' | 'sit';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
 const turn = (axis: THREE.Vector3, a: number) => Q().setFromAxisAngle(axis, a);
@@ -79,12 +79,15 @@ export class Person {
     b.spine01.rotation.set(-breathe * 0.008 + (work ? 0.14 : 0) * idle, wave(1) * 0.06 * k + Math.sin(t * 0.37) * 0.015 * idle, 0);
     for (const s of ['L', 'R']) b['clavicle.' + s].rotation.z = (s === 'L' ? 1 : -1) * (breathe * 0.008 - 0.02);
 
+    this.sat += ((this.pose === 'sit' ? 1 : 0) - this.sat) * (dt ? Math.min(1, dt * 5) : 1);
+    if (this.sat > 0.01) { root.position.y -= leg * 0.46 * this.sat; root.position.z -= 0.06 * this.sat; }
     this.stepLegs(k, p, stride);
     this.moveArms(dt, k, idle, talk, work);
     this.turnHead(dt, idle, work);
     if (this.near) this.moveFace(dt);
   }
 
+  private sat = 0;
   private stepLegs(k: number, p: number, stride: number) {
     const root = this.fig!.bones.root, inv = root.quaternion.clone().invert(), STANCE = 0.61, front = stride * 0.27;
     for (const l of this.legs) {
@@ -94,7 +97,7 @@ export class Person {
       const off = down ? ease((u - 0.58) / 0.42) * 0.62 : 0.62 * Math.pow(1 - w, 1.4), strike = down ? Math.max(0, 1 - u / 0.16) * 0.3 : ease((w - 0.45) / 0.55) * 0.3, lift = Math.sin(Math.PI * w) * 0.045;
       // Rolling onto the ball of the foot carries the ankle up and forward
       const roll = l.ball.clone().sub(l.ball.clone().applyAxisAngle(X, off));
-      const step = V(l.side * 0.052, l.ankle + lift + roll.y + strike * 0.05, z + roll.z), stand = V(l.side * 0.098, l.ankle, l.side * 0.022 + (l.side * this.lean < 0 ? 0.035 : 0));
+      const step = V(l.side * 0.052, l.ankle + lift + roll.y + strike * 0.05, z + roll.z), stand = V(l.side * 0.098, l.ankle, l.side * 0.022 + (l.side * this.lean < 0 ? 0.035 : 0) + this.sat * 0.36);
       const goal = stand.lerp(step, k), pitch = (off - strike) * k, splay = mix(0.17, 0.09, k) * l.side;
       const v = goal.sub(root.position).applyQuaternion(inv).sub(l.hipAt), a = l.thigh.length(), c = l.shin.length(), d = Math.min(v.length(), (a + c) * 0.9985), n = v.clone().normalize();
       const bend = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - c * c) / (2 * a * d)))), pole = V(l.side * 0.12, 0, 1); pole.addScaledVector(n, -pole.dot(n)).normalize();

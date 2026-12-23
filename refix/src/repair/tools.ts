@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Materials } from '../world/materials.ts';
 import { gloveMaterial, handGeometry, sleeveMaterial } from './hands.ts';
 
-export type ToolId = 'hand' | 'driver' | 'spudger' | 'tweezers' | 'extractor' | 'heat' | 'brush';
+export type ToolId = 'hand' | 'driver' | 'spudger' | 'tweezers' | 'extractor' | 'heat' | 'brush' | 'meter' | 'iron';
 export const TOOLS: { id: ToolId; name: string; use: string }[] = [
   { id: 'hand', name: 'Hand', use: 'Lift, press clips and plugs' },
   { id: 'driver', name: 'Driver', use: 'Hold to press, drag to turn' },
@@ -10,7 +10,9 @@ export const TOOLS: { id: ToolId; name: string; use: string }[] = [
   { id: 'tweezers', name: 'Tweezers', use: 'Move small parts, straighten pins' },
   { id: 'extractor', name: 'Extractor', use: 'Pull stripped screws' },
   { id: 'heat', name: 'Heat gun', use: 'Hold on the seam, scroll for distance' },
-  { id: 'brush', name: 'Brush', use: 'Hold and scrub lint or corrosion' },
+  { id: 'brush', name: 'Brush', use: 'Hold and scrub the dirt off' },
+  { id: 'meter', name: 'Meter', use: 'Hold on a part to see if it is dead' },
+  { id: 'iron', name: 'Iron', use: 'Hold on a cracked joint until it flows' },
 ];
 
 /** Tool meshes in millimetres with the working tip at the origin. */
@@ -57,6 +59,13 @@ export class ToolRack {
     for (let i = 0; i < 14; i++) add(held, cyl(0.5, 0.3, 9, 5), hair, (i % 7) * 1.1 - 3.3, 4.5, i < 7 ? -0.7 : 0.7);
     add(held, new THREE.BoxGeometry(9, 5, 4), m.steel, 0, 11); add(held, cyl(2.6, 3.4, 96, 14), m.teal, 0, 61);
     held.rotation.set(0.5, 0, -0.55); br.add(held); this.tools.set('brush', br);
+    // Two probes side by side, and a soldering iron
+    const me = new THREE.Group(), pr = new THREE.Group(), red = new THREE.MeshStandardMaterial({ color: 0xa33a30, roughness: 0.55 });
+    for (const s of [-1, 1]) { const one = new THREE.Group(); add(one, cyl(0.7, 0.2, 14, 10), m.steel, 0, 7); add(one, cyl(2.4, 1.6, 10, 14), s < 0 ? red : m.black, 0, 18); add(one, cyl(2.8, 2.6, 62, 14), s < 0 ? red : m.black, 0, 54); one.position.x = s * 3.4; one.rotation.z = -s * 0.05; pr.add(one); }
+    pr.rotation.set(0.5, 0, -0.55); me.add(pr); this.tools.set('meter', me);
+    const so = new THREE.Group(), ir = new THREE.Group(), hot = new THREE.MeshStandardMaterial({ color: 0x9a7a62, metalness: 0.9, roughness: 0.3, emissive: 0x5a1a04, emissiveIntensity: 0.8 });
+    add(ir, cyl(1.5, 0.3, 8, 14), hot, 0, 4); add(ir, cyl(2.2, 2.2, 26, 16), m.steel, 0, 21); add(ir, cyl(5, 5, 3, 20), m.black, 0, 35); add(ir, cyl(3.8, 3.4, 60, 16), m.teal, 0, 66); add(ir, cyl(4.2, 4.2, 6, 16), m.black, 0, 97);
+    ir.rotation.set(0.5, 0, -0.55); so.add(ir); this.tools.set('iron', so);
     const glove = gloveMaterial(), cloth = sleeveMaterial();
     const make = (pose: 'grip' | 'point') => { const g = new THREE.Group(), h = handGeometry(pose); add(g, h.hand, glove, 0, 0); add(g, h.sleeve, cloth, 0, 0); this.group.add(g); return g; };
     this.hand = { grip: make('grip'), point: make('point') };
@@ -70,7 +79,7 @@ export class ToolRack {
     this.hand.point.visible = on && id === 'hand'; this.hand.grip.visible = on && id !== 'hand';
     // The leaning tools are held further along their shaft.
     const p = this.hand.grip.position;
-    if (id === 'spudger' || id === 'brush') p.set(20, -20, 32); else if (id === 'tweezers') p.set(34, -14, 38); else if (id === 'heat') p.set(6, 6, 0); else p.set(0, 0, 0);
+    if (id === 'spudger' || id === 'brush' || id === 'meter' || id === 'iron') p.set(20, -20, 32); else if (id === 'tweezers') p.set(34, -14, 38); else if (id === 'heat') p.set(6, 6, 0); else p.set(0, 0, 0);
   }
   pose(turns: number, grip: number, lever: number) {
     this.spin.rotation.y = this.drill.rotation.y = -turns * Math.PI * 2;

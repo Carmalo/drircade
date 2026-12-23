@@ -41,6 +41,8 @@ export const MISTAKES = {
   board: 'Drove a long screw into the main board',
   glass: 'Cracked the screen',
   wet: 'Cleaned the board with the battery live',
+  shock: 'Touched a charged capacitor',
+  pad: 'Burnt a solder pad',
 } as const;
 export type Mistake = keyof typeof MISTAKES;
 

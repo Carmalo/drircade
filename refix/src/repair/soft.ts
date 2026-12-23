@@ -51,17 +51,17 @@ export interface Todo { id: SoftFault | 'restore'; /** What a bench test says. *
 /** Everything still wrong with the software, worst first. */
 export function todo(f: Soft): Todo[] {
   const out: Todo[] = [], add = (id: Todo['id'], sign: string, fix: string) => out.push({ id, sign, fix });
-  if (f.loop) add('bootloop', 'Stuck on the logo, restarts over and over', 'Phone link on the computer: back it up, reinstall the system, then restore the backup.');
-  if (f.locked) add('locked', 'Asks for a passcode', 'Phone link on the computer: check the receipt, then remove the lock.');
-  if (f.wiped && f.backup) add('restore', 'Empty. Their things are still in your backup', 'Phone link on the computer: restore the backup.');
-  if (f.bugs) add('virus', 'Pop-ups everywhere', 'Scan it with Phone link on the computer, or use the phone and install Shield.');
-  if (free(f) < 3) add('full', `${Math.round((used(f) / f.cap) * 100)}% full, very slow`, 'Clean the disk with Phone link, or use the phone and empty the cache and downloads.');
+  if (f.loop) add('bootloop', 'Stuck on the logo, restarts over and over', 'Device link on the computer: back it up, reinstall the system, then restore the backup.');
+  if (f.locked) add('locked', 'Asks for a passcode', 'Device link on the computer: check the receipt, then remove the lock.');
+  if (f.wiped && f.backup) add('restore', 'Empty. Their things are still in your backup', 'Device link on the computer: restore the backup.');
+  if (f.bugs) add('virus', 'Pop-ups everywhere', 'Scan it with Device link on the computer, or use the phone and install Shield.');
+  if (free(f) < 3) add('full', `${Math.round((used(f) / f.cap) * 100)}% full, very slow`, 'Clean the disk with Device link, or use the phone and empty the cache and downloads.');
   if (f.apps.some(a => a.hog)) add('drain', 'Something eats the battery in the background', 'Use the phone: open Apps and look at what uses the battery.');
-  if (f.old) add('outdated', `System ${f.ver} is too old, apps won't open`, 'Update the system, on the phone or with Phone link. It needs 5 GB free.');
+  if (f.old) add('outdated', `System ${f.ver} is too old, apps won't open`, 'Update the system, on the phone or with Device link. It needs 5 GB free.');
   if (f.silent) add('silent', 'Silent mode is on', 'Use the phone: turn silent mode off in Settings.');
   if (f.air) add('airplane', 'No signal, airplane mode is on', 'Use the phone: turn airplane mode off in Settings.');
   if (f.dim) add('dim', 'So dark you can barely see it', 'Use the phone: turn the brightness up in Settings.');
-  if (f.wantJail && !f.jail) add('jailbreak', 'Fine. They want it jailbroken', 'Phone link on the computer: back it up, then jailbreak it.');
+  if (f.wantJail && !f.jail) add('jailbreak', 'Fine. They want it jailbroken', 'Device link on the computer: back it up, then jailbreak it.');
   return out;
 }
 

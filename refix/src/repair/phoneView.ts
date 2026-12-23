@@ -8,7 +8,7 @@ import { canvasTexture, grain, pcb } from '../world/textures.ts';
 
 const FONT = '"Geist Mono", ui-monospace, monospace';
 
-function roundRect(w: number, l: number, r: number, cx = 0, cy = 0) {
+export function roundRect(w: number, l: number, r: number, cx = 0, cy = 0) {
   const s = new THREE.Shape(), x = cx - w / 2, y = cy - l / 2;
   s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
   s.lineTo(x + w, y + l - r); s.absarc(x + w - r, y + l - r, r, 0, Math.PI / 2, false);
@@ -17,14 +17,14 @@ function roundRect(w: number, l: number, r: number, cx = 0, cy = 0) {
   return s;
 }
 /** Extrudes a shape drawn in (x, z) so it lies flat, bottom at y = 0. UVs span the footprint. */
-function slab(shape: THREE.Shape, h: number, w: number, l: number, bevel = 0) {
+export function slab(shape: THREE.Shape, h: number, w: number, l: number, bevel = 0) {
   const g = new THREE.ExtrudeGeometry(shape, { depth: h - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 12 });
   g.rotateX(Math.PI / 2).translate(0, h - bevel, 0);
   const p = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, 0.5 - p.getZ(i) / l);
   return g;
 }
-const hole = (s: THREE.Shape, x: number, z: number, r: number) => { const h = new THREE.Path(); h.absarc(x, z, r, 0, Math.PI * 2, true); s.holes.push(h); };
+export const hole = (s: THREE.Shape, x: number, z: number, r: number) => { const h = new THREE.Path(); h.absarc(x, z, r, 0, Math.PI * 2, true); s.holes.push(h); };
 
 export class Ribbon {
   readonly mesh: THREE.Mesh;
