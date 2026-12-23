@@ -172,7 +172,36 @@ const CHESS = (() => {
   return { START, fromFEN, legal, make, status, san, inCheck, key, search, NAME, X, Y, isW };
 })();
 
-/* ===== 64 Chess: vs computer (3 levels) or 2 players on one device ===== */
+/* ---------- the line between two online players ----------
+   A Supabase Realtime broadcast room named after the code, spoken to directly. Nothing is stored.
+   The address and public key are read from lb.js, so they stay written down in one place. */
+async function chessLine(code, hear, state) {
+  const src = await (await fetch('lb.js')).text(), url = src.match(/https:\/\/[a-z0-9]+\.supabase\.co/)?.[0], key = src.match(/sb_publishable_[\w-]+/)?.[0];
+  if (!url || !key) throw new Error('no address');
+  const topic = 'realtime:drircade-chess-' + code;
+  let ws, ref = 0, up = false, shut = false, beat = 0, waiting = 0, tries = 0;
+  const push = (event, payload, at = topic) => { if (ws.readyState === 1) ws.send(JSON.stringify({ topic: at, event, payload, ref: String(++ref), join_ref: '1' })); };
+  const dial = first => {
+    ws = new WebSocket(`${url.replace('https', 'wss')}/realtime/v1/websocket?apikey=${key}&vsn=1.0.0`);
+    ws.onopen = () => {
+      push('phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [], private: false } });
+      clearInterval(beat); waiting = 0;
+      beat = setInterval(() => { if (waiting++ > 1) return ws.close(); push('heartbeat', {}, 'phoenix'); }, 20000);
+    };
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.topic === 'phoenix') waiting = 0;
+      if (m.event === 'broadcast' && m.payload?.event === 'm') hear(m.payload.payload);
+      else if (m.event === 'phx_reply' && m.topic === topic && !up) { if (m.payload?.status !== 'ok') return ws.close(); up = true; tries = 0; first?.(); first = null; state(true); }
+    };
+    ws.onclose = () => { const was = up; up = false; clearInterval(beat); if (shut) return; if (was) state(false); setTimeout(() => { if (!shut) dial(first); }, Math.min(8000, 500 * 2 ** tries++)); };
+  };
+  const line = { send: m => { if (up) push('broadcast', { type: 'broadcast', event: 'm', payload: m }); }, close: () => { shut = true; setTimeout(() => { clearInterval(beat); ws.close(); }, 150); } };
+  await new Promise((ok, no) => { const t = setTimeout(() => { line.close(); no(new Error('slow')); }, 9000); dial(() => { clearTimeout(t); ok(); }); });
+  return line;
+}
+
+/* ===== 64 Chess: vs computer (3 levels), online with a room code, or 2 players on one device ===== */
 (() => {
   const C = CHESS;
   const pt = () => DC.lang === 'pt', L = (en, p) => pt() ? p : en;
@@ -221,6 +250,12 @@ const CHESS = (() => {
 .chx-menu .lvl b{font-size:28px}
 .chx-menu .on{background:#FFD34D;color:#1A1030}.chx-menu .on small{color:#3A2B5C}
 .chx-menu .go{background:#5EE07A;color:#1A1030;font-size:19px;padding:14px}
+.chx-menu input{flex:1;min-width:0;font:inherit;font-weight:700;font-size:20px;letter-spacing:.2em;text-transform:uppercase;text-align:center;border:2px solid #4A3F86;background:#140E28;color:#F4EEFF;border-radius:12px;padding:8px}
+.chx-menu .code{font-size:52px;line-height:1.1;letter-spacing:.2em;margin-right:-.2em;color:#FFD34D;font-weight:700}
+.chx-menu .err{color:#FF8A8A;min-height:20px}
+.chx-ask{display:flex;gap:8px;margin-top:10px}
+.chx-ask button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:9px 12px;cursor:pointer;color:#1A1030;background:#5EE07A;box-shadow:0 3px 0 #0D0820;flex:1}
+.chx-btns button.warn{background:#FF4F6E;color:#1A1030}
 .chx-promo{position:absolute;inset:0;z-index:5;background:rgba(13,8,32,.72);display:grid;place-items:center}
 .chx-promo div{display:flex;gap:8px;background:#1F1640;padding:12px;border-radius:16px;box-shadow:0 0 0 3px #FFD34D}
 .chx-promo button{width:64px;height:64px;border-radius:12px;border:0;background:#EDE3FF;cursor:pointer;display:grid;place-items:center}
@@ -230,44 +265,58 @@ const CHESS = (() => {
 @media (max-width:760px){.chx{gap:10px;align-content:flex-start}.chx-board{width:min(100%,calc(100vh - 330px))}.chx-pc{font-size:min(10.5vw,calc((100vh - 330px) / 8 * .78))}.chx-side{width:100%}.chx-moves{display:none}}`;
 
   DC.register({
-    id: 'chess', cat: 'puzzle', isNew: true, name: 'Chess', emoji: '♟️', color: '#8B6FD6', tag: 'Classic chess vs the computer or a friend',
-    how: 'Tap a piece, then tap where it should go. Beat the computer to score: Easy 100, Medium 300, Hard 1000 (plus a bonus for winning fast). Or play a friend on the same device.',
+    id: 'chess', cat: 'puzzle', isNew: true, name: 'Chess', emoji: '♟️', color: '#8B6FD6', tag: 'Classic chess vs the computer, or online with a friend',
+    how: 'Tap a piece, then where it goes. Beat the computer for points, or play a friend online with a code.',
     create(api) {
       if (!document.getElementById('chx-css')) { const s = document.createElement('style'); s.id = 'chx-css'; s.textContent = css; document.head.appendChild(s); }
       const S = DC.store, pref = Object.assign({ mode: 'cpu', lvl: 'medium', col: 'w' }, S.get('chess_pref', {}));
       const root = document.createElement('div'); root.className = 'chx'; api.stage.appendChild(root);
       let st, hist, keys, moves, sel = -1, legalNow = [], flip = false, me = 'w', mode = 'cpu', lvl = 'medium', over = false, thinking = false, last = null, hint = null, promoAsk = null, caps = { w: [], b: [] }, started = false;
-      const name = c => mode === 'cpu' ? (c === me ? (window.DRLB ? DRLB.name : L('You', 'Tu')) : `${LEVELS[lvl].e} CPU ${LEVELS[lvl].n()}`) : (c === 'w' ? L('White', 'Brancas') : L('Black', 'Pretas'));
+      let net = null, end = null, view = '', err = '', sure = false, tryN = 0;
+      const mine = () => window.DRLB ? DRLB.name : L('You', 'Tu');
+      const name = c => mode === 'online' ? (c === me ? mine() : net.peer) : mode === 'cpu' ? (c === me ? (window.DRLB ? DRLB.name : L('You', 'Tu')) : `${LEVELS[lvl].e} CPU ${LEVELS[lvl].n()}`) : (c === 'w' ? L('White', 'Brancas') : L('Black', 'Pretas'));
       const pc = (p, extra = '') => `<span class="chx-pc ${C.isW(p) ? 'w' : 'b'}${extra}">${GLYPH[p.toLowerCase()]}︎</span>`;
 
       /* ---------- menu ---------- */
       function menu() {
+        if (view) {
+          root.innerHTML = view === 'wait' ? `<div class="chx-menu"><h2>${L('Room open', 'Sala aberta')}</h2><p>${L('Your friend opens Chess, picks Online and types', 'O teu amigo abre o Xadrez, escolhe Online e escreve')}</p><div class="code">${net.code}</div>
+            <p><span class="chx-think">${L('Waiting for a player…', 'À espera de um jogador…')}</span></p><button class="go" data-n="link">🔗 ${L('Copy invite link', 'Copiar link de convite')}</button><button data-n="cancel">${L('Cancel', 'Cancelar')}</button></div>`
+            : `<div class="chx-menu"><h2>♟️ ${L('Chess', 'Xadrez')}</h2><p><span class="chx-think">${view === 'open' ? L('Opening room…', 'A abrir a sala…') : L('Joining…', 'A entrar…')}</span></p><button data-n="cancel">${L('Cancel', 'Cancelar')}</button></div>`;
+          return api.info('');
+        }
+        const colours = `<div class="row">${[['w', '⚪ ' + L('White', 'Brancas')], ['b', '⚫ ' + L('Black', 'Pretas')], ['r', '🎲 ' + L('Random', 'Aleatório')]].map(([k, n]) => `<button data-c="${k}" class="${pref.col === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
         root.innerHTML = `<div class="chx-menu"><h2>♟️ ${L('Chess', 'Xadrez')}</h2><p>${L('Pick how you want to play', 'Escolhe como queres jogar')}</p>
-          <div class="row"><button data-m="cpu" class="${pref.mode === 'cpu' ? 'on' : ''}">🤖 ${L('vs Computer', 'vs Computador')}</button><button data-m="pvp" class="${pref.mode === 'pvp' ? 'on' : ''}">👥 ${L('2 players', '2 jogadores')}</button></div>
+          <div class="row"><button data-m="cpu" class="${pref.mode === 'cpu' ? 'on' : ''}">🤖 ${L('Computer', 'Computador')}</button><button data-m="online" class="${pref.mode === 'online' ? 'on' : ''}">🌐 Online</button><button data-m="pvp" class="${pref.mode === 'pvp' ? 'on' : ''}">👥 ${L('2 players', '2 jogadores')}</button></div>
           ${pref.mode === 'cpu' ? `<div class="row">${Object.entries(LEVELS).map(([k, v]) => `<button class="lvl ${pref.lvl === k ? 'on' : ''}" data-l="${k}"><b>${v.e}</b>${v.n()}<small>${v.pts} pts</small></button>`).join('')}</div>
-          <div class="row">${[['w', '⚪ ' + L('White', 'Brancas')], ['b', '⚫ ' + L('Black', 'Pretas')], ['r', '🎲 ' + L('Random', 'Aleatório')]].map(([k, n]) => `<button data-c="${k}" class="${pref.col === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : `<p>${L('Pass the device after each move. No score in 2-player games.', 'Passa o dispositivo depois de cada jogada. Sem pontos em jogos a 2.')}</p>`}
-          <button class="go" data-go>▶ ${L('Start', 'Começar')}</button></div>`;
+          ${colours}` : pref.mode === 'online' ? `${colours}<button class="go" data-n="host">🌐 ${L('Create room', 'Criar sala')}</button><div class="row"><input maxlength="4" placeholder="${L('CODE', 'CÓDIGO')}" aria-label="${L('Room code', 'Código da sala')}" autocomplete="off"><button data-n="join" style="flex:none;padding:10px 22px">${L('Join', 'Entrar')}</button></div><p class="err">${err}</p>` : `<p>${L('Pass the device after each move. No score in 2-player games.', 'Passa o dispositivo depois de cada jogada. Sem pontos em jogos a 2.')}</p>`}
+          ${pref.mode === 'online' ? '' : `<button class="go" data-go>▶ ${L('Start', 'Começar')}</button>`}</div>`;
         api.info('');
       }
 
       /* ---------- game ---------- */
       function start() {
-        mode = pref.mode; lvl = pref.lvl; me = mode === 'cpu' ? (pref.col === 'r' ? DC.pick(['w', 'b']) : pref.col) : 'w';
-        flip = mode === 'cpu' && me === 'b';
+        mode = pref.mode; lvl = pref.lvl; me = mode === 'online' ? (net.hw === net.host ? 'w' : 'b') : mode === 'cpu' ? (pref.col === 'r' ? DC.pick(['w', 'b']) : pref.col) : 'w';
+        flip = mode !== 'pvp' && me === 'b'; end = null; sure = false; thinking = false; promoAsk = null; legalNow = [];
         st = C.fromFEN(C.START); hist = []; keys = [C.key(st)]; moves = []; sel = -1; over = false; last = null; hint = null; caps = { w: [], b: [] }; started = true;
-        api.info(mode === 'cpu' ? `${LEVELS[lvl].e} <b>${LEVELS[lvl].n()}</b> · ${LEVELS[lvl].pts} pts` : `👥 ${L('2 players', '2 jogadores')}`);
+        api.info(mode === 'online' ? `🌐 ${L('Room', 'Sala')} <b>${net.code}</b>` : mode === 'cpu' ? `${LEVELS[lvl].e} <b>${LEVELS[lvl].n()}</b> · ${LEVELS[lvl].pts} pts` : `👥 ${L('2 players', '2 jogadores')}`);
         api.score(0); draw(); DC.sfx.level();
         if (mode === 'cpu' && st.t !== me) cpu();
       }
       function statusText() {
         const s = C.status(st, keys);
+        if (end && !s.over) {
+          const won = end.result === me, p = esc(net.peer);
+          return [{ resign: won ? L(`${p} resigned. You win!`, `${p} desistiu. Ganhaste!`) : L('You resigned', 'Desististe'), agreed: L('Draw agreed', 'Empate por acordo'), left: end.result ? L(`${p} left. You win!`, `${p} saiu. Ganhaste!`) : L(`${p} left`, `${p} saiu`), gone: won ? L(`${p} lost connection. You win`, `${p} ficou sem ligação. Ganhaste`) : L('You were gone too long. You lose', 'Estiveste fora demasiado tempo. Perdeste') }[end.why], won ? 'good' : end.result && end.result !== 'draw' ? 'warn' : ''];
+        }
         if (s.over) {
           const why = { mate: L('Checkmate!', 'Xeque-mate!'), stalemate: L('Stalemate. Draw', 'Rei afogado. Empate'), material: L('Draw. Not enough pieces', 'Empate. Peças insuficientes'), fifty: L('Draw. 50 moves rule', 'Empate. Regra dos 50 lances'), repetition: L('Draw. Same position 3 times', 'Empate. Mesma posição 3 vezes') }[s.why];
-          return [why, s.result === 'draw' ? '' : (mode === 'cpu' ? (s.result === me ? 'good' : 'warn') : 'good')];
+          return [why, s.result === 'draw' ? '' : (mode !== 'pvp' ? (s.result === me ? 'good' : 'warn') : 'good')];
         }
         if (thinking) return [`<span class="chx-think">🤔 ${L('Thinking…', 'A pensar…')}</span>`, ''];
-        if (s.check) return [L('Check!', 'Xeque!'), 'warn'];
-        return [mode === 'cpu' ? (st.t === me ? L('Your move', 'A tua vez') : '') : (st.t === 'w' ? L('White to move', 'Jogam as brancas') : L('Black to move', 'Jogam as pretas')), ''];
+        if (s.check) return [mode === 'online' && st.t !== me ? L('Check!', 'Xeque!') : L('Check!', 'Xeque!') + (mode === 'online' ? ' ' + L('Your move', 'A tua vez') : ''), 'warn'];
+        if (mode === 'online' && st.t !== me) return [L(`${esc(net.peer)}'s move`, `Joga ${esc(net.peer)}`), ''];
+        return [mode !== 'pvp' ? (st.t === me ? L('Your move', 'A tua vez') : '') : (st.t === 'w' ? L('White to move', 'Jogam as brancas') : L('Black to move', 'Jogam as pretas')), ''];
       }
       function draw() {
         const s = C.status(st, keys), chkSq = (!s.over && s.check) || s.why === 'mate' ? st.b.indexOf(st.t === 'w' ? 'K' : 'k') : -1;
@@ -285,27 +334,122 @@ const CHESS = (() => {
         if (last) last.anim = false;
         const [txt, cls] = statusText();
         const top = flip ? 'w' : 'b', bot = flip ? 'b' : 'w';
-        const who = c => `<div class="chx-card chx-who${st.t === c && !s.over ? ' turn' : ''}"><span class="av">${c === 'w' ? '⚪' : '⚫'}</span><div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name(c))}</div><div class="chx-cap">${caps[c].map(p => GLYPH[p.toLowerCase()] + '︎').join('')}</div></div></div>`;
+        const who = c => `<div class="chx-card chx-who${st.t === c && !s.over && !end ? ' turn' : ''}"><span class="av">${c === 'w' ? '⚪' : '⚫'}</span><div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name(c))}</div><div class="chx-cap">${caps[c].map(p => GLYPH[p.toLowerCase()] + '︎').join('')}</div></div></div>`;
         const rows = []; for (let k = 0; k < moves.length; k += 2) rows.push(`<span>${k / 2 + 1}.</span><span>${moves[k]}</span><span>${moves[k + 1] || ''}</span>`);
         const canUndo = !thinking && hist.length >= (mode === 'cpu' ? (st.t === me ? 2 : 1) : 1) && !over;
         root.innerHTML = `<div class="chx-board">${sq}${promoAsk ? `<div class="chx-promo"><div>${'qrbn'.split('').map(q => `<button data-promo="${q}">${pc(st.t === 'w' ? q.toUpperCase() : q)}</button>`).join('')}</div></div>` : ''}</div>
           <div class="chx-side">${who(top)}
-            <div class="chx-card"><div class="chx-st ${cls}">${txt}</div>${moves.length ? `<div class="chx-moves" style="margin-top:8px">${rows.join('')}</div>` : ''}</div>
+            <div class="chx-card"><div class="chx-st ${cls}">${txt}</div>${moves.length ? `<div class="chx-moves" style="margin-top:8px">${rows.join('')}</div>` : ''}${mode === 'online' ? asks() : ''}</div>
             ${who(bot)}
-            <div class="chx-btns"><button data-b="undo" ${canUndo ? '' : 'disabled'}>↶ ${L('Undo', 'Desfazer')}</button>${mode === 'cpu' ? `<button data-b="hint" ${!over && !thinking && st.t === me ? '' : 'disabled'}>💡 ${L('Hint', 'Dica')}</button>` : ''}<button data-b="flip">🔄</button><button data-b="${over ? 'new' : 'resign'}">${over ? '▶ ' + L('New', 'Novo') : '🏳️ ' + L('Resign', 'Desistir')}</button></div></div>`;
+            ${mode === 'online' ? onlineBtns() : `<div class="chx-btns"><button data-b="undo" ${canUndo ? '' : 'disabled'}>↶ ${L('Undo', 'Desfazer')}</button>${mode === 'cpu' ? `<button data-b="hint" ${!over && !thinking && st.t === me ? '' : 'disabled'}>💡 ${L('Hint', 'Dica')}</button>` : ''}<button data-b="flip">🔄</button><button data-b="${over ? 'new' : 'resign'}">${over ? '▶ ' + L('New', 'Novo') : '🏳️ ' + L('Resign', 'Desistir')}</button></div>`}</div>`;
         const mvList = root.querySelector('.chx-moves'); if (mvList) mvList.scrollTop = mvList.scrollHeight;
       }
       const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      /* ---------- online ----------
+         Both sides keep sending their whole game, moves included, and take whatever the other has that they don't.
+         A lost message or a dropped line mends itself with the next one. The host starts games and picks colours. */
+      const uci = m => C.NAME(m.f) + C.NAME(m.t) + (m.promo ? m.promo.toLowerCase() : '');
+      const say = (t = 'st') => net?.line?.send({ t, id: net.id, host: net.host, n: mine(), g: net.g, hw: net.hw, gst: net.gst, m: net.list, rs: net.rs, dr: net.dr, cl: net.cl, re: net.re });
+      const live = () => mode === 'online' && started && !end && !over;
+      const offered = () => net.pdr >= 0 && net.pdr !== net.dr && net.list.length <= net.pdr + 1;
+      function deal(g, hw) { Object.assign(net, { g, hw, list: [], rs: false, dr: -1, pdr: -1, cl: false, re: false, pre: false, gone: false, fresh: true }); view = ''; start(); }
+      function stopWith(e) { if (end || over) return; end = e; over = true; promoAsk = null; sel = -1; legalNow = []; cheer(e.result); draw(); }
+      const cheer = r => { if (r === me) { DC.sfx.win(); META.confetti(160); } else if (r && r !== 'draw') DC.sfx.lose(); };
+      function hear(m) {
+        if (!net || !m || m.id === net.id || m.host === net.host) return;
+        if (net.host) {
+          if (net.gst && m.id !== net.gst && !net.gone) { if (m.t === 'hi') net.line.send({ t: 'full', to: m.id, host: true }); return; }
+          if (m.t === 'hi') { net.heard = Date.now(); net.peer = tidy(m.n); const back = net.gst === m.id && !net.gone; net.gst = m.id; if (!back) deal(net.g + 1, net.g ? !net.hw : pref.col === 'r' ? Math.random() < .5 : pref.col === 'w'); return say(); }
+        } else {
+          if (m.t === 'full') { if (m.to === net.id) fail(L('That room already has two players', 'Essa sala já tem dois jogadores')); return; }
+          if (m.t === 'st' && m.gst !== net.id) return;
+        }
+        if (m.t === 'bye') { if (net.g !== m.g || !started) return; net.gone = true; if (live()) stopWith({ result: net.list.length > 1 ? me : '', why: 'left' }); else draw(); return; }
+        if (m.t !== 'st' || !Array.isArray(m.m)) return;
+        const quiet = Date.now() - net.heard > 12000; net.heard = Date.now(); net.peer = tidy(m.n); net.gone = false;
+        if (!net.host && m.g > net.g) deal(m.g, !!m.hw);
+        if (m.g !== net.g) return;
+        const was = JSON.stringify([net.pdr, net.pre]); net.pdr = Number.isInteger(m.dr) ? m.dr : -1; net.pre = !!m.re;
+        let news = false;
+        if (!over && m.m.length > net.list.length && net.list.every((x, i) => x === m.m[i])) for (const u of m.m.slice(net.list.length)) {
+          if (st.t === me && !net.fresh) break; // only the other player's moves, unless this is a catch-up after coming back
+          const mv = C.legal(st).find(x => uci(x) === u); if (!mv) break;
+          news = true; play(mv); if (over) break;
+        }
+        net.fresh = false;
+        if (live()) {
+          if (m.rs) stopWith({ result: me, why: 'resign' });
+          else if (m.cl) stopWith({ result: me === 'w' ? 'b' : 'w', why: 'gone' });
+          else if (net.dr >= 0 && net.dr === net.pdr) stopWith({ result: 'draw', why: 'agreed' });
+        }
+        if (net.host && net.re && net.pre) { deal(net.g + 1, !net.hw); return say(); }
+        if (m.m.length < net.list.length) say();
+        if (!news && (quiet || was !== JSON.stringify([net.pdr, net.pre]))) { if (offered() && live()) DC.sfx.ding(.9); draw(); }
+      }
+      const tidy = n => String(n || L('Player', 'Jogador')).slice(0, 20);
+      async function connect(code, host) {
+        const n = ++tryN; err = ''; view = host ? 'open' : 'join'; menu();
+        let id = ''; try { id = sessionStorage.getItem('chx_id') || ''; if (!id) sessionStorage.setItem('chx_id', id = Math.random().toString(36).slice(2, 12)); } catch { id = Math.random().toString(36).slice(2, 12); }
+        net = { code, host, id: id + (host ? 'h' : 'g'), g: 0, hw: true, gst: '', list: [], peer: '…', heard: Date.now(), up: true, line: null };
+        const mineNet = net;
+        let line; try { line = await chessLine(code, m => { if (net === mineNet) hear(m); }, up => { if (net !== mineNet) return; net.up = up; if (up) say(net.host || net.g ? 'st' : 'hi'); if (started) draw(); }); } catch { if (n === tryN) fail(L('Could not connect. Check your internet and try again', 'Sem ligação. Vê a internet e tenta outra vez')); return; }
+        if (n !== tryN || net !== mineNet) return line.close();
+        net.line = line; net.heard = Date.now();
+        if (host) { view = 'wait'; menu(); } else { address(code); say('hi'); }
+      }
+      /** The guest's address holds the room, so a refresh walks back into the game. */
+      const address = code => { if (/^#\/play\/chess/.test(location.hash)) history.replaceState(null, '', '#/play/chess' + (code ? '?room=' + code : '')); };
+      function hangUp() { tryN++; if (net) { address(''); say('bye'); net.line?.close(); } net = null; view = ''; }
+      function fail(why) { hangUp(); err = why; started = false; pref.mode = 'online'; menu(); }
+      const invite = () => `${location.origin}${location.pathname}#/play/chess?room=${net.code}`;
+      async function copyLink() { try { await navigator.clipboard.writeText(invite()); META.toast('🔗', L('Link copied', 'Link copiado'), L('Send it to your friend', 'Envia ao teu amigo')); } catch { prompt(L('Copy this link', 'Copia este link'), invite()); } }
+      const silent = () => net.up ? Date.now() - net.heard : 0;
+      function asks() {
+        if (over) return net.pre && !net.re && !net.gone ? `<div class="chx-st" style="font-size:14px;margin-top:8px">${L(`${esc(net.peer)} wants a rematch`, `${esc(net.peer)} quer a desforra`)}</div>` : '';
+        const line = t => `<div class="chx-st" style="font-size:14px;margin-top:8px">${t}</div>`;
+        if (!net.up) return line(L('You are offline. Reconnecting…', 'Estás sem ligação. A ligar…'));
+        if (silent() > 90000) return line(L(`${esc(net.peer)} has been gone a while`, `${esc(net.peer)} saiu há algum tempo`)) + `<div class="chx-ask"><button data-n="claim">${L('Claim the win', 'Ficar com a vitória')}</button></div>`;
+        if (silent() > 12000) return line(L(`${esc(net.peer)} is away or reconnecting…`, `${esc(net.peer)} está ausente ou a ligar…`));
+        if (offered()) return line(L(`${esc(net.peer)} offers a draw`, `${esc(net.peer)} propõe empate`)) + `<div class="chx-ask"><button data-n="draw">${L('Accept', 'Aceitar')}</button></div>`;
+        if (net.dr >= 0 && net.list.length <= net.dr + 1) return line(L('Draw offered', 'Empate proposto'));
+        return '';
+      }
+      const onlineBtns = () => over
+        ? `<div class="chx-btns"><button data-n="again" ${net.gone || net.re ? 'disabled' : ''}>▶ ${net.re && !net.gone ? L('Waiting…', 'À espera…') : L('Rematch', 'Desforra')}</button><button data-b="flip" aria-label="${L('Turn the board', 'Rodar o tabuleiro')}">🔄</button><button data-n="leave">${L('Leave', 'Sair')}</button></div>`
+        : `<div class="chx-btns"><button data-n="draw" ${net.list.length < 2 || (net.dr >= 0 && net.list.length <= net.dr + 1) ? 'disabled' : ''}>½ ${L('Draw', 'Empate')}</button><button data-b="flip" aria-label="${L('Turn the board', 'Rodar o tabuleiro')}">🔄</button><button data-n="resign" class="${sure ? 'warn' : ''}">🏳️ ${sure ? L('Sure?', 'De certeza?') : L('Resign', 'Desistir')}</button></div>`;
+      function netClick(b) {
+        DC.sfx.ui();
+        if (b === 'host') return connect(Array.from({ length: 4 }, () => DC.pick([...'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'])).join(''), true);
+        if (b === 'join') { const code = root.querySelector('input').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 4) { err = L('Room codes have 4 letters or numbers', 'Os códigos têm 4 letras ou números'); return menu(); } return connect(code, false); }
+        if (b === 'link') return copyLink();
+        if (b === 'cancel' || b === 'leave') { hangUp(); started = false; err = ''; return menu(); }
+        if (b === 'draw' && live()) { net.dr = offered() ? net.pdr : net.list.length; say(); if (net.dr === net.pdr) return stopWith({ result: 'draw', why: 'agreed' }); return draw(); }
+        if (b === 'resign' && live()) { if (!sure) { sure = true; draw(); return api.after(3000, () => { if (sure) { sure = false; if (live()) draw(); } }); } net.rs = true; say(); return stopWith({ result: me === 'w' ? 'b' : 'w', why: 'resign' }); }
+        if (b === 'claim' && live() && silent() > 90000) { net.cl = true; say(); return stopWith({ result: me, why: 'gone' }); }
+        if (b === 'again' && over) { net.re = true; if (net.host && net.pre) deal(net.g + 1, !net.hw); else draw(); say(); }
+      }
+      let lull = 0;
+      api.every(3000, () => {
+        if (!net?.line) return;
+        if (!net.host && !net.g) { if (Date.now() - net.heard > 7000) return fail(L('No room with that code. Check it with your friend', 'Não há sala com esse código. Confirma com o teu amigo')); return say('hi'); }
+        if (!started) return;
+        say(); const q = live() ? (silent() > 90000 ? 2 : silent() > 12000 ? 1 : 0) : 0; if (q !== lull) { lull = q; draw(); }
+      });
+      api.on(window, 'pagehide', () => { if (net && !started) hangUp(); });
+      const stop = api.stop; api.stop = () => { hangUp(); stop(); };
+      api.on(root, 'keydown', e => { if (e.target.tagName === 'INPUT') { e.stopPropagation(); if (e.key === 'Enter') root.querySelector('[data-n=join]').click(); } });
 
       function play(m) {
         const notation = C.san(st, m);
         hist.push({ st, last, caps: { w: caps.w.slice(), b: caps.b.slice() } });
         if (m.c) caps[st.t].push(m.c);
-        st = C.make(st, m); keys.push(C.key(st)); moves.push(notation);
+        st = C.make(st, m); keys.push(C.key(st)); moves.push(notation); if (mode === 'online') { net.list.push(uci(m)); sure = false; }
         last = { f: m.f, t: m.t, anim: true }; sel = -1; legalNow = []; hint = null;
         const s = C.status(st, keys);
-        if (s.over) DC.sfx.win(); else if (s.check) { DC.sfx.ding(1.1); api.shake(3); } else if (m.c) { DC.sfx.thud(1.1); DC.sfx.pop(.9); } else DC.sfx.click(m.castle ? .9 : 1.1);
+        if (s.over) { if (mode === 'online') { over = true; cheer(s.result); } else DC.sfx.win(); } else if (s.check) { DC.sfx.ding(1.1); api.shake(3); } else if (m.c) { DC.sfx.thud(1.1); DC.sfx.pop(.9); } else DC.sfx.click(m.castle ? .9 : 1.1);
         draw();
+        if (mode === 'online') return st.t !== me ? say() : undefined; // the side that just moved tells the other
         if (s.over) return finish(s);
         if (mode === 'cpu' && st.t !== me) cpu();
       }
@@ -336,13 +480,15 @@ const CHESS = (() => {
         const t = e.target.closest('button');
         if (!started) {
           if (!t) return;
-          if (t.dataset.m) { pref.mode = t.dataset.m; S.set('chess_pref', pref); DC.sfx.tick(1.2); return menu(); }
+          if (t.dataset.n) return netClick(t.dataset.n);
+          if (t.dataset.m) { err = ''; pref.mode = t.dataset.m; S.set('chess_pref', pref); DC.sfx.tick(1.2); return menu(); }
           if (t.dataset.l) { pref.lvl = t.dataset.l; S.set('chess_pref', pref); DC.sfx.tick(1.2); return menu(); }
           if (t.dataset.c) { pref.col = t.dataset.c; S.set('chess_pref', pref); DC.sfx.tick(1.2); return menu(); }
           if ('go' in t.dataset) return start();
           return;
         }
         if (t?.dataset.promo) { const m = promoAsk.find(x => x.promo.toLowerCase() === t.dataset.promo); promoAsk = null; return play(m); }
+        if (t?.dataset.n) return netClick(t.dataset.n);
         if (t?.dataset.b) {
           const b = t.dataset.b; DC.sfx.ui();
           if (b === 'flip') { flip = !flip; return draw(); }
@@ -353,7 +499,7 @@ const CHESS = (() => {
           return;
         }
         const sqEl = e.target.closest('.chx-sq'); if (!sqEl || over || thinking || promoAsk) return;
-        if (mode === 'cpu' && st.t !== me) return;
+        if (mode !== 'pvp' && st.t !== me) return;
         const i = +sqEl.dataset.i, p = st.b[i];
         const go = legalNow.filter(m => m.t === i);
         if (sel >= 0 && go.length) { if (go.length > 1) { promoAsk = go; return draw(); } return play(go[0]); }
@@ -362,6 +508,8 @@ const CHESS = (() => {
         draw();
       });
       menu();
+      const inv = new URLSearchParams(location.hash.split('?')[1] || '').get('room');
+      if (inv && /^[A-Z0-9]{4}$/i.test(inv)) { pref.mode = 'online'; connect(inv.toUpperCase(), false); }
     },
   });
 })();
