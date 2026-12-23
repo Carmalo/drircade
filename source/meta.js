@@ -213,10 +213,23 @@
     } catch {}
     return { v: 1, at: Date.now(), ls };
   }
-  let lastPushed = '';
+  // Abattoir: never let a save with fewer floors replace one with more
+  const AB = 'abattoir-v1';
+  const floors = v => { try { return Math.max(1, +JSON.parse(v).un || 1); } catch { return 0; } };
+  const samePlayer = ls => ['drlb_player', 'drlb_name'].some(k => { const v = localStorage.getItem(k); return !!v && !!ls[k] && v.toLowerCase() === ls[k].toLowerCase(); });
+  let lastPushed = '', compared = false;
   async function cloudPush(keepalive) {
     const c = cloudGet(); if (!c) return false;
-    const snap = snapshot(), sig = JSON.stringify(snap.ls); if (sig === lastPushed) return true;
+    if (JSON.stringify(snapshot().ls) === lastPushed) return true;
+    // a closing page has no time to compare first, so it only skips that if this page already did it once
+    if (!keepalive || !compared) {
+      try {
+        const [row] = await rpc('drc_save_get', { p_code: c.code }), v = row?.data?.ls?.[AB];
+        if (floors(v) > floors(localStorage.getItem(AB))) localStorage.setItem(AB, v);
+        compared = true;
+      } catch { return false; }
+    }
+    const snap = snapshot(), sig = JSON.stringify(snap.ls);
     try { await rpc('drc_save_put', { p_code: c.code, p_secret: c.secret, p_data: snap }, keepalive); lastPushed = sig; c.at = Date.now(); cloudSet(c); return true; }
     catch (e) { if (/bad code/.test(e.message)) cloudSet(null); return false; }
   }
@@ -229,10 +242,12 @@
     if (code.length !== 8 && !Object.values(RENAMED).includes(code)) throw new Error('Codes are 8 letters/numbers');
     const rows = await rpc('drc_save_get', { p_code: code }); if (!rows.length) throw new Error('No save with that code');
     const { data, secret } = rows[0];
-    try { for (const [k, v] of Object.entries(data.ls || {})) localStorage.setItem(k, v); } catch {}
+    const ls = data.ls || {}, mine = localStorage.getItem(AB), keep = floors(mine) > floors(ls[AB]) && samePlayer(ls);
+    try { for (const [k, v] of Object.entries(ls)) if (!(keep && k === AB)) localStorage.setItem(k, v); } catch {}
     cloudSet({ code, secret, at: Date.now() });
     return true;
   }
+  setTimeout(() => cloudPush(), 1500);
   setInterval(() => cloudPush(), 20000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) cloudPush(true); });
   addEventListener('pagehide', () => cloudPush(true));
