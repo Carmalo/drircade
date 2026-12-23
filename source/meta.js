@@ -199,7 +199,8 @@
   const ROBOT_M = navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|inspectiontool|preview/i.test(navigator.userAgent); // crawlers and automated test browsers never create players
   const rpc = async (fn, body, keepalive) => { if (ROBOT_M && fn !== 'drc_save_get') throw new Error('offline'); const r = await fetch(SB + fn, { method: 'POST', headers: SBH, body: JSON.stringify(body), keepalive }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || r.status); return r.json(); };
   const CK = 'drc_cloud';
-  const cloudGet = () => { try { const c = JSON.parse(localStorage.getItem(CK)) || null; if (c && c.code === 'EC6L6KA4') { c.code = 'DRISAVE'; localStorage.setItem(CK, JSON.stringify(c)); } return c; } catch { return null; } }; // drigo's save was renamed to DRISAVE
+  const RENAMED = { EC6L6KA4: 'DRISAVE', EQPWVRCK: 'KEBAB' }; // saves with a custom code: old code -> new one
+  const cloudGet = () => { try { const c = JSON.parse(localStorage.getItem(CK)) || null; if (c && RENAMED[c.code]) { c.code = RENAMED[c.code]; localStorage.setItem(CK, JSON.stringify(c)); } return c; } catch { return null; } };
   const cloudSet = v => { try { v ? localStorage.setItem(CK, JSON.stringify(v)) : localStorage.removeItem(CK); } catch {} };
   function snapshot() {
     const ls = {}; let size = 0;
@@ -225,7 +226,7 @@
   }
   async function cloudLoad(code) {
     code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code.length !== 8 && code !== 'DRISAVE') throw new Error('Codes are 8 letters/numbers');
+    if (code.length !== 8 && !Object.values(RENAMED).includes(code)) throw new Error('Codes are 8 letters/numbers');
     const rows = await rpc('drc_save_get', { p_code: code }); if (!rows.length) throw new Error('No save with that code');
     const { data, secret } = rows[0];
     try { for (const [k, v] of Object.entries(data.ls || {})) localStorage.setItem(k, v); } catch {}
