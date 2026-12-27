@@ -31,7 +31,7 @@ export class Post {
       this.glow = [target(w / 4, h / 4), target(w / 4, h / 4), target(w / 8, h / 8), target(w / 8, h / 8)];
     }
     this.bright = quad(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
-      vec3 b(vec2 o) { vec3 c = min(texture2D(t, vUv + o * px).rgb, 12.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return c * smoothstep(1.0, 1.01, l); }
+      vec3 b(vec2 o) { vec4 q = texture2D(t, vUv + o * px); vec3 c = min(q.rgb, 12.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return c * smoothstep(1.0, 1.01, l) * clamp(q.a, 0.0, 1.0); } // alpha marks what really gives off light
       void main() { gl_FragColor = vec4((b(vec2(-1.0)) + b(vec2(1.0, -1.0)) + b(vec2(-1.0, 1.0)) + b(vec2(1.0))) * 0.25, 1.0); }`, { t: { value: null }, px: { value: new THREE.Vector2(1 / w, 1 / h) } });
     this.blur = quad(`uniform sampler2D t; uniform vec2 d; varying vec2 vUv;
       void main() { gl_FragColor = texture2D(t, vUv) * 0.2270 + (texture2D(t, vUv + d * 1.3846) + texture2D(t, vUv - d * 1.3846)) * 0.3162 + (texture2D(t, vUv + d * 3.2308) + texture2D(t, vUv - d * 3.2308)) * 0.0703; }`, { t: { value: null }, d: { value: new THREE.Vector2() } });

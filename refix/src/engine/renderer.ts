@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { EASE, Pacer } from './pacer.ts';
 import { Post } from './post.ts';
 import type { Settings } from './settings.ts';
+import { glowMask, softShadows } from '../../../appfiles/gfx/fx.js';
+
+glowMask(THREE);
+softShadows(THREE.ShaderChunk, 0.12, 12);
 
 const PRESET = {
   low: { ratio: 0.75, cap: 1, shadow: 1024, effects: false, samples: 2 },
@@ -28,7 +32,7 @@ export class Renderer {
     this.gl = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
     this.gl.toneMappingExposure = 1.05;
-    this.gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.gl.shadowMap.type = THREE.PCFShadowMap;
     this.gl.shadowMap.autoUpdate = false;
     host.append(this.gl.domElement);
   }

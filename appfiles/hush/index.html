@@ -128,6 +128,7 @@ h2{font:400 clamp(34px,9vw,54px)/1 "IM Fell English SC",serif;margin:0 0 6px}
 <script type="module">
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {surface,surfaceAll,softShadows,heightFog,glowMask,Post} from '../gfx/fx.js';
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0], clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const TOUCH=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&&navigator.maxTouchPoints>0);
@@ -190,7 +191,8 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:!TOUCH,powerPreference:
 renderer.setPixelRatio(Math.min(devicePixelRatio,TOUCH?1.25:1.75));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=!TOUCH;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.type=THREE.PCFShadowMap;
+if(TOUCH)heightFog(THREE.ShaderChunk,{density:.05,falloff:1.4});else{softShadows(THREE.ShaderChunk,.25,12);glowMask(THREE)}
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x030303);
@@ -198,7 +200,8 @@ scene.fog=new THREE.FogExp2(0x040404,.085);
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,60);
 camera.rotation.order='YXZ';
 scene.add(camera);
-addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(post)post.setSize()});
+let post=null;
 scene.add(new THREE.HemisphereLight(0x5a6070,0x1a120c,.32));
 const torch=new THREE.SpotLight(0xffe9c4,34,24,.52,.6,1.5);
 torch.position.set(.12,-.08,0);camera.add(torch);
@@ -767,7 +770,15 @@ function frame(now){
   }
   if(G.msgT>0){G.msgT-=dt;if(G.msgT<=0)$('msg').style.opacity=0}
   if(G.mode==='play'){$('stamI').style.width=(P.stam*100)+'%';$('stam').style.opacity=P.stam<.99?1:0}
-  renderer.render(scene,camera);
+  if(post)post.render(Math.max(dt,.001));else renderer.render(scene,camera);
+}
+{ // worn plaster, wood and metal, then torch beam in the dust, corner shading and glow from real lights only
+  const own=new Set();if(MON&&MON.g)MON.g.traverse(o=>o.material&&own.add(o.material));camera.traverse(o=>o.material&&own.add(o.material));
+  for(const k of['wall0','wall1','ceil'])surface(THREE,mat[k],{size:2.2,tone:.42,grain:.16,bump:.09,rough:.3,cracks:.35});
+  surface(THREE,mat.floor,{size:1.6,tone:.34,grain:.2,bump:.22,rough:.6});
+  surfaceAll(THREE,scene,m=>own.has(m)||m.transparent?null:m.metalness>.4?{size:.6,tone:.3,grain:.14,bump:.1,rough:.6}:{size:.9,tone:.36,grain:.18,bump:.2,rough:.35});
+  if(!TOUCH)post=new Post(THREE,renderer,scene,camera,{ao:{radius:.55,power:1.7},bloom:.35,vignette:.3,blur:()=>G.mode==='play'?.35:0,rays:{light:torch,k:.0016,far:12},
+    fog:{density:.035,falloff:1.5,base:0,max:18,update(M){M.base.value=G.mode==='play'&&P.y>1.6?3:0;M.fogC.value.set(.012,.013,.016)}}});
 }
 requestAnimationFrame(frame);
 $('fade').style.opacity=0;

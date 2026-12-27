@@ -52,6 +52,7 @@ canvas{display:block;touch-action:none}
 <script type="module">
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {surfaceAll,softShadows,glowMask,gloss,roadUniforms,Mirror,Post} from '../gfx/fx.js';
 const $=id=>document.getElementById(id);
 
 // ================= save + data =================
@@ -94,13 +95,15 @@ function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t
 // ================= renderer + scene =================
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,SV.gfx?2:1));renderer.setSize(innerWidth,innerHeight);
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;softShadows(THREE.ShaderChunk,.25,10);glowMask(THREE);
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');if(!SV.gfx)renderer.xr.setFramebufferScaleFactor(.85);
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x020202);scene.fog=new THREE.FogExp2(0x020202,.072);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.04,80);camera.rotation.order='YXZ';camera.position.set(0,1.6,0);
 const rig=new THREE.Group();rig.add(camera);scene.add(rig);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(post)post.setSize()});
+// Full effects on a screen; headsets draw the scene directly so the frame rate stays safe
+let post=null,mirror=null;const floorU=roadUniforms();const usePost=()=>!!SV.gfx&&!inXR();
 const hemi=new THREE.HemisphereLight(0x4a5260,0x160a08,.35);scene.add(hemi);
 const tubeL=[0,1].map(()=>{const l=new THREE.PointLight(0xfff1d6,26,15,2);scene.add(l);return l});
 const redL=new THREE.PointLight(0xff1a0c,6,9,2);scene.add(redL);
@@ -109,7 +112,7 @@ const torch=new THREE.SpotLight(0xffeedd,48,26,.44,.6,1.6);torch.castShadow=!!SV
 const torchT=new THREE.Object3D();torchT.position.set(0,0,-1);torch.target=torchT;const torchHolder=new THREE.Group();torchHolder.add(torch,torchT);
 {const b=new THREE.Mesh(new THREE.CylinderGeometry(.018,.022,.14,10),new THREE.MeshStandardMaterial({color:0x1d1d1b,metalness:.6,roughness:.4}));b.rotation.x=Math.PI/2;b.position.z=.07;const l=new THREE.Mesh(new THREE.CircleGeometry(.019,12),new THREE.MeshBasicMaterial({toneMapped:false,color:0xfff6e0}));l.position.z=-.001;torchHolder.add(b,l)}
 function torchToCamera(){camera.add(torchHolder);torchHolder.position.set(-.2,-.16,-.1)}torchToCamera();
-function applyGfx(){torch.castShadow=!!SV.gfx;renderer.setPixelRatio(Math.min(devicePixelRatio||1,SV.gfx?2:1));if(!inXR())try{renderer.xr.setFramebufferScaleFactor(SV.gfx?1:.85)}catch(e){}}
+function applyGfx(){torch.castShadow=!!SV.gfx;renderer.setPixelRatio(Math.min(devicePixelRatio||1,SV.gfx?2:1));if(post){post.baseRatio=renderer.getPixelRatio();post.setSize()}if(!inXR())try{renderer.xr.setFramebufferScaleFactor(SV.gfx?1:.85)}catch(e){}}
 const _v=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3(),_m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_s=new THREE.Vector3(),_e=new THREE.Euler(),UP=new THREE.Vector3(0,1,0),_c=new THREE.Color();
 const head=new THREE.Vector3(),headQ=new THREE.Quaternion();
 let FAKEXR=false;const inXR=()=>renderer.xr.isPresenting||FAKEXR;
@@ -766,7 +769,7 @@ function syncPools(dt){let n=0;
  for(const q of G.drops){_m.compose(_v.set(q.x,q.y,q.z),_q.identity(),_s.setScalar(q.r));dropMesh.setMatrixAt(n++,_m)}dropMesh.count=n;dropMesh.instanceMatrix.needsUpdate=true;
  let gi=0,bi=0;for(const g of G.gibs){_q.setFromEuler(_e.set(g.rx,g.ry,g.rz));if(g.bone){_m.compose(_v.set(g.x,g.y,g.z),_q,_s.set(g.s,g.l,g.s));boneMesh.setMatrixAt(bi++,_m)}else{_m.compose(_v.set(g.x,g.y,g.z),_q,_s.set(g.s,g.s*.75,g.s*1.1));gibMesh.setMatrixAt(gi,_m);gibMesh.setColorAt(gi,g.col);gi++}}
  gibMesh.count=gi;boneMesh.count=bi;gibMesh.instanceMatrix.needsUpdate=true;if(gibMesh.instanceColor)gibMesh.instanceColor.needsUpdate=true;boneMesh.instanceMatrix.needsUpdate=true;
- n=0;for(const f of G.flames){const k=f.t/.45;_m.compose(_v.set(f.x,f.y,f.z),_q.identity(),_s.setScalar(.05+(1-k)*.22));flameMesh.setMatrixAt(n,_m);flameMesh.setColorAt(n,_c.setRGB(k,.35*k+.05,.05*k));n++}flameMesh.count=n;flameMesh.instanceMatrix.needsUpdate=true;flameMesh.instanceColor.needsUpdate=true;
+ n=0;for(const f of G.flames){const k=f.t/.45;_m.compose(_v.set(f.x,f.y,f.z),_q.identity(),_s.setScalar(.05+(1-k)*.22));flameMesh.setMatrixAt(n,_m);flameMesh.setColorAt(n,usePost()?_c.setRGB(k*7,2.2*k+.1,.25*k):_c.setRGB(k,.35*k+.05,.05*k));n++}flameMesh.count=n;flameMesh.instanceMatrix.needsUpdate=true;flameMesh.instanceColor.needsUpdate=true;
  n=0;for(const a of G.acid){_m.compose(_v.set(a.x,a.y,a.z),_q.identity(),_s.setScalar(.1));acidMesh.setMatrixAt(n++,_m)}acidMesh.count=n;acidMesh.instanceMatrix.needsUpdate=true;
  n=0;for(const r of G.rockets){_m.compose(_v.set(r.x,r.y,r.z),_q.identity(),_s.setScalar(.07));rocketMesh.setMatrixAt(n++,_m)}rocketMesh.count=n;rocketMesh.instanceMatrix.needsUpdate=true;
  n=0;for(const s of G.sparks){_m.compose(_v.set(s.x,s.y,s.z),_q.identity(),_s.setScalar(.012));sparkMesh.setMatrixAt(n++,_m)}sparkMesh.count=n;sparkMesh.instanceMatrix.needsUpdate=true;
@@ -800,7 +803,16 @@ function frame(){const dt=Math.min(.05,clock.getDelta());
  if(G){syncPools(dt);if(hurtT>0)hurtT-=dt;const low=G.p.hp/G.p.max<.3&&!G.done&&state==='play';vign.material.opacity=G.done&&G.p.hp<=0?.6:Math.max(hurtT/.4*.5,low?.12+.06*Math.sin(G.t*6):0)}
  if(banT>0){banT-=dt;ban.m.material.opacity=Math.min(1,banT*2)}
  hudT-=dt;if(hudT<=0){hudT=.15;hudTick()}
- renderer.render(scene,camera)}
+ if(usePost()){floorU.driOn.value=mirror&&post.level<3&&camera.position.y+rig.position.y>.1?1:0;if(floorU.driOn.value)mirror.render(renderer,scene,camera,noMirror());post.render(Math.max(dt,.001))}
+ else{floorU.driOn.value=0;renderer.render(scene,camera)}}
+const hud3=[menu.m,ban.m,bossP.m,lensP.m,vign,deskPivot];let floors=[];const noMirror=()=>[...floors,decals,...hud3];
+post=new Post(THREE,renderer,scene,camera,{ao:{radius:.7,power:1.6},bloom:.4,vignette:0,blur:()=>state==='play'?.3:0,rays:{light:torch,k:.0012,far:14},onSize:(w,h)=>mirror&&mirror.setSize(w/2,h/2),
+ fog:{density:.03,falloff:1.3,base:0,max:22,update(M){M.fogC.value.set(.016,.012,.012)}}});
+mirror=new Mirror(THREE,0,30);{const s=renderer.getDrawingBufferSize(new THREE.Vector2());mirror.setSize(s.x/2,s.y/2)}floorU.driMirror.value=mirror.rt.texture;floorU.driTM.value=mirror.matrix;
+// Rooms are rebuilt every floor, so new materials get their wear and tear as they appear
+const worn=new Set();let wornT=0;function wear(){surfaceAll(THREE,scene,m=>m.map===floorTex?{size:2.4,tone:.3,grain:.12,bump:.12,rough:.3}:m.map===wallTex?{size:2.2,tone:.3,grain:.1,bump:.1,rough:.4}:m.map===crateTex||m.map===pillarTex?{size:1.1,tone:.3,grain:.16,bump:.2,rough:.3,cracks:.4}:null);
+ floors=[];scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.map===floorTex){floors.push(o);if(!worn.has(o.material)){worn.add(o.material);gloss(THREE,o.material,floorU,1)}}})}
+setInterval(wear,700);wear();
 renderer.setAnimationLoop(frame);
 
 // ================= VR session =================

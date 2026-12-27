@@ -26,7 +26,7 @@ void main(){
   float s=max(dot(v,normalize(sun)),0.);
   c+=k*vec3(1.,.82,.58)*(pow(s,700.)*9.+pow(s,14.)*.16);
   if(k<.4){float st=step(.9975,h(floor(v.xz/(v.y+.3)*240.)));c+=st*(1.-k*2.5)*(1.-cl)*.6;}
-  gl_FragColor=vec4(c,1.);
+  gl_FragColor=vec4(c,0.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -169,7 +169,7 @@ export function buildStreet(m: Materials, w: TownMaterials, L: Lights): Place & 
     light(min) {
       const k = dayK(min), s = uni.sun.value, warm = 1 - Math.min(1, s.y * 2.2), night = 1 - Math.min(1, k * 1.7);
       L.reset(); setTime(min);
-      L.sun.position.copy(s).multiplyScalar(36); L.sun.target.position.set(0, 1, 0); L.sun.color.setRGB(1, 0.94 - warm * 0.3, 0.86 - warm * 0.52); L.sun.intensity = 3.4 * k * Math.min(1, s.y * 4);
+      L.sun.position.copy(s).multiplyScalar(36); L.sun.target.position.set(0, 1, 0); L.sun.color.setRGB(1, 0.86 - warm * 0.26, 0.68 - warm * 0.4); L.sun.intensity = 3.4 * k * Math.min(1, s.y * 4);
       L.hemi.color.setRGB(0.62 + warm * 0.2, 0.74, 0.9); L.hemi.groundColor.setHex(0x8a7f6c); L.hemi.intensity = 0.16 + 1.5 * k;
       L.key.position.set(lampPos[0][0], 3.45, lampPos[0][1]); L.key.target.position.set(lampPos[0][0], 0, lampPos[0][1] + 0.4);
       for (const q of [L.key, L.a, L.b]) q.color.setHex(0xffb768);

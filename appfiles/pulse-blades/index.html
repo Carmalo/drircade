@@ -84,10 +84,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { surface, surfaceAll, glowMask, gloss, roadUniforms, Mirror, Post } from '../gfx/fx.js';
 import { DIRVEC, DIFFS, MAPPER_VERSION, generate, hashStr } from './mapper.js';
 
 /* ---------------------------------------------------------------- songs */
@@ -139,16 +136,16 @@ const DESK_CAM = new THREE.Vector3(0, 1.5, 0.75);
 camera.position.copy(DESK_CAM); camera.lookAt(0, 1.25, -4);
 scene.add(camera);
 
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.42, 0.9);
-composer.addPass(bloom);
-composer.addPass(new OutputPass());
+glowMask(THREE);
+const phone = matchMedia('(pointer:coarse)').matches, floorU = roadUniforms(), mirror = phone ? null : new Mirror(THREE, 0, 140);
+// No motion blur here on purpose: you have to read the notes
+const post = new Post(THREE, renderer, scene, camera, { samples: 4, bloom: .5, vignette: .18, ao: phone ? null : { radius: .5, power: 1.4 }, onSize: (w, h) => mirror && mirror.setSize(w / 2, h / 2), fog: { density: .004, falloff: .5, max: 160, update(M) { M.fogC.value.set(.035, .025, .07); } } });
+if (mirror) { floorU.driMirror.value = mirror.rt.texture; floorU.driTM.value = mirror.matrix; }
 
 addEventListener('resize', () => {
   if (renderer.xr.isPresenting) return;
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight); post.setSize();
 });
 
 /* ---------------------------------------------------------------- helpers */
@@ -203,6 +200,7 @@ const floorRough = makeCanvasTex(512, 512, (g, w, h) => {
   for (let i = 0; i <= 4; i++) { g.fillStyle = 'rgb(200,200,200)'; g.fillRect(i * 128 - 2, 0, 4, h); g.fillRect(0, i * 128 - 2, w, 4); }
 }, { repeat: [20, 150], linear: true });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 300), new THREE.MeshStandardMaterial({ map: floorMap, roughnessMap: floorRough, color: 0x9aa0b4, metalness: 0.7, roughness: 0.32, envMap: window.__floorEnv, envMapIntensity: 1.25 }));
+surface(THREE, floor.material, { size: 2.6, tone: .35, grain: .08, bump: .04, rough: .5 }); if (mirror) gloss(THREE, floor.material, floorU, 1.6);
 floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -140); arena.add(floor);
 
 // player platform
@@ -223,7 +221,7 @@ const laneL = neonBar(RED, 0.5, -1.35, 0.006, -120, 0.015, 0.006, 240), laneR = 
 // rings / gates
 const rings = [];
 {
-  const metal = new THREE.MeshStandardMaterial({ color: 0x1a1d26, metalness: 0.95, roughness: 0.35, envMapIntensity: 1.2 });
+  const metal = surface(THREE, new THREE.MeshStandardMaterial({ color: 0x1a1d26, metalness: 0.95, roughness: 0.35, envMapIntensity: 1.2 }), { size: 1.4, tone: .4, grain: .16, bump: .08, rough: .8 });
   const parts = [], glowParts = [];
   const W = 16, H = 10, T = 0.45;
   const bar = (x, y, sx, sy, arr, d = 0.6) => { const g = new THREE.BoxGeometry(sx, sy, d); g.translate(x, y, 0); arr.push(g); };
@@ -1065,9 +1063,9 @@ function loop() {
     if (id !== menu.hover) { menu.hover = id; if (id) sfx('hover'); drawMenu(); }
     canvas.style.cursor = id ? 'pointer' : 'default';
   }
-  if (xr) { camera.layers.enable(UI_LAYER); renderer.render(scene, camera); }
+  if (xr) { floorU.driOn.value = 0; camera.layers.enable(UI_LAYER); renderer.render(scene, camera); }
   else {
-    camera.layers.set(0); composer.render();
+    camera.layers.set(0); floorU.driOn.value = mirror && post.level < 3 ? 1 : 0; if (floorU.driOn.value) mirror.render(renderer, scene, camera, [floor]); post.render(Math.max(dt, .001));
     camera.layers.set(UI_LAYER); const bg = scene.background; scene.background = null;
     renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, camera); renderer.autoClear = true;
     scene.background = bg; camera.layers.set(0);
@@ -1272,7 +1270,7 @@ drawMenu(); drawHud();
   const d = makeNoteObj({ type: 0, dir: 0 }); d.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.clippingPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 0)]; o.material.side = THREE.DoubleSide; } });
   warm.add(a, b, c, d); scene.add(warm);
   renderer.compile(scene, camera);
-  composer.render();
+  post.render();
   scene.remove(warm);
 }
 renderer.setAnimationLoop(loop);

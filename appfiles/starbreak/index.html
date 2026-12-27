@@ -59,6 +59,7 @@
 <div id="banner"></div>
 <script type="module">
 import * as THREE from 'three';
+import { surface, glowMask, softShadows, Post } from '../gfx/fx.js';
 
 // ---------- basics ----------
 const $ = s => document.querySelector(s);
@@ -72,13 +73,14 @@ showBest();
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+glowMask(THREE); softShadows(THREE.ShaderChunk, .2, 10); let post = null;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x05040f, 0.012);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 400);
 camera.position.set(0, 1.6, 0);
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (post) post.setSize(); });
 
 // ---------- sky ----------
 {
@@ -92,15 +94,16 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 // planet
 {
   const p = new THREE.Mesh(new THREE.SphereGeometry(60, 48, 32), new THREE.MeshStandardMaterial({ color: 0x3a4aa8, emissive: 0x1a2260, roughness: 0.9, fog: false }));
-  p.position.set(-120, -40, -200); scene.add(p);
+  p.position.set(-120, -40, -200); surface(THREE, p.material, { size: 34, tone: 1, grain: .3, bump: .7, rough: .3, cracks: .8, local: true }); scene.add(p);
   const ring = new THREE.Mesh(new THREE.RingGeometry(80, 120, 96), new THREE.MeshBasicMaterial({ color: 0x9c7cff, transparent: true, opacity: 0.25, side: THREE.DoubleSide, fog: false }));
   ring.position.copy(p.position); ring.rotation.x = 1.25; ring.rotation.y = 0.3; scene.add(ring);
 }
 // station platform
 scene.add(new THREE.HemisphereLight(0x8899ff, 0x220033, 0.9));
-const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(5, 10, 4); scene.add(sun);
+// one warm sun, 14 degrees up
+const sun = new THREE.DirectionalLight(0xffc48c, 4.2); sun.position.set(23.3, 7.45, 18.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; scene.add(sun);
 {
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 0.3, 48), new THREE.MeshStandardMaterial({ color: 0x1a1c2e, metalness: 0.7, roughness: 0.35 })); deck.position.y = -0.15; scene.add(deck);
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 0.3, 48), new THREE.MeshStandardMaterial({ color: 0x1a1c2e, metalness: 0.7, roughness: 0.35 })); deck.position.y = -0.15; deck.receiveShadow = true; surface(THREE, deck.material, { size: 1.1, tone: .5, grain: .2, bump: .1, rough: .8 }); scene.add(deck);
   const glow = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.03, 8, 96), new THREE.MeshBasicMaterial({ color: 0x56f0ff })); glow.rotation.x = Math.PI / 2; glow.position.y = 0.01; scene.add(glow);
   const grid = new THREE.GridHelper(4.6, 12, 0x56f0ff, 0x2a2f55); grid.position.y = 0.005; grid.material.transparent = true; grid.material.opacity = 0.25; scene.add(grid);
 }
@@ -140,7 +143,7 @@ function updateParts(dt) {
 // ---------- enemies ----------
 const G = { core: new THREE.IcosahedronGeometry(0.45, 0), ring: new THREE.TorusGeometry(0.7, 0.06, 8, 32), eye: new THREE.SphereGeometry(0.16, 16, 12), bolt: new THREE.SphereGeometry(0.13, 12, 8), fin: new THREE.BoxGeometry(0.08, 0.7, 0.35) };
 const M = {
-  drone: new THREE.MeshStandardMaterial({ color: 0x2b2f4a, metalness: 0.8, roughness: 0.3, flatShading: true }),
+  drone: surface(THREE, new THREE.MeshStandardMaterial({ color: 0x2b2f4a, metalness: 0.8, roughness: 0.3, flatShading: true }), { size: .5, tone: .5, grain: .2, bump: .16, rough: .7, local: true }),
   ringC: new THREE.MeshBasicMaterial({ color: 0x56f0ff }), ringK: new THREE.MeshBasicMaterial({ color: 0xff8a3a }), ringB: new THREE.MeshBasicMaterial({ color: 0xff4fd8 }),
   eye: new THREE.MeshBasicMaterial({ color: 0xff2050 }), bolt: new THREE.MeshBasicMaterial({ color: 0xff3060 }), white: new THREE.MeshBasicMaterial({ color: 0xffffff })
 };
@@ -311,8 +314,10 @@ renderer.setAnimationLoop(() => {
   hurtT = Math.max(0, hurtT - dt); hurtSphere.material.opacity = hurtT * 1.2; $('#dmg').style.opacity = hurtT > 0 ? 1 : 0;
   if (vr && hudMesh.visible) { const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())); fwd.y = 0; fwd.normalize(); const want = head.clone().addScaledVector(fwd, 1.6); want.y = head.y - 0.75; hudMesh.position.lerp(want, 0.05); hudMesh.lookAt(head); if (Math.floor(t * 10) !== drawVRHud.f) { drawVRHud.f = Math.floor(t * 10); drawVRHud(); } }
   updateParts(dt);
-  renderer.render(scene, camera);
+  if (post && !vr) post.render(Math.max(dt, .001)); else renderer.render(scene, camera);
 });
+if (!matchMedia('(pointer:coarse)').matches) post = new Post(THREE, renderer, scene, camera, { ao: { radius: .5, power: 1.4 }, bloom: .55, vignette: .2, blur: () => state === 'play' ? .35 : 0, movers: () => drones.map(d => d.g) });
+if (post) { M.bolt.color.multiplyScalar(5); M.eye.color.multiplyScalar(4); beamMat.color.multiplyScalar(4); pMat.color.multiplyScalar(3); }
 </script>
 <script>window.DRLB&&DRLB.fab('starbreak',{game:'Starbreak',pos:{left:'12px',bottom:'12px'}})</script>
 </body>

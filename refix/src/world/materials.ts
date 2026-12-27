@@ -1,11 +1,19 @@
 import * as THREE from 'three';
 import { azulejo, brushed, concrete, grain, stones, wood } from './textures.ts';
+import { surface } from '../../../appfiles/gfx/fx.js';
+
+/** Large soft patches, fine grain and hairline cracks on top of the repeating textures, so no repeat shows. */
+function weather<T extends Record<string, THREE.MeshStandardMaterial>>(set: T, how: Partial<Record<keyof T, object>>) {
+  for (const k in how) surface(THREE, set[k as keyof T], how[k as keyof T]);
+  return set;
+}
+const PLASTER = { size: 3, tone: 0.26, grain: 0.1, bump: 0.16, rough: 0.2, cracks: 0.4 }, STONE = { size: 1.2, tone: 0.34, grain: 0.18, bump: 0.3, rough: 0.35, cracks: 0.35 }, TILE = { size: 2.4, tone: 0.16, grain: 0.05, bump: 0.03, rough: 0.6 }, TIMBER = { size: 0.9, tone: 0.24, grain: 0.1, bump: 0.08, rough: 0.3 };
 
 export function makeMaterials() {
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
   const steel = brushed(5), rubber = grain(9, 1.6), plasticGrain = grain(21, 0.8);
   const n = (v: number) => new THREE.Vector2(v, v);
-  return {
+  return weather({
     wall: std({ ...concrete([146, 149, 149], 62, 11), roughness: 1, normalScale: n(0.2) }),
     floor: std({ ...concrete([104, 107, 108], 60, 31, true), roughness: 1, normalScale: n(0.12) }),
     ceiling: std({ color: 0x73787a, roughness: 0.95 }),
@@ -23,7 +31,7 @@ export function makeMaterials() {
     glass: std({ color: 0x0a0d0e, roughness: 0.08, metalness: 0.2 }),
     tube: std({ color: 0xffffff, emissive: 0xe8f1f2, emissiveIntensity: 1.6 }),
     bulb: std({ color: 0xffffff, emissive: 0xfff3df, emissiveIntensity: 5 }),
-  };
+  }, { wall: PLASTER, ceiling: PLASTER, floor: { ...STONE, size: 2.6, bump: 0.12 } });
 }
 
 /** Only needed once you step outside. */
@@ -34,7 +42,7 @@ export function makeTownMaterials() {
   const tile = (g: string, i: string, s: string) => std({ map: azulejo(g, i, s), roughness: 0.22 });
   const setts = stones(12, 12, 0.07, 5, r => { const v = 96 + r * 52; return [v, v - 2, v - 7]; }, 0.35);
   const path = stones(20, 20, 0.05, 8, (r, u, v) => { const band = Math.abs(v - 0.5 - Math.sin(u * Math.PI * 2) * 0.17) < 0.1; const c = band ? 44 + r * 22 : 178 + r * 44; return [c, c - 2, c - 9]; }, 0.6);
-  return {
+  return weather({
     setts: std({ ...setts, roughness: 1, normalScale: n(0.9) }), path: std({ ...path, roughness: 1, normalScale: n(0.7) }),
     granite: std({ ...concrete([158, 154, 146], 80, 91), roughness: 1, normalScale: n(0.25) }),
     white: plaster([222, 218, 208], 41), ochre: plaster([205, 164, 98], 42), rose: plaster([190, 134, 116], 43), grey: plaster([164, 168, 166], 44),
@@ -49,7 +57,7 @@ export function makeTownMaterials() {
     warmWall: plaster([224, 214, 196], 45), shopTile: std({ ...stones(4, 4, 0.012, 21, r => { const v = 206 + r * 14; return [v, v, v - 4]; }, 0), roughness: 0.4 }),
     cloth: std({ color: 0x55707a, roughness: 1, normalMap: grain(63, 3), normalScale: n(0.7) }), linen: std({ color: 0xd8d4c8, roughness: 1, normalMap: grain(64, 2.4), normalScale: n(0.6) }),
     enamel: std({ color: 0xe4e6e3, roughness: 0.25 }), glow: std({ color: 0xffffff, emissive: 0xf4f7f4, emissiveIntensity: 1.7 }), shade: std({ color: 0xe8d6b4, roughness: 0.9, emissive: 0xffc98a, emissiveIntensity: 1.1 }),
-  };
+  }, { setts: { ...STONE, size: 2.2, rough: 0.5 }, path: { ...STONE, size: 2, cracks: 0 }, granite: STONE, white: PLASTER, ochre: PLASTER, rose: PLASTER, grey: PLASTER, warmWall: PLASTER, blueTile: TILE, greenTile: TILE, roof: STONE, floorboards: TIMBER });
 }
 export type TownMaterials = ReturnType<typeof makeTownMaterials>;
 export type Materials = ReturnType<typeof makeMaterials>;
