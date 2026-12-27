@@ -86,6 +86,12 @@ const COLORS = {
   bike: '#d8431f',
   van: '#e8e1cf',
   super: '#d96a14',
+  roadster: '#a81f1c',
+  tuner: '#4a3f8f',
+  brake: '#1f4a35',
+  coupe: '#e0641c',
+  gt: '#5a1620',
+  concept: '#b3141a',
   semi: '#1f4e5f',
 };
 const fresh = () => ({

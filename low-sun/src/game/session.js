@@ -19,7 +19,14 @@ export const DIMS = {
   van: [5.6, 2.05, 2.45],
   super: [4.5, 2.02, 1.14],
   semi: [10.6, 2.55, 3.8],
+  roadster: [3.95, 1.67, 1.24],
+  tuner: [4.5, 1.89, 1.34],
+  brake: [4.7, 1.93, 1.38],
+  coupe: [4.55, 1.9, 1.33],
+  gt: [4.45, 1.97, 1.39],
+  concept: [4.14, 2.13, 1.09],
 };
+const CAREER = ['hatch', 'rally', 'muscle', 'pickup', 'bike', 'van', 'super', 'semi'];
 export const dimsOf = id => {
   const [len, wid, hei] = DIMS[id];
   return { len, wid, hei };
@@ -89,7 +96,11 @@ export class Session {
       boss = this.m?.boss,
       st = ['clean', 'aggressive', 'risky'],
       tier = Math.min(7, 1 + Math.ceil((o.level || 1) / 3) + (cfg.diff || 0)),
-      pool = VEHICLES.slice(0, Math.max(3, tier + 1)).filter(x => x.id !== 'semi' || tier > 5);
+      // career grids were balanced with the first eight vehicles, so only quick races bring the rest
+      known = VEHICLES.filter(x => !this.m || CAREER.includes(x.id)),
+      pool = known
+        .slice(0, Math.max(3, this.m ? tier + 1 : 2 + tier * 2))
+        .filter(x => x.id !== 'semi' || tier > 5);
     for (let i = 0; i < rivals; i++) {
       const isB = boss && i === 0,
         def = isB ? vehicle(boss) : i % 3 === 0 ? v : pool[Math.floor(this.r() * pool.length)],

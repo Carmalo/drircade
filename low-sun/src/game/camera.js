@@ -1,4 +1,4 @@
-// Chase camera: trails the direction of travel, opens up with speed, kicks on impact. Works in any aspect ratio, ultrawide included.
+// Chase camera: sits high enough to see the road over the roof, trails the direction of travel, opens up with speed, kicks on impact. Works in any aspect ratio, ultrawide included.
 import * as THREE from 'three';
 import { clamp, lerp, angDiff } from '../world/noise.js';
 export const VIEWS = ['chase', 'far', 'bonnet'];
@@ -40,8 +40,8 @@ export class ChaseCam {
     const c = this.cam,
       far = this.view === 1,
       big = Math.max(0, L - 4.3),
-      D = (far ? 7.6 : 4.55) + big * 0.72 + k * 0.5 + this.ds,
-      up = (far ? 2.7 : 1.62) + Math.max(0, H - 1.4) * 0.85 + big * 0.1,
+      D = (far ? 8 : 5.3) + big * 0.72 + k * 0.5 + this.ds,
+      up = (far ? 3.5 : 2.55) + Math.max(0, H - 1.4) * 0.85 + big * 0.1,
       fx = Math.sin(this.h),
       fz = Math.cos(this.h);
     this.kick *= Math.exp(-dt * 5.5);
@@ -68,7 +68,7 @@ export class ChaseCam {
       );
       const a = 7 + k * 5;
       c.up.set(0, 1, 0);
-      c.lookAt(p.x + fx * a * 0.7 + n(29) * s * 0.7, this.y + up * 0.46 + p.pitch * 5, p.z + fz * a * 0.7);
+      c.lookAt(p.x + fx * a + n(29) * s * 0.7, this.y + up * 0.42 + p.pitch * 5, p.z + fz * a);
       c.rotateZ(clamp(-car.accL * 0.0011, -0.035, 0.035));
     }
     c.aspect = aspect;

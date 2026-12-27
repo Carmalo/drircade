@@ -21,7 +21,7 @@ await build({
   legalComments: 'none',
   loader: { '.woff2': 'dataurl' },
 });
-for (const dir of ['roads', 'cars'])
+for (const dir of ['roads', 'cars', 'models'])
   await cp(path.join(here, 'static', dir), path.join(out, dir), { recursive: true });
 await copyFile(path.join(here, 'static/game.css'), path.join(out, 'game.css'));
 // The server lets browsers keep css for a week, so each build links its files under a new address.

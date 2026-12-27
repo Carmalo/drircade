@@ -9,6 +9,7 @@ import { MQ } from './gfx/materials.js';
 import { Track, Path } from './world/track.js';
 import { World } from './world/build.js';
 import { MAPS } from './maps/index.js';
+import { isReady, loadVehicles } from './vehicles/real.js';
 import { mapInfo } from './maps/meta.js';
 import { Store } from './progress/store.js';
 import { mission, goalMet, goalText, bossLook } from './progress/missions.js';
@@ -70,7 +71,7 @@ function applyQuality(l = level) {
   q = resolve(level, g.effects, S().battery && mobile());
   pipe.setQuality(q, race?.scene, studio.scene);
   if (race) race.world.q = q;
-  if (studio.active && studio.last) studio.set(studio.last, q.lod);
+  if (studio.active && studio.last && isReady(studio.last.vehicle)) studio.set(studio.last, q.lod);
 }
 function chooseLevel() {
   const g = S().gfx[mode()];
@@ -167,6 +168,7 @@ async function load(cfg) {
     seed: cfg.seed,
   });
   s.fx = fx;
+  await loadVehicles([...s.cars, ...(s.traffic?.list || [])].map(c => c.def.id));
   race = { cfg, scene, world, lv: level, s, fx, skids, hz, views: [], light: map.light, map };
   lightMap(map.light);
   world.useLamps();
@@ -377,7 +379,11 @@ const app = {
       const v = o.vehicle || store.data.vehicle;
       studio.last = { ...o, vehicle: v, look: o.look || store.look(v) };
       if (!studio.active) studio.enter();
-      studio.set(studio.last, q.lod);
+      if (isReady(v)) studio.set(studio.last, q.lod);
+      else
+        loadVehicles([v]).then(
+          () => studio.active && studio.last.vehicle === v && studio.set(studio.last, q.lod),
+        );
     } else if (studio.active) studio.leave();
   },
   route(id) {

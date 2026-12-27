@@ -141,6 +141,27 @@ export default ui => {
             'Screen',
             action('full', 'Full screen', () => app.fullscreen()),
           ),
+        h(
+          'p.note',
+          null,
+          'Car models: the Zénite is based on ',
+          h(
+            'a',
+            {
+              href: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept',
+              target: '_blank',
+              rel: 'noopener',
+            },
+            'Car Concept',
+          ),
+          ' by Eric Chadwick, DGG (',
+          h(
+            'a',
+            { href: 'https://creativecommons.org/licenses/by/4.0/', target: '_blank', rel: 'noopener' },
+            'CC BY 4.0',
+          ),
+          ', changed). Five more started as free models from mint.gg.',
+        ),
       ],
     ],
     graphics: [

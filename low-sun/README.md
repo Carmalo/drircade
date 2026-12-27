@@ -1,6 +1,6 @@
 # Low Sun
 
-3D arcade racing for drircade, in Three.js. Models, textures and sound are all made in code.
+3D arcade racing for drircade, in Three.js. Six cars started as free models (see `CREDITS.md`); everything else is made in code.
 Live at `/low-sun/` on drircade.netlify.app and driorbit.com/drircade.
 
 ## Run it on this computer
@@ -37,6 +37,12 @@ Tilt steering only works over https, so test that one on the live site.
 3. Add its entry to `src/vehicles/stats.js` (name, price, unlock level, handling) and its length, width, height to `DIMS` in `src/game/session.js`.
 4. Give it an engine note in `ENGINE` in `src/audio/audio.js`.
 5. `python3 tools/photos.py cars <id>` makes its picture for the garage.
+
+### From a downloaded model
+
+`tools/cars/unpack.mjs` reads the GLB files, `bake.py` cuts the wheels out and cleans the textures, `pack.mjs` writes
+`static/models/<id>.bin`. Then add the id to `REAL` in `src/vehicles/real.js`. The scripts expect to run in a scratch
+folder with `@gltf-transform/core`, `@gltf-transform/extensions`, `draco3dgltf`, `meshoptimizer` and `sharp` installed.
 
 ## Add a map
 

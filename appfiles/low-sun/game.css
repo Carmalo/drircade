@@ -1943,3 +1943,7 @@ textarea {
     transition: none !important;
   }
 }
+
+.note a {
+  color: var(--blue);
+}

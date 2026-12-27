@@ -6,7 +6,7 @@
 
 Needs: pip install playwright pillow, and Chrome (set CHROME to its path if it isn't found).
 """
-import base64, io, json, os, subprocess, sys, tempfile
+import base64, functools, http.server, io, json, os, subprocess, sys, tempfile, threading
 from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -26,10 +26,15 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     Path(tmp, 'index.html').write_text(
         f'<body style="margin:0"><div id="stage" style="width:{W}px;height:{H}px"></div>'
         '<script src="photos.js"></script>')
+    Path(tmp, 'models').symlink_to(HERE / 'static/models')
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=tmp))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     chrome = os.environ.get('CHROME', '/usr/bin/google-chrome')
     page = p.chromium.launch(executable_path=chrome, args=FLAGS).new_page(viewport={'width': W, 'height': H})
     page.on('pageerror', lambda e: print('error:', e))
-    page.goto(f'file://{tmp}/index.html')
+    page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
     page.wait_for_function('window.ready', timeout=60000)
     for id in wanted or page.evaluate('ids')[kind]:
         url = page.evaluate('a => road(...a)', [id, change]) if kind == 'roads' else page.evaluate(

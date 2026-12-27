@@ -9,6 +9,7 @@ import bike from './bike.js';
 import van from './van.js';
 import supercar from './super.js';
 import semi from './semi.js';
+import { realKit } from './real.js';
 import { digitStrip } from '../world/signs.js';
 
 const MAKE = { hatch, rally, muscle, pickup, bike, van, super: supercar, semi };
@@ -22,6 +23,14 @@ const DOOR = {
   super: [0.12, 0.5, 0.19],
   semi: [2.32, 1.42, 0.3],
 };
+Object.assign(DOOR, {
+  roadster: [-0.3, 0.6, 0.2],
+  tuner: [-0.15, 0.62, 0.23],
+  brake: [-0.05, 0.66, 0.23],
+  coupe: [-0.15, 0.62, 0.23],
+  gt: [-0.1, 0.66, 0.24],
+  concept: [-0.1, 0.66, 0.2],
+});
 const KITS = new Map(),
   WHEELS = new Map(),
   STRIPES = { none: 0, twin: 1, offset: 2, side: 3, hoop: 4 };
@@ -29,6 +38,11 @@ const KITS = new Map(),
 function kitFor(id, lod) {
   const key = id + lod;
   let e = KITS.get(key);
+  if (!e && !MAKE[id]) {
+    e = realKit(id, lod);
+    if (!e) return kitFor('super', lod); // still downloading, or offline
+    KITS.set(key, e);
+  }
   if (!e) {
     const k = new Kit(lod);
     MAKE[id](k);
@@ -127,6 +141,50 @@ if (uFlake > 0.) { // flakes stay about a pixel and a half wide until they are 5
       );
   };
   m.customProgramCacheKey = () => 'ls-paint';
+  return m;
+}
+// Paint for the downloaded cars. Their texture says which bits are paint (red channel of `surface`).
+function skinMaterial(stripe, door, base, surface) {
+  const m = paintMaterial(stripe, door),
+    before = m.onBeforeCompile;
+  m.vertexColors = false;
+  m.onBeforeCompile = (sh, r) => {
+    before(sh, r);
+    sh.uniforms.uBase = { value: base };
+    sh.uniforms.uSurface = { value: surface };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vSkin;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin = uv;');
+    sh.fragmentShader = sh.fragmentShader
+      .replaceAll('vColor.rgb', 'vec3(1.)')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec2 vSkin; uniform sampler2D uBase, uSurface;',
+      )
+      .replace(
+        'float n = vnoise(vObj * 3.1)',
+        `vec3 sk = texture2D(uBase, vSkin).rgb; diffuseColor.rgb = mix(sk * (1. - isPaint), diffuseColor.rgb * sk.r, isPaint);
+  float n = vnoise(vObj * 3.1)`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\nvec3 sf = texture2D(uSurface, vSkin).rgb; float isPaint = smoothstep(.04, .4, sf.r);',
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(sf.g, .05, 1.), roughnessFactor, isPaint);',
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        '#include <metalnessmap_fragment>\nmetalnessFactor = mix(sf.b, metalnessFactor, isPaint);',
+      )
+      .replace('* uFlake *', '* uFlake * isPaint *')
+      .replace(
+        '#include <lights_physical_fragment>',
+        '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= isPaint;\n#endif',
+      );
+  };
+  m.customProgramCacheKey = () => 'ls-skin';
   return m;
 }
 function solidMaterial() {
@@ -240,8 +298,8 @@ function neonGeo(k, id, lod) {
 }
 
 export function buildVehicle(id, look = {}, { lod = 0, wheelsOnly = false } = {}) {
-  const { k, g } = kitFor(id, lod);
-  const paint = paintMaterial(k.stripe, DOOR[id]),
+  const { k, g, base, surface } = kitFor(id, lod);
+  const paint = base ? skinMaterial(k.stripe, DOOR[id], base, surface) : paintMaterial(k.stripe, DOOR[id]),
     solid = solidMaterial(),
     lamp = lampMaterial(),
     rimMat = solidMaterial(),
@@ -268,10 +326,11 @@ export function buildVehicle(id, look = {}, { lod = 0, wheelsOnly = false } = {}
     return m;
   };
   if (!wheelsOnly) {
-    mesh(g.paint, paint, body);
+    mesh(g.paint || g.skin, paint, body);
+    mesh(g.trim, solid, body);
     mesh(g.solid, solid, body);
     mesh(g.lamp, lamp, body, false);
-    const q = mesh(g.glass, glass, body, false);
+    const q = mesh(g.glass, glass || solid, body, false);
     if (q) q.renderOrder = 2;
   }
 

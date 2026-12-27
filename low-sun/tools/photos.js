@@ -9,6 +9,7 @@ import { World } from '../src/world/build.js';
 import { Track } from '../src/world/track.js';
 import { MAPS } from '../src/maps/index.js';
 import { VEHICLES } from '../src/vehicles/stats.js';
+import { REAL, loadVehicles } from '../src/vehicles/real.js';
 import { buildVehicle } from '../src/vehicles/build.js';
 import { defaultLook, Store } from '../src/progress/store.js';
 import { injectFonts } from '../src/ui/fonts.js';
@@ -184,7 +185,25 @@ window.car = (id, w, h) => {
   m.dispose();
   return url;
 };
-const NUMBERS = { hatch: 7, rally: 27, muscle: 44, pickup: 11, bike: -1, van: 28, super: 94, semi: 18 };
+const NUMBERS = {
+  hatch: 7,
+  rally: 27,
+  muscle: 44,
+  pickup: 11,
+  bike: -1,
+  van: 28,
+  super: 94,
+  semi: 18,
+  roadster: 3,
+  tuner: 86,
+  brake: 52,
+  coupe: 21,
+  gt: 12,
+  concept: 99,
+};
 window.ids = { roads: Object.keys(ROADS), cars: VEHICLES.map(v => v.id) };
 injectFonts();
-document.fonts.load("800 40px 'LS Wide'").then(() => setTimeout(() => (window.ready = true), 400));
+document.fonts
+  .load("800 40px 'LS Wide'")
+  .then(() => loadVehicles(REAL))
+  .then(() => setTimeout(() => (window.ready = true), 400));

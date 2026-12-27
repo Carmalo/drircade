@@ -9,6 +9,12 @@ const ENGINE = {
   van: [33, 0.9, 0.6, 3],
   super: [52, 1.1, 0.7, 5],
   semi: [17, 1.7, 1, 6],
+  roadster: [40, 1.1, 0.6, 3],
+  tuner: [48, 1.3, 0.8, 3],
+  brake: [34, 1.2, 0.9, 4],
+  coupe: [38, 1.2, 0.8, 4],
+  gt: [36, 1.3, 0.8, 6],
+  concept: [56, 1, 0.8, 6],
 }; // base Hz, growl, sub, cylinders-ish
 const CH = [
   [0, 3, 7, 10],
