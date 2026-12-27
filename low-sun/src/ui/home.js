@@ -1,4 +1,4 @@
-import { h, strip, num, wordmark } from './dom.js';
+import { h, strip, purse, wordmark } from './dom.js';
 
 // The menu is painted on the station wall. --wall-right and --band-* come from game/studio.js.
 export default ui => {
@@ -44,7 +44,7 @@ export default ui => {
         { title: `${info.xp} of ${info.need} XP` },
         h('i', { style: `width:${(info.xp / info.need) * 100}%` }),
       ),
-      h('span', null, `${num(d.coins)} coins`),
+      h('span', null, `${purse(d.coins)} coins`),
     ),
   );
 };

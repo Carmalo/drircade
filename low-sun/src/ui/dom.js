@@ -1,4 +1,6 @@
 // Tiny DOM helpers and the hand-drawn icons.
+import { ENDLESS } from '../progress/store.js';
+
 export function h(tag, props, ...kids) {
   const [name, ...cls] = tag.split('.');
   const el = document.createElement(name || 'div');
@@ -71,7 +73,8 @@ export const MODES = {
   free: 'Free drive',
   solo: 'On your own',
 };
-export const coins = n => h('span.coins', null, num(n), h('small', null, ' coins'));
+export const purse = n => (n >= ENDLESS ? 'Unlimited' : num(n));
+export const coins = n => h('span.coins', null, purse(n), h('small', null, ' coins'));
 
 // The blue strip across the top of the windscreen: back on the left, title in the middle, extras on the right.
 export const strip = (ui, title, ...right) =>

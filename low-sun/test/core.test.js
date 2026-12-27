@@ -110,3 +110,21 @@ test('something unlocks at every level up to 20', () => {
     );
   assert.ok(xpFor(1) <= 900);
 });
+
+test('DRISAVE keeps progress, owns every vehicle and never runs out of coins', () => {
+  const s = new Store();
+  s.reset();
+  s.data.missions['1-1'] = 1;
+  assert.equal(s.importCode(' drisave '), null);
+  assert.ok(s.data.missions['1-1'] && s.owns('concept') && s.owns('semi'));
+  s.selectVehicle('concept');
+  assert.equal(s.data.vehicle, 'concept');
+  const before = s.data.coins;
+  assert.ok(s.buyUpgrade('concept', 'engine'));
+  assert.equal(s.data.coins, before);
+  const other = new Store();
+  assert.equal(other.importCode(s.exportCode()), null);
+  assert.ok(other.owns('gt'));
+  s.reset();
+  assert.ok(!s.owns('concept') && s.data.coins === 500);
+});

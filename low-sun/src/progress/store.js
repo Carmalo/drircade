@@ -127,6 +127,10 @@ const sum = s => {
   return h.toString(36);
 };
 
+// Typing this as a save code gives every vehicle and coins that never run out
+const CHEAT = 'DRISAVE';
+export const ENDLESS = 1e9;
+
 export class Store {
   constructor() {
     this.data = this.read();
@@ -140,6 +144,7 @@ export class Store {
     return fresh();
   }
   save() {
+    if (this.data.endless) this.data.coins = ENDLESS;
     const ok = ls.set(KEY, JSON.stringify(this.data));
     for (const f of this.subs) f(this.data);
     return ok;
@@ -162,7 +167,7 @@ export class Store {
 
   // ---- vehicles
   owns(id) {
-    return this.data.owned.includes(id);
+    return !!this.data.endless || this.data.owned.includes(id);
   }
   buyVehicle(id) {
     const v = vehicle(id);
@@ -341,6 +346,11 @@ export class Store {
     return 'LS1.' + btoa(unescape(encodeURIComponent(s))).replace(/=+$/, '') + '.' + sum(s);
   }
   importCode(code) {
+    if (String(code).trim().toUpperCase() === CHEAT) {
+      this.data.endless = true;
+      this.save();
+      return null;
+    }
     const m = String(code)
       .replace(/\s+/g, '')
       .match(/^LS1\.([A-Za-z0-9+/]+)\.([a-z0-9]+)$/);
