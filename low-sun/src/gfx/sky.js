@@ -1,7 +1,7 @@
 // Sky dome, sun or moon, clouds, stars. Also the environment map every shiny surface reflects.
 import * as THREE from 'three';
 import { U, GLSL_NOISE, GLSL_SKY } from './shared.js';
-const frag = /* glsl */`
+const frag = /* glsl */ `
 ${GLSL_NOISE}${GLSL_SKY}
 varying vec3 vD; uniform float uDisc; uniform float uEnv; uniform vec3 uGround;
 void main(){
@@ -16,16 +16,66 @@ void main(){
 }`;
 export class Sky {
   constructor(renderer) {
-    const mk = env => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.); gl_Position=p.xyww; gl_Position.z=p.w*.999999; }', fragmentShader: frag, uniforms: { ...U, uDisc: { value: env ? 0 : 1 }, uEnv: { value: env }, uGround: { value: new THREE.Color() } } });
-    this.geo = new THREE.SphereGeometry(1, 48, 32); this.mesh = new THREE.Mesh(this.geo, mk(0)); this.mesh.frustumCulled = false; this.mesh.renderOrder = -10; this.mesh.layers.enable(2);
-    this.envScene = new THREE.Scene(); this.envDome = new THREE.Mesh(this.geo, mk(1)); this.envDome.frustumCulled = false; this.envScene.add(this.envDome); this.cards = new THREE.Group(); this.envScene.add(this.cards); this.pmrem = new THREE.PMREMGenerator(renderer);
+    const mk = env =>
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        vertexShader:
+          'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.); gl_Position=p.xyww; gl_Position.z=p.w*.999999; }',
+        fragmentShader: frag,
+        uniforms: {
+          ...U,
+          uDisc: { value: env ? 0 : 1 },
+          uEnv: { value: env },
+          uGround: { value: new THREE.Color() },
+        },
+      });
+    this.geo = new THREE.SphereGeometry(1, 48, 32);
+    this.mesh = new THREE.Mesh(this.geo, mk(0));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -10;
+    this.mesh.layers.enable(2);
+    this.envScene = new THREE.Scene();
+    this.envDome = new THREE.Mesh(this.geo, mk(1));
+    this.envDome.frustumCulled = false;
+    this.envScene.add(this.envDome);
+    this.cards = new THREE.Group();
+    this.envScene.add(this.cards);
+    this.pmrem = new THREE.PMREMGenerator(renderer);
   }
-  set(env) { // env = map.light
-    U.uSun.value.copy(sunDir(env.elev, env.az)); U.uSunCol.value.set(...env.sun); U.uZen.value.set(...env.zenith); U.uHor.value.set(...env.horizon); U.uGlow.value.set(...env.glow); U.uCloudCol.value.set(...env.cloudCol); U.uCloud.value.set(env.clouds, 1, env.cloudAlpha ?? .85, 0); U.uStars.value = env.stars || 0;
-    this.mesh.material.uniforms.uDisc.value = env.night ? .5 : 1; this.envDome.material.uniforms.uGround.value.set(...env.ground);
-    this.cards.clear(); for (const c of env.cards || []) { const m = new THREE.Mesh(new THREE.PlaneGeometry(c.w, c.h), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c.col), side: 2 })); m.position.set(...c.at); m.lookAt(0, 0, 0); this.cards.add(m); }
+  set(env) {
+    // env = map.light
+    U.uSun.value.copy(sunDir(env.elev, env.az));
+    U.uSunCol.value.set(...env.sun);
+    U.uZen.value.set(...env.zenith);
+    U.uHor.value.set(...env.horizon);
+    U.uGlow.value.set(...env.glow);
+    U.uCloudCol.value.set(...env.cloudCol);
+    U.uCloud.value.set(env.clouds, 1, env.cloudAlpha ?? 0.85, 0);
+    U.uStars.value = env.stars || 0;
+    this.mesh.material.uniforms.uDisc.value = env.night ? 0.5 : 1;
+    this.envDome.material.uniforms.uGround.value.set(...env.ground);
+    this.cards.clear();
+    for (const c of env.cards || []) {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(c.w, c.h),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(...c.col), side: 2 }),
+      );
+      m.position.set(...c.at);
+      m.lookAt(0, 0, 0);
+      this.cards.add(m);
+    }
     return this.bakeEnv();
   }
-  bakeEnv() { const old = this.envRT; this.envRT = this.pmrem.fromScene(this.envScene, 0, .1, 200); old?.dispose(); return this.envRT.texture; }
+  bakeEnv() {
+    const old = this.envRT;
+    this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 200);
+    old?.dispose();
+    return this.envRT.texture;
+  }
 }
-export const sunDir = (elevDeg, azDeg) => { const e = elevDeg * Math.PI / 180, a = azDeg * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
+export const sunDir = (elevDeg, azDeg) => {
+  const e = (elevDeg * Math.PI) / 180,
+    a = (azDeg * Math.PI) / 180;
+  return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+};

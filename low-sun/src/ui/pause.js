@@ -1,14 +1,37 @@
-import { h, MODES } from './dom.js';
+import { h, strip, MODES } from './dom.js';
 import { mapInfo } from '../maps/meta.js';
 
 export default ui => {
-  const { app } = ui, c = ui.cfg;
-  const b = (key, text, fn, cls = '') => h('button.btn' + cls, { 'data-k': key, onclick: () => { app.sfx('ok'); fn(); } }, text);
-  return h('section.screen.pause', null, h('div.sign', null,
-    h('h2', null, 'Paused'), c && h('p', null, `${MODES[c.mode] || ''} at ${mapInfo(c.map)?.name || ''}`),
-    b('resume', 'Resume', () => ui.back(), '.primary'),
-    b('restart', 'Restart', () => ui.leave(() => app.restart(), 'hud')),
-    b('photo', 'Photo mode', () => { app.photo.enter(); ui.show('photo'); }),
-    b('settings', 'Settings', () => ui.show('settings')),
-    b('quit', 'Quit to menu', () => ui.quit())));
+  const { app } = ui,
+    c = ui.cfg;
+  const item = (key, text, fn) =>
+    h(
+      'button',
+      {
+        'data-k': key,
+        'data-first': key === 'resume',
+        onclick: () => {
+          app.sfx('ok');
+          fn();
+        },
+      },
+      text,
+    );
+  return h(
+    'section.screen.pause',
+    null,
+    strip(null, 'Paused', c && h('span', null, `${MODES[c.mode]}, ${mapInfo(c.map).name}`)),
+    h(
+      'div.sheet.list',
+      null,
+      item('resume', 'Keep driving', () => ui.back()),
+      item('restart', 'Restart', () => ui.leave(() => app.restart(), 'hud')),
+      item('photo', 'Take a photo', () => {
+        app.photo.enter();
+        ui.show('photo');
+      }),
+      item('settings', 'Settings', () => ui.show('settings')),
+      item('quit', 'Leave the race', () => ui.quit()),
+    ),
+  );
 };

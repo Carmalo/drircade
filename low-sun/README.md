@@ -1,6 +1,6 @@
 # Low Sun
 
-3D arcade racing for drircade. Three.js, everything (models, textures, sound) made in code.
+3D arcade racing for drircade, in Three.js. Models, textures and sound are all made in code.
 Live at `/low-sun/` on drircade.netlify.app and driorbit.com/drircade.
 
 ## Run it on this computer
@@ -25,7 +25,9 @@ Tilt steering only works over https, so test that one on the live site.
 - `src/input/` keyboard, gamepad, touch, all feeding `input.js`
 - `src/gfx/` one file per graphics effect, `pipeline.js` for the order, `quality.js` for Low to Ultra
 - `src/game/` physics, AI, race rules, hazards, traffic, camera
-- `src/ui/` menus and HUD
+- `src/ui/` menus and HUD, styled by `static/game.css`
+- `src/world/station.js` the petrol station behind the menus, `signs.js` the painted signs
+- `static/roads`, `static/cars` pictures taken with the game itself (`tools/photos.py`)
 - `docs/CONTRACT.md` how the pieces talk to each other
 
 ## Add a car
@@ -33,11 +35,13 @@ Tilt steering only works over https, so test that one on the live site.
 1. Copy the closest file in `src/vehicles/` (say `hatch.js` to `coupe.js`) and change the profile numbers.
 2. Register it in `src/vehicles/build.js` next to the others.
 3. Add its entry to `src/vehicles/stats.js` (name, price, unlock level, handling) and its length, width, height to `DIMS` in `src/game/session.js`.
-4. Give it an engine note in `ENGINE` in `src/audio/audio.js`, and an outline in `src/ui/art.js`.
+4. Give it an engine note in `ENGINE` in `src/audio/audio.js`.
+5. `python3 tools/photos.py cars <id>` makes its picture for the garage.
 
 ## Add a map
 
 1. Copy a file in `src/maps/` and change `route`: a list of `[x, z, height]` points. The road runs through them in order and closes itself. Keep bends wider than about 30 m and separate stretches 50 m apart.
 2. Set `cut` (the shortcut), `surface`, `light`, `terrain`, `hazards` and `dress` (the scenery).
 3. Add it to `src/maps/index.js` and `src/maps/meta.js`, and to `UNLOCKS` in `src/progress/unlocks.js` if it should be locked at first.
-4. Run `npm test`: it checks the shortcut can be driven.
+4. Add a camera angle for it to `ROADS` in `tools/photos.js` and run `python3 tools/photos.py roads <id>` for the menu photo.
+5. Run `npm test`: it checks the shortcut can be driven.

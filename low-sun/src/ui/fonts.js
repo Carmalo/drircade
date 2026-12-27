@@ -1,12 +1,11 @@
-// Bundled latin subsets, inlined by esbuild (loader: { '.woff2': 'dataurl' }).
-import n7 from '@fontsource/saira-extra-condensed/files/saira-extra-condensed-latin-700-normal.woff2';
-import n8 from '@fontsource/saira-extra-condensed/files/saira-extra-condensed-latin-800-normal.woff2';
-import b5 from '@fontsource/saira/files/saira-latin-500-normal.woff2';
-import b6 from '@fontsource/saira/files/saira-latin-600-normal.woff2';
+// Two families, inlined so nothing loads from outside: Anybody for lettering and figures, Archivo for reading.
+import wide from '@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2';
+import text from '@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2';
 
 export function injectFonts() {
-  const face = (family, weight, url) => `@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;src:url(${url}) format('woff2')}`;
   const s = document.createElement('style');
-  s.textContent = face('LS Num', 700, n7) + face('LS Num', 800, n8) + face('LS Text', 500, b5) + face('LS Text', 600, b6);
+  s.textContent = `
+@font-face{font-family:'LS Wide';font-weight:100 900;font-stretch:50% 150%;font-display:swap;src:url(${wide}) format('woff2')}
+@font-face{font-family:'LS Text';font-weight:100 900;font-display:swap;src:url(${text}) format('woff2')}`;
   document.head.append(s);
 }

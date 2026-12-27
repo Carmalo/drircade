@@ -8,12 +8,14 @@
     "build": "node build.mjs",
     "dev": "node build.mjs --dev",
     "serve": "node tools/serve.mjs",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "format": "prettier --write --print-width 110 --single-quote --arrow-parens avoid src test tools build.mjs static/game.css"
   },
   "devDependencies": {
-    "@fontsource/saira": "^5.0.0",
-    "@fontsource/saira-extra-condensed": "^5.0.0",
+    "@fontsource-variable/anybody": "^6.0.1",
+    "@fontsource-variable/archivo": "^6.0.1",
     "esbuild": "^0.24.2",
+    "prettier": "^3.10.3",
     "three": "^0.171.0"
   }
 }
