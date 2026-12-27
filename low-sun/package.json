@@ -1,0 +1,19 @@
+{
+  "name": "low-sun",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Low Sun - 3D arcade racing (drircade standalone game)",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --dev",
+    "serve": "node tools/serve.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "@fontsource/saira": "^5.0.0",
+    "@fontsource/saira-extra-condensed": "^5.0.0",
+    "esbuild": "^0.24.2",
+    "three": "^0.171.0"
+  }
+}
