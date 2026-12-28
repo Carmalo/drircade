@@ -5,7 +5,7 @@ import { FINISHES, STRIPES, RIMS } from '../progress/unlocks.js';
 import { ACH_COINS } from '../progress/goals.js';
 import { vehicle } from '../vehicles/stats.js';
 
-const unlockText = u => {
+export const unlockText = u => {
   if (u.type === 'map') return `${mapInfo(u.id).name} is open`;
   if (u.type === 'vehicle') return `The ${vehicle(u.id).name} is yours`;
   if (u.type === 'neon') return 'Neon underneath, in the garage';

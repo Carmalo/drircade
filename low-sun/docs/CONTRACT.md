@@ -24,7 +24,7 @@ app:
 - `app.fullscreen()`, `app.fps()`, `app.gfxLevel()` (level actually in use), `app.calibrateTilt()`, `app.requestTilt() -> Promise<bool>` (must be called straight from a tap), `app.sfx(name)` name = 'move'|'ok'|'back'|'buy'|'deny'|'unlock'
 
 ui:
-- `ui.show(screen, data)` screens: `mode` (first launch choice), `home`, `garage`, `maps`, `career`, `goals` (daily + achievements), `settings`, `pause`, `results`, `photo`, `hud`
+- `ui.show(screen, data)` screens: `mode` (first launch choice), `home`, `garage`, `maps`, `career`, `goals` (daily + achievements), `levels` (what each level gives, buy the next one), `settings`, `pause`, `results`, `photo`, `hud`
 - `ui.nav('up'|'down'|'left'|'right'|'ok'|'back')`: called for keyboard arrows/Enter/Esc and gamepad while a menu is up. UI moves its own focus.
 - `ui.hud(s)` every frame while racing: `{ mode, kmh, gear, rpm 0-1, place, field, lap, laps, time, best, delta|null, nitro 0-1, tank, nitroOn, drift (points in the current drift), mult, driftTotal, near, hits, score, draft 0-1, wrongWay, elimIn|null, timeLeft|null, goal|null (text), goalNow|null (text), cars:[{x,z,you,boss,out}], heading, x, z }`. Must be cheap: only touch DOM when a value changed.
 - `ui.track(route)` before a race for the minimap; `ui.count(3|2|1|0|null)` countdown (0 = GO); `ui.toast(text, kind)` kind 'good'|'bad'|'info' short in-race call-outs; `ui.setMode(mode)` re-lays everything out; `ui.loading(text|null, 0-1)`; `ui.rotate(bool)` rotate-your-phone cover

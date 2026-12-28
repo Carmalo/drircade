@@ -28,7 +28,8 @@ export default ui => {
   };
   const choose = x => {
     if (!store.unlocked('map', x.id)) {
-      app.sfx('deny');
+      app.sfx('ok');
+      ui.show('levels');
       return ui.toast(`${x.name} opens at level ${store.unlockLevel('map', x.id)}`);
     }
     if (x.id === st.map) return;

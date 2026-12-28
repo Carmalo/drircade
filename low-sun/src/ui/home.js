@@ -36,8 +36,15 @@ export default ui => {
       item('settings', 'Settings'),
     ),
     h(
-      'p.band',
-      null,
+      'button.band',
+      {
+        'data-k': 'levels',
+        'aria-label': `Level ${info.level}, ${purse(d.coins)} coins. See and buy levels`,
+        onclick: () => {
+          app.sfx('ok');
+          ui.show('levels');
+        },
+      },
       h('b', null, `Level ${info.level}`),
       h(
         'i.meter',
@@ -45,6 +52,7 @@ export default ui => {
         h('i', { style: `width:${(info.xp / info.need) * 100}%` }),
       ),
       h('span', null, `${purse(d.coins)} coins`),
+      store.levelPrice(info.level + 1) != null && h('u', null, 'Buy levels'),
     ),
   );
 };

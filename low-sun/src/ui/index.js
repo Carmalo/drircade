@@ -11,12 +11,13 @@ import garage from './garage.js';
 import maps from './maps.js';
 import career from './career.js';
 import goals from './goals.js';
+import levels from './levels.js';
 import settings from './settings.js';
 import pause from './pause.js';
 import results from './results.js';
 import photo from './photo.js';
 
-const SCREENS = { mode, home, garage, maps, career, goals, settings, pause, results, photo };
+const SCREENS = { mode, home, garage, maps, career, goals, levels, settings, pause, results, photo };
 const FOCUSABLE = 'button:not(:disabled), input, textarea, [tabindex="0"]';
 
 export function createUI(app) {
@@ -59,6 +60,7 @@ export function createUI(app) {
     show(name, d) {
       if (name !== screen) {
         if (name === 'settings') parent = screen === 'pause' ? 'pause' : 'home';
+        if (name === 'levels') parent = screen === 'maps' ? 'maps' : 'home';
         if (name === 'garage') {
           parent = screen === 'maps' ? 'maps' : 'home';
           ui.pick.view = store.data.vehicle;
@@ -66,7 +68,8 @@ export function createUI(app) {
         ui.pick.hidden = false;
       }
       if (name === 'hud') ui.inRace = true;
-      else if (['home', 'maps', 'career', 'goals', 'garage', 'mode'].includes(name)) ui.inRace = false;
+      else if (['home', 'maps', 'career', 'goals', 'levels', 'garage', 'mode'].includes(name))
+        ui.inRace = false;
       if (name === 'pause') app.input.cancelCapture?.();
       const fresh = name !== screen;
       screen = name;
@@ -148,7 +151,7 @@ export function createUI(app) {
         return ui.show(parent);
       }
       if (screen === 'results') return ui.quit();
-      if (screen === 'garage') return ui.show(parent);
+      if (screen === 'garage' || screen === 'levels') return ui.show(parent);
       if (screen !== 'home' && screen !== 'mode') ui.show('home');
     },
 

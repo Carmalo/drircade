@@ -471,6 +471,12 @@ input[type='range']::-moz-range-thumb {
   font-weight: 600;
   white-space: nowrap;
 }
+.band:hover {
+  color: var(--yellow);
+}
+.band u {
+  text-underline-offset: 0.25em;
+}
 .band .meter {
   overflow: hidden;
   width: 7rem;
@@ -874,6 +880,31 @@ body.covered .corner {
 }
 .today .done h2 {
   color: var(--ink-soft);
+}
+.levels .aside,
+.levels ol {
+  max-width: 50rem;
+  margin: 0 auto;
+}
+.levels .aside {
+  margin-bottom: 1rem;
+}
+.levels li {
+  display: grid;
+  grid-template-columns: 6rem 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.6rem;
+  border-top: 1px solid var(--stone);
+}
+.levels em {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.levels .price {
+  grid-area: auto;
+  padding: 0 1.1rem;
+  white-space: nowrap;
 }
 .goals .aside,
 .goals h3,
@@ -1946,4 +1977,8 @@ textarea {
 
 .note a {
   color: var(--blue);
+}
+body[data-screen='levels'] .toasts {
+  top: auto;
+  bottom: calc(1.5rem + var(--sb));
 }

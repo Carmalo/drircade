@@ -128,3 +128,24 @@ test('DRISAVE keeps progress, owns every vehicle and never runs out of coins', (
   s.reset();
   assert.ok(!s.owns('concept') && s.data.coins === 500);
 });
+
+test('coins buy the next level and what comes with it', () => {
+  const s = new Store();
+  s.reset();
+  assert.equal(s.buyLevel(), null); // 500 coins is not enough
+  assert.equal(s.data.level, 1);
+  s.data.coins = 10000;
+  s.data.xp = 300;
+  const c = s.levelPrice(2);
+  assert.ok(s.buyLevel().some(u => u.id === 'desert'));
+  assert.ok(s.unlocked('map', 'desert') && s.data.xp === 300 && s.data.coins === 10000 - c);
+  const withCar = s.levelPrice(3);
+  s.data.owned.push('rally');
+  assert.ok(s.levelPrice(3) < withCar);
+  s.data.coins = 1e7;
+  while (s.buyLevel());
+  assert.equal(s.data.level, 22);
+  assert.ok(s.owns('concept') && s.levelPrice(23) === null);
+  assert.equal(new Store().data.level, 22);
+  s.reset();
+});

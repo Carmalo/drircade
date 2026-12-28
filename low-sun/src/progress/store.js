@@ -2,7 +2,7 @@
 // drircade's cloud save copies every localStorage key, so this follows a drircade sync code too.
 import { VEHICLES, vehicle } from '../vehicles/stats.js';
 import { cost, MAX, PARTS } from './upgrades.js';
-import { UNLOCKS, xpFor } from './unlocks.js';
+import { UNLOCKS, TOP_LEVEL, xpFor } from './unlocks.js';
 import { MISSIONS, mission, CHAPTERS } from './missions.js';
 import { ACHIEVEMENTS, ACH_COINS, dailyFor, dayKey } from './goals.js';
 
@@ -228,6 +228,35 @@ export class Store {
     const u = UNLOCKS.find(u => u.level > this.data.level);
     return u ? UNLOCKS.filter(x => x.level === u.level) : [];
   }
+  // What it costs to go from the level before to `level`. Vehicles you don't have yet add half their price,
+  // so buying levels is never a cheap way round the garage.
+  levelPrice(level) {
+    if (level > TOP_LEVEL) return null;
+    const cars = UNLOCKS.filter(u => u.level === level && u.type === 'vehicle' && !this.owns(u.id));
+    return Math.round((1000 + level * 200 + cars.reduce((t, u) => t + vehicle(u.id).price / 2, 0)) / 50) * 50;
+  }
+  // Buys the next level. Returns what came with it, or null. XP already earned stays.
+  buyLevel() {
+    const c = this.levelPrice(this.data.level + 1);
+    if (c == null || this.data.coins < c) return null;
+    this.data.coins -= c;
+    const got = this.levelUp();
+    this.save();
+    return got;
+  }
+  levelUp() {
+    const got = [];
+    this.data.level++;
+    for (const u of UNLOCKS)
+      if (u.level === this.data.level) {
+        if (u.type === 'vehicle') {
+          if (this.owns(u.id)) continue;
+          this.data.owned.push(u.id);
+        }
+        got.push(u);
+      }
+    return got;
+  }
   levelInfo() {
     return { level: this.data.level, xp: this.data.xp, need: xpFor(this.data.level) };
   }
@@ -325,16 +354,8 @@ export class Store {
     this.data.xp += out.xp;
     while (this.data.xp >= xpFor(this.data.level)) {
       this.data.xp -= xpFor(this.data.level);
-      this.data.level++;
+      out.unlocks.push(...this.levelUp());
       out.levels.push(this.data.level);
-      for (const u of UNLOCKS)
-        if (u.level === this.data.level) {
-          if (u.type === 'vehicle') {
-            if (this.owns(u.id)) continue;
-            this.data.owned.push(u.id);
-          }
-          out.unlocks.push(u);
-        }
     }
     this.save();
     return out;

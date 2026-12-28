@@ -38,4 +38,5 @@ export const UNLOCKS = [
   { level: 20, type: 'stripe', id: 'hoop' },
   ...VEHICLES.filter(v => v.level > 1).map(v => ({ level: v.level, type: 'vehicle', id: v.id })),
 ].sort((a, b) => a.level - b.level);
+export const TOP_LEVEL = UNLOCKS.at(-1).level; // nothing new comes after this one
 export const xpFor = level => 700 + (level - 1) * 45; // XP needed to leave `level`
